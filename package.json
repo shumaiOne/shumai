@@ -68,5 +68,8 @@
     "typescript-eslint": "8.68.0",
     "vite-tsconfig-paths": "6.1.1",
     "vitest": "4.1.11"
+  },
+  "patchedDependencies": {
+    "@earendil-works/pi-coding-agent@1.7.0": "patches/@earendil-works%2Fpi-coding-agent@1.7.0.patch"
   }
 }

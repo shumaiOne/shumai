@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **provider**: Refresh and add new models from individual AI providers in Settings, and see which providers have credentials configured.
+
 ## [0.7.2] - 2026-11-27
 
 ### Added

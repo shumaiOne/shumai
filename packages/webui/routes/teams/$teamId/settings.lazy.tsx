@@ -533,7 +533,12 @@ export function TeamSettingsPage() {
     <div className="h-full bg-background font-sans selection:bg-primary/20 transition-colors duration-300">
       <div className="flex flex-col md:flex-row h-full">
         {/* Sidebar */}
-        <div className="w-full h-full md:w-72 bg-sidebar border-b md:border-b-0 md:border-r border-sidebar-border z-10 md:left-16 overflow-y-auto transition-colors duration-300">
+        <div
+          className={cn(
+            'w-full h-full md:w-72 bg-sidebar border-b md:border-b-0 md:border-r border-sidebar-border z-10 md:left-16 overflow-y-auto transition-colors duration-300',
+            activeTab === 'providers' && 'max-h-[28dvh] shrink-0 md:max-h-none',
+          )}
+        >
           <nav className="p-4 space-y-1 mt-4">
             {/* Personal Settings */}
             <div className="mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
@@ -801,8 +806,13 @@ export function TeamSettingsPage() {
         </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 bg-background/50 h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
-          <div className="flex-1 flex flex-col max-w-4xl w-full mx-auto p-6 md:p-10 overflow-hidden">
+        <main className="flex-1 min-h-0 min-w-0 bg-background/50 h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
+          <div
+            className={cn(
+              'flex-1 flex flex-col max-w-4xl w-full mx-auto p-6 md:p-10 overflow-hidden',
+              activeTab === 'providers' && 'p-4 md:p-10',
+            )}
+          >
             <div className="flex-none flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-2xl font-bold text-foreground">

@@ -92,8 +92,10 @@ export async function openSessionCache(sessionId: string) {
           throw new Error('Session commit sequence mismatch')
         seq = receipt.seq
       }
-      if (result.stored !== commits.length)
+      if (result.kind === 'refused') {
         throw result.refused ?? new Error('Session restoration refused')
+      }
+      if (result.stored !== commits.length) throw new Error('Session restoration was incomplete')
     }
     await save(true)
   } catch (error) {
