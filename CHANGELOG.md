@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **provider**: Refresh models for individual AI providers in Settings and choose which models to add. Use Add Provider to set up a new provider.
+- **provider**: Open a provider card to edit its settings, or use its refresh button to choose new models to add. Use Add Provider to set up a new provider.
 
 ## [0.7.2] - 2026-11-27
 

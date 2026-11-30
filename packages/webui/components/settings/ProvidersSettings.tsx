@@ -49,16 +49,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { InferResponseType } from 'hono/client'
 import {
   Cpu,
-  Globe,
   Loader2,
   MoreVertical,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Trash2,
   Zap,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { m } from '@/ui/paraglide/messages.js'
@@ -104,7 +104,10 @@ function refreshUnavailableText(reason: ProviderRefreshUnavailableReason) {
 
 export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
   const queryClient = useQueryClient()
-  const [editingProviderId, setEditingProviderId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{
+    providerId: string
+    trigger: HTMLButtonElement
+  } | null>(null)
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
@@ -159,8 +162,8 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
   })
 
   const editingProvider = useMemo(
-    () => providers?.find((p) => p.id === editingProviderId) || null,
-    [providers, editingProviderId],
+    () => providers?.find((p) => p.id === editing?.providerId) || null,
+    [providers, editing?.providerId],
   )
 
   const existingProviderNames = useMemo(() => providers?.map((p) => p.name) || [], [providers])
@@ -212,7 +215,7 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams', teamId, 'providers'] })
-      setEditingProviderId(null)
+      setEditing(null)
       setIsDeleteDialogOpen(false)
       setProviderToDelete(null)
       toast.success(m.provider_deleted_successfully())
@@ -259,7 +262,7 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
                 refreshMutation.isPending && refreshMutation.variables?.provider.id === provider.id
               }
               refreshInProgress={refreshMutation.isPending}
-              onEdit={() => setEditingProviderId(provider.id)}
+              onEdit={(trigger) => setEditing({ providerId: provider.id, trigger })}
               onRefresh={(trigger) => refreshMutation.mutate({ provider, trigger })}
               onDelete={() => {
                 setProviderToDelete(provider)
@@ -304,10 +307,11 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
         existingProviderNames={existingProviderNames}
       />
 
-      {editingProvider && (
+      {editing && editingProvider && (
         <EditProviderDialog
-          isOpen={!!editingProvider}
-          onClose={() => setEditingProviderId(null)}
+          isOpen
+          onClose={() => setEditing(null)}
+          onCloseAutoFocus={() => editing.trigger.focus()}
           provider={editingProvider}
           teamId={teamId}
           existingProviderNames={existingProviderNames}
@@ -374,26 +378,25 @@ function ProviderCard({
   provider: Provider
   isRefreshing: boolean
   refreshInProgress: boolean
-  onEdit: () => void
+  onEdit: (button: HTMLButtonElement) => void
   onRefresh: (button: HTMLButtonElement) => void
   onDelete: () => void
 }) {
+  const menuTrigger = useRef<HTMLButtonElement>(null)
   const unavailable = provider.refreshUnavailableReason
   const reasonId = `provider-refresh-reason-${provider.id}`
   const displayUrl = provider.config.baseUrl?.replace(/^https?:\/\//, '')
   return (
-    <Card className="gap-0 rounded-xl py-0 shadow-none transition-colors hover:border-primary/35">
-      <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 p-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
-          <Globe aria-hidden="true" className="size-4" />
-        </span>
+    <Card className="relative gap-0 rounded-xl py-0 shadow-none transition-colors hover:border-primary/35">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-3.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <button
               type="button"
-              onClick={onEdit}
+              onClick={(event) => onEdit(event.currentTarget)}
               aria-label={m.edit_item({ name: provider.name })}
-              className="max-w-full cursor-pointer rounded-sm text-start font-semibold wrap-anywhere text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              aria-haspopup="dialog"
+              className="max-w-full cursor-pointer text-start font-semibold wrap-anywhere text-foreground after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {provider.name}
             </button>
@@ -418,16 +421,17 @@ function ProviderCard({
             </p>
           ) : null}
         </div>
-        <div className="col-start-2 flex flex-wrap items-center gap-1 sm:col-start-3">
+        <div className="relative z-10 flex items-center gap-1">
           <Button
             type="button"
-            size="sm"
-            variant="outline"
-            className="min-h-11 sm:min-h-9"
+            size="icon"
+            variant="ghost"
+            className="size-11 text-muted-foreground hover:text-foreground sm:size-9"
             disabled={unavailable !== null || refreshInProgress}
             aria-label={m.provider_refresh_action({ name: provider.name })}
             aria-describedby={unavailable ? reasonId : undefined}
             aria-busy={isRefreshing}
+            title={isRefreshing ? m.provider_refresh_loading() : m.provider_refresh_models()}
             onClick={(event) => onRefresh(event.currentTarget)}
           >
             {isRefreshing ? (
@@ -435,11 +439,11 @@ function ProviderCard({
             ) : (
               <RefreshCw aria-hidden="true" className="size-4" />
             )}
-            {isRefreshing ? m.provider_refresh_loading() : m.provider_refresh_models()}
           </Button>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={menuTrigger}
                 type="button"
                 variant="ghost"
                 size="icon"
@@ -449,10 +453,16 @@ function ProviderCard({
                 <MoreVertical aria-hidden="true" className="size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-32">
-              <DropdownMenuItem onSelect={onEdit}>{m.edit()}</DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-32 data-[state=closed]:hidden">
+              <DropdownMenuItem
+                onSelect={() => {
+                  if (menuTrigger.current) onEdit(menuTrigger.current)
+                }}
+              >
+                <Pencil aria-hidden="true" className="size-4" /> {m.edit()}
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onDelete} variant="destructive">
-                <Trash2 className="size-4" /> {m.delete()}
+                <Trash2 aria-hidden="true" className="size-4" /> {m.delete()}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -828,6 +838,7 @@ function CreateProviderDialog({
 interface EditProviderDialogProps {
   isOpen: boolean
   onClose: () => void
+  onCloseAutoFocus: () => void
   provider: Provider
   teamId: string
   existingProviderNames: string[]
@@ -836,6 +847,7 @@ interface EditProviderDialogProps {
 function EditProviderDialog({
   isOpen,
   onClose,
+  onCloseAutoFocus,
   provider,
   teamId,
   existingProviderNames,
@@ -1010,7 +1022,13 @@ function EditProviderDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-3xl h-[88vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent
+        className="sm:max-w-3xl h-[88vh] flex flex-col p-0 overflow-hidden"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          onCloseAutoFocus()
+        }}
+      >
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-xl">{m.edit_item({ name: provider.name })}</DialogTitle>
           <DialogDescription>{m.configure_provider_description()}</DialogDescription>

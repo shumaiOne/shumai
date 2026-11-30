@@ -1,7 +1,7 @@
 import type { RefreshedProviderModel } from '@shumai/dtos'
 import { expect, test } from '../../fixtures'
 
-test('provider cards show credential status and open a scrollable preview for the selected provider', async ({
+test('provider cards open the edit dialog and keep their refresh and menu actions independent', async ({
   owner,
   prisma,
 }) => {
@@ -56,14 +56,44 @@ test('provider cards show credential status and open a scrollable preview for th
   const openai = cards.filter({ hasText: provider.name })
   const anthropic = cards.filter({ hasText: missing.name })
   const refresh = openai.getByRole('button', { name: /Refresh models for OpenAI production/ })
+  const edit = openai.getByRole('button', { name: `Edit ${provider.name}` })
+  const editDialog = page.getByRole('dialog', { name: `Edit ${provider.name}` })
+  const options = openai.getByRole('button', { name: `Options for ${provider.name}` })
   await expect(cards.first()).toContainText(provider.name)
   await expect(openai.getByText('Configured', { exact: true })).toBeVisible()
   await expect(anthropic.getByText('Configured', { exact: true })).toHaveCount(0)
   await expect(anthropic.getByRole('button', { name: /Refresh models/ })).toBeEnabled()
+  await expect(refresh).toHaveText('')
 
-  await refresh.focus()
-  await page.keyboard.press('Enter')
+  await openai.click({ position: { x: 8, y: 30 } })
+  await expect(editDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editDialog).toBeHidden()
+  await expect(edit).toBeFocused()
+
+  await edit.press('Enter')
+  await expect(editDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editDialog).toBeHidden()
+
+  await options.click()
+  await expect(editDialog).toBeHidden()
+  await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await expect(editDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(editDialog).toBeHidden()
+  await expect(options).toBeFocused()
+
+  await options.click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  const confirmDelete = page.getByRole('alertdialog')
+  await expect(confirmDelete).toContainText(provider.name)
+  await expect(editDialog).toBeHidden()
+  await confirmDelete.getByRole('button', { name: 'Cancel' }).click()
+
+  await refresh.click()
   await expect(refresh).toHaveAttribute('aria-busy', 'true')
+  await expect(editDialog).toBeHidden()
   await expect(anthropic.getByRole('button', { name: /Refresh models/ })).toHaveAttribute(
     'aria-busy',
     'false',
