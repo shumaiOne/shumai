@@ -11,7 +11,7 @@ description: 将 Shumai 连接至 OpenAI、Anthropic、Gemini 或自定义 LLM �
 
 ## 内置模型服务商
 
-Shumai 预置了主流 LLM 服务商的配置。由于 Shumai 采用 [Pi](https://github.com/earendil-works/pi) 作为底层核心智能体框架，系统支持的服务商与模型配置会自动与 Pi 的功能生态保持同步。
+Shumai 使用 [Pi](https://github.com/earendil-works/pi) 随附的服务商与模型配置初始化新团队。在**设置 → 服务商**中，点击服务商卡片上的**刷新模型**，选择兼容的模型，然后点击**添加所选**。刷新会查询公开模型目录，并保留现有设置和模型。若要设置其他服务商，请点击**添加服务商**。
 
 团队所有者可自由编辑、删除或添加新服务商。所有已配置的服务商与模型参数均会在运行时直接注入 Pi 框架。
 

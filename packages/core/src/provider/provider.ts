@@ -1,22 +1,16 @@
 import { prisma } from '@shumai/db'
 import {
   CreateModelRequest,
+  ImportProviderModelsRequest,
   ProviderConfigSerializable,
+  ProviderModelRefreshResponse,
   providerModelSchema,
-  SyncApplyRequest,
-  SyncApplyResponse,
-  SyncCheckResponse,
-  SyncModelItem,
-  SyncProviderItem,
   UpdateModelRequest,
 } from '@shumai/dtos'
-import {
-  ENV_MAP,
-  getBuiltinProvidersMap,
-  PRIORITY_PROVIDERS,
-} from '@shumai/core/src/provider/builtin'
-import { generateModels } from '@shumai/core/src/provider/generator/generate-models'
+import { getBuiltinProvidersMap } from '@shumai/core/src/provider/builtin'
+import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
+import { discoverProviderModels, getRefreshConnection, isProviderConfigured } from './model-refresh'
 
 type ProviderModel = z.infer<typeof providerModelSchema>
 
@@ -70,11 +64,23 @@ export class ProviderService {
       orderBy: { id: 'desc' },
     })
 
-    return providers.map((p) => ({
-      ...p,
-      modelsCount: p._count.models,
-      _count: undefined,
-    }))
+    return providers.map(
+      ({ _count, id, teamId, name, config, isBuiltin, createdAt, updatedAt }) => {
+        const connection = getRefreshConnection(name, config)
+        return {
+          id,
+          teamId,
+          name,
+          config,
+          isBuiltin,
+          createdAt,
+          updatedAt,
+          modelsCount: _count.models,
+          configured: isProviderConfigured(name, config),
+          refreshUnavailableReason: connection.unavailableReason,
+        }
+      },
+    )
   }
 
   async getById(id: string) {
@@ -124,6 +130,11 @@ export class ProviderService {
     name?: string,
   ) {
     return this.prismaClient.$transaction(async (tx) => {
+      const provider = await tx.provider.update({
+        where: { id, teamId },
+        data: { config, ...(name ? { name } : {}) },
+      })
+
       if (models !== undefined) {
         const existingModels = await tx.model.findMany({
           where: { providerId: id },
@@ -189,15 +200,7 @@ export class ProviderService {
         }
       }
 
-      // Update provider config and optional name
-      return tx.provider.update({
-        where: { id, teamId },
-        data: {
-          config,
-          ...(name ? { name } : {}),
-        },
-        include: { models: true },
-      })
+      return { ...provider, models: await tx.model.findMany({ where: { providerId: id } }) }
     })
   }
 
@@ -305,179 +308,66 @@ export class ProviderService {
     })
   }
 
-  async checkUpdates(teamId: string): Promise<SyncCheckResponse> {
-    const catalog = await generateModels({ strict: true, timeoutMs: 30000 })
-
-    if (!catalog || catalog.sortedProviderIds.length === 0) {
-      throw new Error('Failed to retrieve model catalog from upstream services')
-    }
-
-    const existingProviders = await this.prismaClient.provider.findMany({
-      where: { teamId },
-      include: { models: true },
+  async refreshModels(teamId: string, providerId: string): Promise<ProviderModelRefreshResponse> {
+    const provider = await this.prismaClient.provider.findUnique({
+      where: { id: providerId, teamId },
+      include: { models: { select: { modelId: true } } },
     })
+    if (!provider) throw new HTTPException(404, { message: 'Provider not found' })
 
-    const existingProviderMap = new Map<string, (typeof existingProviders)[number]>()
-    for (const p of existingProviders) {
-      existingProviderMap.set(p.name, p)
+    const connection = getRefreshConnection(provider.name, provider.config)
+    if (connection.unavailableReason) {
+      return { status: 'unavailable', reason: connection.unavailableReason }
     }
-
-    const items: SyncProviderItem[] = []
-    let totalNewProviders = 0
-    let totalNewModels = 0
-
-    for (const providerId of catalog.sortedProviderIds) {
-      const modelsMap = catalog.providers[providerId]
-      if (!modelsMap) continue
-      const modelList = Object.values(modelsMap)
-      if (modelList.length === 0) continue
-
-      const existingProvider = existingProviderMap.get(providerId)
-
-      if (!existingProvider) {
-        const firstModel = modelList[0]
-        const newModels: SyncModelItem[] = modelList.map((m) => ({
-          modelId: m.id,
-          name: m.name || m.id,
-          config: {
-            api: m.api as ProviderConfigSerializable['api'],
-            reasoning: m.reasoning ?? false,
-            input: (m.input ?? ['text']) as ('text' | 'image')[],
-            contextWindow: m.contextWindow,
-            maxTokens: m.maxTokens,
-            cost: {
-              input: m.cost?.input ?? 0,
-              output: m.cost?.output ?? 0,
-              cacheRead: m.cost?.cacheRead ?? 0,
-              cacheWrite: m.cost?.cacheWrite ?? 0,
-            },
-          },
-        }))
-
-        items.push({
-          name: providerId,
-          isNewProvider: true,
-          config: {
-            api: firstModel.api as ProviderConfigSerializable['api'],
-            baseUrl: firstModel.baseUrl,
-            apiKey: ENV_MAP[providerId] || '',
-          },
-          models: newModels,
-        })
-
-        totalNewProviders++
-        totalNewModels += newModels.length
-      } else {
-        const existingModelIds = new Set(existingProvider.models.map((m) => m.modelId))
-        const newModels: SyncModelItem[] = []
-
-        for (const m of modelList) {
-          if (!existingModelIds.has(m.id)) {
-            newModels.push({
-              modelId: m.id,
-              name: m.name || m.id,
-              config: {
-                api: m.api as ProviderConfigSerializable['api'],
-                reasoning: m.reasoning ?? false,
-                input: (m.input ?? ['text']) as ('text' | 'image')[],
-                contextWindow: m.contextWindow,
-                maxTokens: m.maxTokens,
-                cost: {
-                  input: m.cost?.input ?? 0,
-                  output: m.cost?.output ?? 0,
-                  cacheRead: m.cost?.cacheRead ?? 0,
-                  cacheWrite: m.cost?.cacheWrite ?? 0,
-                },
-              },
-            })
-          }
-        }
-
-        if (newModels.length > 0) {
-          items.push({
-            name: providerId,
-            isNewProvider: false,
-            config: existingProvider.config as ProviderConfigSerializable,
-            models: newModels,
-          })
-          totalNewModels += newModels.length
-        }
-      }
-    }
-
-    items.sort((a, b) => {
-      const indexA = PRIORITY_PROVIDERS.indexOf(a.name)
-      const indexB = PRIORITY_PROVIDERS.indexOf(b.name)
-      if (indexA !== -1 && indexB !== -1) return indexA - indexB
-      if (indexA !== -1) return -1
-      if (indexB !== -1) return 1
-      return a.name.localeCompare(b.name)
-    })
-
+    const catalog = await discoverProviderModels(connection.piProviderId, provider.config)
+    if (catalog.status === 'unavailable') return catalog
+    const existingIds = new Set(provider.models.map(({ modelId }) => modelId))
     return {
-      providers: items,
-      totalNewProviders,
-      totalNewModels,
+      status: 'ready',
+      providerUpdatedAt: provider.updatedAt.toISOString(),
+      models: catalog.models.filter(({ modelId }) => !existingIds.has(modelId)),
     }
   }
 
-  async applySync(teamId: string, payload: SyncApplyRequest): Promise<SyncApplyResponse> {
-    let addedProviders = 0
-    let addedModels = 0
-
-    await this.prismaClient.$transaction(async (tx) => {
-      for (const providerItem of payload.providers) {
-        let providerId: string
-
-        if (providerItem.isNewProvider) {
-          const existing = await tx.provider.findFirst({
-            where: { teamId, name: providerItem.name },
-          })
-          if (!existing) {
-            const created = await tx.provider.create({
-              data: {
-                teamId,
-                name: providerItem.name,
-                isBuiltin: true,
-                config: providerItem.config,
-              },
-            })
-            providerId = created.id
-            addedProviders++
-          } else {
-            providerId = existing.id
-          }
-        } else {
-          const existing = await tx.provider.findFirst({
-            where: { teamId, name: providerItem.name },
-          })
-          if (!existing) continue
-          providerId = existing.id
-        }
-
-        for (const modelItem of providerItem.models) {
-          const existingModel = await tx.model.findFirst({
-            where: {
-              providerId,
-              modelId: modelItem.modelId,
-            },
-          })
-          if (!existingModel) {
-            await tx.model.create({
-              data: {
-                providerId,
-                modelId: modelItem.modelId,
-                name: modelItem.name || modelItem.modelId,
-                config: modelItem.config,
-              },
-            })
-            addedModels++
-          }
-        }
-      }
+  async importModels(
+    teamId: string,
+    providerId: string,
+    { modelIds, providerUpdatedAt }: ImportProviderModelsRequest,
+  ) {
+    const provider = await this.prismaClient.provider.findUnique({
+      where: { id: providerId, teamId },
+      include: { models: { where: { modelId: { in: modelIds } }, select: { modelId: true } } },
     })
+    if (!provider) throw new HTTPException(404, { message: 'Provider not found' })
+    const staleSelection = () =>
+      new HTTPException(409, { message: 'Refresh the model list before importing' })
+    if (provider.updatedAt.toISOString() !== providerUpdatedAt) throw staleSelection()
+    const existingIds = new Set(provider.models.map(({ modelId }) => modelId))
+    const newIds = new Set(modelIds.filter((modelId) => !existingIds.has(modelId)))
+    if (newIds.size === 0) return { addedModels: 0 }
 
-    return { addedProviders, addedModels }
+    const connection = getRefreshConnection(provider.name, provider.config)
+    if (connection.unavailableReason) throw staleSelection()
+    const catalog = await discoverProviderModels(connection.piProviderId, provider.config)
+    if (catalog.status === 'unavailable') throw staleSelection()
+    const models = catalog.models.filter(({ modelId }) => newIds.has(modelId))
+    if (models.length !== newIds.size) throw staleSelection()
+
+    return this.prismaClient.$transaction(async (tx) => {
+      // The network request finishes before we lock the connection for the insert.
+      const [locked] = await tx.$queryRaw<{ updatedAt: Date }[]>`
+        SELECT updated_at AS "updatedAt" FROM providers
+        WHERE id = ${providerId} AND team_id = ${teamId} FOR NO KEY UPDATE
+      `
+      if (!locked) throw new HTTPException(404, { message: 'Provider not found' })
+      if (locked.updatedAt.toISOString() !== providerUpdatedAt) throw staleSelection()
+
+      const { count } = await tx.model.createMany({
+        data: models.map(({ modelId, name, config }) => ({ providerId, modelId, name, config })),
+        skipDuplicates: true,
+      })
+      return { addedModels: count }
+    })
   }
 }
 
