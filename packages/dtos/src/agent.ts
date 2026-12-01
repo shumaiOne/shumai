@@ -1,5 +1,7 @@
+import type { EntryRecord } from '@earendil-works/pi-durable'
 import { AgentType } from '@shumai/db/enums'
 import { z } from 'zod'
+import type { AiUsageMetrics } from './ai'
 
 export * from './agent-avatar'
 
@@ -143,3 +145,8 @@ export const agentSessionSchema = z.object({
   agentId: z.string().optional(),
 })
 export type AgentSessionInfo = z.infer<typeof agentSessionSchema>
+
+export interface AgentSessionLogs {
+  entries: EntryRecord[]
+  usage: AiUsageMetrics | null
+}
