@@ -16,7 +16,7 @@ import { getLocale } from '@/ui/paraglide/runtime.js'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { getShumaiMessage, serializeContextToXml, type AiUsageMetrics } from '@shumai/dtos'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronUp, Terminal } from 'lucide-react'
+import { Terminal } from 'lucide-react'
 import Markdown from 'react-markdown'
 
 interface AgentSessionLogsDialogProps {
@@ -86,22 +86,22 @@ function SessionUsage({ usage }: { usage: AiUsageMetrics }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 py-1 tabular-nums">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
         <span>
-          <strong className="font-semibold text-foreground">
-            {tokens.format(usage.totalTokens)}
-          </strong>{' '}
-          {m.tokens()}
+          {tokens.format(usage.totalTokens)} {m.tokens()}
         </span>
         <span>
-          <strong className="font-semibold text-foreground">{cost}</strong>{' '}
-          {m.session_usage_estimated_cost()}
+          {cost} {m.session_usage_estimated_cost()}
         </span>
       </div>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="group text-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="font-normal text-muted-foreground"
+        >
           {m.session_usage_breakdown()}
-          <ChevronUp aria-hidden="true" className="group-data-[state=open]:rotate-180" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -172,7 +172,7 @@ export function AgentSessionLogsDialog({
               <footer
                 aria-label={m.session_usage()}
                 aria-busy={isLoading}
-                className="-mx-6 -mb-6 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-3 border-t bg-muted/30 px-6 py-1.5 text-sm text-muted-foreground"
+                className="-mx-6 -mb-6 flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-3 border-t bg-muted/30 px-3 py-0.5 text-xs text-muted-foreground"
               >
                 {isLoading ? (
                   <Skeleton className="h-4 w-44" />
