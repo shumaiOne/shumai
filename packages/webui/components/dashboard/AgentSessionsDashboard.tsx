@@ -183,6 +183,7 @@ export function AgentSessionsDashboard({ teamId }: AgentSessionsDashboardProps) 
 
       <AgentSessionLogsDialog
         sessionId={selectedSessionId}
+        showUsage
         open={!!selectedSessionId}
         onOpenChange={(open) => {
           if (!open) setSelectedSessionId(null)

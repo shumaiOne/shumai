@@ -2,12 +2,14 @@ import { ROOT_CONVERSATION_ID, type EntryId, type EntryRecord } from '@earendil-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HTTPException } from 'hono/http-exception'
 import { agentService } from '@shumai/core/src/agent/agent'
+import { agentSessionService } from '@shumai/core/src/agent/session-service'
 import { authzService } from '@shumai/core/src/authz/authz'
 import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import type { AgentInfo } from '@shumai/dtos'
 import app from './agent'
 
 vi.mock('@shumai/core/src/agent/agent')
+vi.mock('@shumai/core/src/agent/session-service')
 vi.mock('@shumai/core/src/authz/authz')
 vi.mock('@shumai/core/src/auditLog/auditLog', () => ({
   auditLogService: {
@@ -352,15 +354,16 @@ describe('Agent API', () => {
   })
 
   describe('GET /agent-sessions/:sessionId/entries', () => {
+    const mockEntries: EntryRecord[] = [
+      {
+        id: 7 as EntryId,
+        conversationId: ROOT_CONVERSATION_ID,
+        kind: 'pi.user',
+        model: [{ role: 'user', content: 'Step 1', timestamp: 1 }],
+      },
+    ]
+
     it('returns entries of agent session if user is admin', async () => {
-      const mockEntries: EntryRecord[] = [
-        {
-          id: 7 as EntryId,
-          conversationId: ROOT_CONVERSATION_ID,
-          kind: 'pi.user',
-          model: [{ role: 'user', content: 'Step 1', timestamp: 1 }],
-        },
-      ]
       vi.mocked(agentService.getSessionEntries).mockResolvedValue(mockEntries)
 
       const res = await app.request('/agent-sessions/session1/entries', {
@@ -373,12 +376,58 @@ describe('Agent API', () => {
       expect(data[0].id).toBe(7)
       expect(data[0].kind).toBe('pi.user')
       expect(data[0].model[0].content).toBe('Step 1')
+      expect(agentSessionService.getLogs).not.toHaveBeenCalled()
       expect(authzService.hasPermission).toHaveBeenCalledWith({
         user: undefined,
         permission: 'Admin',
         type: 'agentSession',
         id: 'session1',
       })
+    })
+
+    it.each([
+      {
+        inputTokens: 12800,
+        outputTokens: 1580,
+        cacheReadTokens: 10000,
+        totalTokens: 24380,
+        cost: 0.014,
+      },
+      null,
+    ])('includes requested usage with the session entries (%j)', async (usage) => {
+      vi.mocked(agentSessionService.getLogs).mockResolvedValue({ entries: mockEntries, usage })
+
+      const res = await app.request('/agent-sessions/session1/entries?includeUsage=true')
+
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ entries: mockEntries, usage })
+      expect(agentSessionService.getLogs).toHaveBeenCalledWith('session1')
+      expect(agentService.getSessionEntries).not.toHaveBeenCalled()
+    })
+
+    it('checks session admin permission before loading requested usage', async () => {
+      vi.mocked(authzService.hasPermission).mockRejectedValue(
+        new HTTPException(403, { message: 'Forbidden' }),
+      )
+
+      const res = await app.request('/agent-sessions/session1/entries?includeUsage=true')
+
+      expect(res.status).toBe(403)
+      expect(authzService.hasPermission).toHaveBeenCalledWith({
+        user: undefined,
+        permission: 'Admin',
+        type: 'agentSession',
+        id: 'session1',
+      })
+      expect(agentSessionService.getLogs).not.toHaveBeenCalled()
+    })
+
+    it('rejects invalid includeUsage values', async () => {
+      const res = await app.request('/agent-sessions/session1/entries?includeUsage=invalid')
+
+      expect(res.status).toBe(400)
+      expect(agentSessionService.getLogs).not.toHaveBeenCalled()
+      expect(agentService.getSessionEntries).not.toHaveBeenCalled()
     })
 
     it('denies access if user is not admin', async () => {

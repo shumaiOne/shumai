@@ -8,13 +8,7 @@ declare global {
       writes: import('./generated/prisma/internal/prismaNamespace').JsonValue[]
     }
 
-    export interface AgentSessionUsage {
-      inputTokens: number
-      outputTokens: number
-      cacheReadTokens: number
-      totalTokens: number
-      cost: number
-    }
+    export type AgentSessionUsage = import('@shumai/dtos').AiUsageMetrics
 
     export type PiSessionEntryData = { [key: string]: unknown }
 
