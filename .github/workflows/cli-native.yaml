@@ -35,6 +35,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+          # Windows ARM64 cache restores can leave Bun missing when the workspace is on D:.
+          no-cache: ${{ matrix.target == 'windows-arm64' }}
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Build CLI archive and installer
