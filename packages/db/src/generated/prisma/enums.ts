@@ -158,6 +158,7 @@ export const WorkflowTaskType = {
   ai_metadata_autofill: 'ai_metadata_autofill',
   chat: 'chat',
   ai_embedding: 'ai_embedding',
+  ai_transcription: 'ai_transcription',
   query_embedding_for_search: 'query_embedding_for_search',
   agent_tool_call: 'agent_tool_call',
   kanban_agent_run: 'kanban_agent_run',

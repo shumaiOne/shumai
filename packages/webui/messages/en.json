@@ -1810,5 +1810,19 @@
   "internal_comment_tooltip": "Internal comment — hidden from public share links",
   "internal_reply_locked_tooltip": "Replies to internal comments are always internal",
   "remove_timestamp": "Remove timestamp",
-  "failed_to_update_comment": "Failed to update comment"
+  "failed_to_update_comment": "Failed to update comment",
+  "generate_transcripts": "Generate Transcripts",
+  "transcript_language_auto": "Auto",
+  "transcript_queued": "Transcript generation queued.",
+  "transcript_generating": "Generating transcript…",
+  "transcript_completed": "Transcript generated.",
+  "transcript_no_speech": "No speech detected.",
+  "transcript_no_audio": "This video has no audio track.",
+  "transcript_audio_too_large": "The audio exceeds the embedding server’s upload limit.",
+  "transcript_failed": "Transcript generation failed.",
+  "transcript_submit_failed": "Could not start transcript generation.",
+  "transcript_already_exists": "A transcript already exists for this language.",
+  "transcript_languages_unavailable": "Could not load transcription languages.",
+  "transcript_no_languages_found": "No matching languages.",
+  "transcript_status_unavailable": "Could not check transcript status."
 }

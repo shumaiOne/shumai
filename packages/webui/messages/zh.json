@@ -1810,5 +1810,19 @@
   "internal_comment_tooltip": "内部评论 — 不会在公开分享链接中显示",
   "internal_reply_locked_tooltip": "回复内部评论时只能发送内部评论",
   "remove_timestamp": "移除时间戳",
-  "failed_to_update_comment": "更新评论失败"
+  "failed_to_update_comment": "更新评论失败",
+  "generate_transcripts": "生成转录",
+  "transcript_language_auto": "自动检测",
+  "transcript_queued": "转录任务已加入队列。",
+  "transcript_generating": "正在生成转录…",
+  "transcript_completed": "转录已生成。",
+  "transcript_no_speech": "未检测到语音。",
+  "transcript_no_audio": "此视频没有音轨。",
+  "transcript_audio_too_large": "音频超出嵌入服务器的上传大小限制。",
+  "transcript_failed": "转录生成失败。",
+  "transcript_submit_failed": "无法启动转录生成。",
+  "transcript_already_exists": "此语言的转录已存在。",
+  "transcript_languages_unavailable": "无法加载转录语言。",
+  "transcript_no_languages_found": "没有匹配的语言。",
+  "transcript_status_unavailable": "无法获取转录状态。"
 }

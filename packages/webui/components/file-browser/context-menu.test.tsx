@@ -87,6 +87,47 @@ describe('FileBrowserContextMenu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Open in new tab' })).toBeNull()
   })
 
+  it('starts transcription on the displayed video file in a stack', () => {
+    const onGenerateTranscripts = vi.fn()
+    renderWithMenu(
+      {
+        ...stackItem,
+        proxyType: 'video',
+        versionStack: {
+          id: stackItem.id,
+          versions: [
+            { id: 'old', name: 'old.mp4', version: 1, current: false },
+            { id: 'current', name: 'current.mp4', version: 2, current: true },
+          ],
+        },
+      },
+      { onGenerateTranscripts },
+    )
+
+    fireEvent.contextMenu(screen.getByTestId('context-trigger'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Generate Transcripts' }))
+
+    expect(onGenerateTranscripts).toHaveBeenCalledWith('current', 'current.mp4')
+  })
+
+  it.each([
+    {
+      label: 'a read-only member',
+      item: { ...fileItem, proxyType: 'video' as const },
+      canEdit: false,
+    },
+    { label: 'a non-video asset', item: fileItem, canEdit: true },
+    {
+      label: 'an archived video',
+      item: { ...fileItem, proxyType: 'video' as const, status: 'archived' },
+      canEdit: true,
+    },
+  ])('hides the action for $label', ({ item, canEdit }) => {
+    renderWithMenu(item, { canEdit, onGenerateTranscripts: vi.fn() })
+    fireEvent.contextMenu(screen.getByTestId('context-trigger'))
+    expect(screen.queryByRole('menuitem', { name: 'Generate Transcripts' })).toBeNull()
+  })
+
   it('renders Manage versions for version_stack item when canEdit is true', () => {
     const onManageVersions = vi.fn()
     renderWithMenu(stackItem, { onManageVersions })

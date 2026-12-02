@@ -421,6 +421,8 @@ export const ModelName = {
   AssetCommentAttachment: 'AssetCommentAttachment',
   AssetCommentReaction: 'AssetCommentReaction',
   AssetEmbedding: 'AssetEmbedding',
+  AssetTranscript: 'AssetTranscript',
+  AssetTranscriptSegment: 'AssetTranscriptSegment',
   Invite: 'Invite',
   MetadataField: 'MetadataField',
   Notification: 'Notification',
@@ -474,7 +476,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "account" | "verification" | "authToken" | "team" | "runner" | "skill" | "teamMember" | "project" | "projectMember" | "shareLink" | "shareActivity" | "watermarkConfig" | "watermarkTemplate" | "watermarkFile" | "asset" | "storageKey" | "assetMetadataValue" | "assetAgentMd" | "assetComment" | "assetCommentAttachment" | "assetCommentReaction" | "assetEmbedding" | "invite" | "metadataField" | "notification" | "systemSettings" | "task" | "workflowTask" | "agent" | "agentSkill" | "mcpServer" | "agentMcpServer" | "mcpServerCredential" | "agentSession" | "agentSessionCommit" | "agentSessionEntry" | "userMetadata" | "model" | "provider" | "collection" | "apiToken" | "aiUsage" | "auditLog" | "quotaRule" | "quotaRecord" | "kanbanGoal" | "kanbanTask" | "kanbanTaskLink" | "kanbanTaskAsset" | "kanbanTaskComment" | "kanbanTaskEvent" | "recentFileItem" | "jwks" | "oauthClient" | "oauthResource" | "oauthClientResource" | "oauthRefreshToken" | "oauthAccessToken" | "oauthConsent" | "oauthClientAssertion"
+    modelProps: "user" | "session" | "account" | "verification" | "authToken" | "team" | "runner" | "skill" | "teamMember" | "project" | "projectMember" | "shareLink" | "shareActivity" | "watermarkConfig" | "watermarkTemplate" | "watermarkFile" | "asset" | "storageKey" | "assetMetadataValue" | "assetAgentMd" | "assetComment" | "assetCommentAttachment" | "assetCommentReaction" | "assetEmbedding" | "assetTranscript" | "assetTranscriptSegment" | "invite" | "metadataField" | "notification" | "systemSettings" | "task" | "workflowTask" | "agent" | "agentSkill" | "mcpServer" | "agentMcpServer" | "mcpServerCredential" | "agentSession" | "agentSessionCommit" | "agentSessionEntry" | "userMetadata" | "model" | "provider" | "collection" | "apiToken" | "aiUsage" | "auditLog" | "quotaRule" | "quotaRecord" | "kanbanGoal" | "kanbanTask" | "kanbanTaskLink" | "kanbanTaskAsset" | "kanbanTaskComment" | "kanbanTaskEvent" | "recentFileItem" | "jwks" | "oauthClient" | "oauthResource" | "oauthClientResource" | "oauthRefreshToken" | "oauthAccessToken" | "oauthConsent" | "oauthClientAssertion"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2251,6 +2253,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.AssetEmbeddingCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.AssetEmbeddingCountAggregateOutputType> | number
+        }
+      }
+    }
+    AssetTranscript: {
+      payload: Prisma.$AssetTranscriptPayload<ExtArgs>
+      fields: Prisma.AssetTranscriptFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AssetTranscriptFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AssetTranscriptFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        findFirst: {
+          args: Prisma.AssetTranscriptFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AssetTranscriptFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        findMany: {
+          args: Prisma.AssetTranscriptFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>[]
+        }
+        create: {
+          args: Prisma.AssetTranscriptCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        createMany: {
+          args: Prisma.AssetTranscriptCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AssetTranscriptCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>[]
+        }
+        delete: {
+          args: Prisma.AssetTranscriptDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        update: {
+          args: Prisma.AssetTranscriptUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        deleteMany: {
+          args: Prisma.AssetTranscriptDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AssetTranscriptUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AssetTranscriptUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>[]
+        }
+        upsert: {
+          args: Prisma.AssetTranscriptUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptPayload>
+        }
+        aggregate: {
+          args: Prisma.AssetTranscriptAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAssetTranscript>
+        }
+        groupBy: {
+          args: Prisma.AssetTranscriptGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetTranscriptGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AssetTranscriptCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetTranscriptCountAggregateOutputType> | number
+        }
+      }
+    }
+    AssetTranscriptSegment: {
+      payload: Prisma.$AssetTranscriptSegmentPayload<ExtArgs>
+      fields: Prisma.AssetTranscriptSegmentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AssetTranscriptSegmentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AssetTranscriptSegmentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        findFirst: {
+          args: Prisma.AssetTranscriptSegmentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AssetTranscriptSegmentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        findMany: {
+          args: Prisma.AssetTranscriptSegmentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>[]
+        }
+        create: {
+          args: Prisma.AssetTranscriptSegmentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        createMany: {
+          args: Prisma.AssetTranscriptSegmentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AssetTranscriptSegmentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>[]
+        }
+        delete: {
+          args: Prisma.AssetTranscriptSegmentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        update: {
+          args: Prisma.AssetTranscriptSegmentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        deleteMany: {
+          args: Prisma.AssetTranscriptSegmentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AssetTranscriptSegmentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AssetTranscriptSegmentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>[]
+        }
+        upsert: {
+          args: Prisma.AssetTranscriptSegmentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetTranscriptSegmentPayload>
+        }
+        aggregate: {
+          args: Prisma.AssetTranscriptSegmentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAssetTranscriptSegment>
+        }
+        groupBy: {
+          args: Prisma.AssetTranscriptSegmentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetTranscriptSegmentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AssetTranscriptSegmentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetTranscriptSegmentCountAggregateOutputType> | number
         }
       }
     }
@@ -5455,6 +5605,31 @@ export const AssetEmbeddingScalarFieldEnum = {
 export type AssetEmbeddingScalarFieldEnum = (typeof AssetEmbeddingScalarFieldEnum)[keyof typeof AssetEmbeddingScalarFieldEnum]
 
 
+export const AssetTranscriptScalarFieldEnum = {
+  id: 'id',
+  assetId: 'assetId',
+  language: 'language',
+  model: 'model',
+  workflowTaskId: 'workflowTaskId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AssetTranscriptScalarFieldEnum = (typeof AssetTranscriptScalarFieldEnum)[keyof typeof AssetTranscriptScalarFieldEnum]
+
+
+export const AssetTranscriptSegmentScalarFieldEnum = {
+  id: 'id',
+  transcriptId: 'transcriptId',
+  position: 'position',
+  startMs: 'startMs',
+  endMs: 'endMs',
+  text: 'text'
+} as const
+
+export type AssetTranscriptSegmentScalarFieldEnum = (typeof AssetTranscriptSegmentScalarFieldEnum)[keyof typeof AssetTranscriptSegmentScalarFieldEnum]
+
+
 export const InviteScalarFieldEnum = {
   id: 'id',
   code: 'code',
@@ -6747,6 +6922,8 @@ export type GlobalOmitConfig = {
   assetCommentAttachment?: Prisma.AssetCommentAttachmentOmit
   assetCommentReaction?: Prisma.AssetCommentReactionOmit
   assetEmbedding?: Prisma.AssetEmbeddingOmit
+  assetTranscript?: Prisma.AssetTranscriptOmit
+  assetTranscriptSegment?: Prisma.AssetTranscriptSegmentOmit
   invite?: Prisma.InviteOmit
   metadataField?: Prisma.MetadataFieldOmit
   notification?: Prisma.NotificationOmit

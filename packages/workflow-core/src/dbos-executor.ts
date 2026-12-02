@@ -57,6 +57,7 @@ export function getDbosDatabaseUrl(rawUrl?: string): string {
 export function getQueueForTaskType(type: string | null | undefined): string {
   switch (type) {
     case WorkflowTaskType.ai_embedding:
+    case WorkflowTaskType.ai_transcription:
     case WorkflowTaskType.ai_metadata_autofill:
     case WorkflowTaskType.chat:
       return TaskQueueAgent

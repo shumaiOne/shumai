@@ -30,6 +30,7 @@ import { FilePreviewDialog } from '../file-preview-dialog'
 import { ShareLinkCreatedDialog } from '../share-link-created-dialog'
 import { FileBrowserContentSkeleton } from '../loading-skeletons'
 import { FileBrowserContextMenu } from './context-menu'
+import { GenerateTranscriptsDialog } from './generate-transcripts-dialog'
 import { getItemInAppUrl } from './copy-options'
 import { FindSimilarDialog } from '../search/find-similar-dialog'
 import { useSemanticSearchEnabled } from '../search/use-semantic-search-enabled'
@@ -63,6 +64,7 @@ import { FileBrowserToolbar } from './toolbar'
 import { useFileActions } from './use-file-actions'
 import { useBatchFileStatus } from '@/ui/hooks/use-batch-file-status'
 import { useArchiveConfig } from '@/ui/hooks/use-archive-config'
+import { useServerFeatures } from '@/ui/hooks/use-server-features'
 import { ArchiveConfirmDialog } from '../archive-confirm-dialog'
 
 interface FileBrowserProps {
@@ -161,6 +163,8 @@ export function FileBrowser({
 }: FileBrowserProps) {
   const [contextMenuItem, setContextMenuItem] = useState<AssetInfo | null>(null)
   const [similarImage, setSimilarImage] = useState<AssetInfo | null>(null)
+  const [transcriptVideo, setTranscriptVideo] = useState<{ id: string; name: string } | null>(null)
+  const transcriptionEnabled = useServerFeatures().data?.transcriptionEnabled
   const semanticSearchEnabled = useSemanticSearchEnabled(
     teamId,
     Boolean(
@@ -1122,6 +1126,11 @@ export function FileBrowser({
           onDownload={handleDownload}
           onCopy={handleCopy}
           onFindSimilar={semanticSearchEnabled && rootFolderId ? setSimilarImage : undefined}
+          onGenerateTranscripts={
+            transcriptionEnabled && !isShareView && !isPublic
+              ? (id, name) => setTranscriptVideo({ id, name })
+              : undefined
+          }
           onNewFolder={handleNewFolder}
           onUploadFile={handleUploadFilesClick}
           onUploadFolder={handleUploadFolderClick}
@@ -1181,6 +1190,15 @@ export function FileBrowser({
         </>
       )}
       {renderContent()}
+
+      {transcriptVideo && (
+        <GenerateTranscriptsDialog
+          key={transcriptVideo.id}
+          assetId={transcriptVideo.id}
+          name={transcriptVideo.name}
+          onClose={() => setTranscriptVideo(null)}
+        />
+      )}
 
       {semanticSearchEnabled && similarImage && rootFolderId && (
         <FindSimilarDialog

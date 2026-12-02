@@ -377,6 +377,7 @@ declare global {
       imageAnnotation?: ImageAnnotationSpec
       pdfPages?: PdfPagesSpec
       videoChunks?: VideoChunksSpec
+      transcription?: { language: string | null; model: string }
       /** Render that produced this result, if any (set by the read_asset pipeline). */
       assetRead?: AssetReadRequest
       watermark?: WatermarkTaskPayload
@@ -403,6 +404,7 @@ declare global {
 
     export interface WorkflowTaskOutput {
       error?: string
+      transcription?: { transcriptId: string; language: string } | { noSpeech: true }
       recoveryAttempts?: number
       [key: string]: unknown
     }

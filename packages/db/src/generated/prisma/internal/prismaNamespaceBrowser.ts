@@ -75,6 +75,8 @@ export const ModelName = {
   AssetCommentAttachment: 'AssetCommentAttachment',
   AssetCommentReaction: 'AssetCommentReaction',
   AssetEmbedding: 'AssetEmbedding',
+  AssetTranscript: 'AssetTranscript',
+  AssetTranscriptSegment: 'AssetTranscriptSegment',
   Invite: 'Invite',
   MetadataField: 'MetadataField',
   Notification: 'Notification',
@@ -479,6 +481,31 @@ export const AssetEmbeddingScalarFieldEnum = {
 } as const
 
 export type AssetEmbeddingScalarFieldEnum = (typeof AssetEmbeddingScalarFieldEnum)[keyof typeof AssetEmbeddingScalarFieldEnum]
+
+
+export const AssetTranscriptScalarFieldEnum = {
+  id: 'id',
+  assetId: 'assetId',
+  language: 'language',
+  model: 'model',
+  workflowTaskId: 'workflowTaskId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AssetTranscriptScalarFieldEnum = (typeof AssetTranscriptScalarFieldEnum)[keyof typeof AssetTranscriptScalarFieldEnum]
+
+
+export const AssetTranscriptSegmentScalarFieldEnum = {
+  id: 'id',
+  transcriptId: 'transcriptId',
+  position: 'position',
+  startMs: 'startMs',
+  endMs: 'endMs',
+  text: 'text'
+} as const
+
+export type AssetTranscriptSegmentScalarFieldEnum = (typeof AssetTranscriptSegmentScalarFieldEnum)[keyof typeof AssetTranscriptSegmentScalarFieldEnum]
 
 
 export const InviteScalarFieldEnum = {

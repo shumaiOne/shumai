@@ -3,9 +3,11 @@ import { registerWorkflow } from '@shumai/workflow-core'
 import { agentAutofillMedia } from './workflows/agent-autofill'
 import { agentChat } from './workflows/agent-chat'
 import { agentEmbeddingMedia } from './workflows/agent-embedding'
+import { transcribeVideoWorkflow } from './workflows/transcribe-video'
 
 export function initAgentWorkflows() {
   registerWorkflow(WorkflowTaskType.ai_embedding, agentEmbeddingMedia)
+  registerWorkflow(WorkflowTaskType.ai_transcription, transcribeVideoWorkflow)
   registerWorkflow(WorkflowTaskType.ai_metadata_autofill, agentAutofillMedia)
   registerWorkflow(WorkflowTaskType.chat, agentChat)
 }

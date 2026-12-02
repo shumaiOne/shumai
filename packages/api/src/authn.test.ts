@@ -13,9 +13,11 @@ describe('authn api', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it('GET /signup-info', async () => {
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
     mockGetSignupInfo.mockResolvedValue({
       initialized: true,
       demoMode: false,
@@ -29,6 +31,16 @@ describe('authn api', () => {
       initialized: true,
       demoMode: false,
       archiveStorageEnabled: false,
+      transcriptionEnabled: false,
     })
+  })
+
+  it('advertises transcription with the local embedding provider', async () => {
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemma-embedding-2-openai')
+    mockGetSignupInfo.mockResolvedValue({ initialized: true, demoMode: false })
+
+    const res = await new Hono().route('/', authnRoute).request('/signup-info')
+
+    expect(await res.json()).toMatchObject({ transcriptionEnabled: true })
   })
 })

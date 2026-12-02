@@ -129,6 +129,7 @@ enum WorkflowTaskType {
   ai_metadata_autofill
   chat
   ai_embedding
+  ai_transcription
   query_embedding_for_search
   agent_tool_call // @deprecated: Agent tools now execute directly in-process via Core services
   kanban_agent_run
@@ -619,6 +620,7 @@ model Asset {
   commentAttachments AssetCommentAttachment[] @relation("AssetToCommentAttachment")
   notifications     Notification[]           @relation("AssetToNotification")
   embeddings        AssetEmbedding[]         @relation("AssetToEmbedding")
+  transcripts       AssetTranscript[]
 
   teamRootFolder       Team?        @relation("TeamToRootFolder")
   projectRootFolder    Project?     @relation("ProjectToRootFolder")
@@ -773,6 +775,34 @@ model AssetEmbedding {
   @@index([embedding], name: "AssetEmbedding_embedding_idx")
   @@index([embedding768], name: "AssetEmbedding_embedding_768_idx")
   @@map("asset_embeddings")
+}
+
+model AssetTranscript {
+  id             String   @id @default(ulid())
+  assetId        String   @map("asset_id")
+  asset          Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  language       String
+  model          String
+  workflowTaskId String   @map("workflow_task_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  segments       AssetTranscriptSegment[]
+
+  @@unique([assetId, language], name: "assetIdLanguage")
+  @@map("asset_transcripts")
+}
+
+model AssetTranscriptSegment {
+  id           String          @id @default(ulid())
+  transcriptId String          @map("transcript_id")
+  transcript   AssetTranscript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  position     Int
+  startMs      Int             @map("start_ms")
+  endMs        Int             @map("end_ms")
+  text         String          @db.Text
+
+  @@unique([transcriptId, position], name: "transcriptIdPosition")
+  @@map("asset_transcript_segments")
 }
 
 model Invite {

@@ -1740,5 +1740,19 @@
   "internal_comment_tooltip": "내부 댓글 — 공개 공유 링크에는 표시되지 않음",
   "internal_reply_locked_tooltip": "내부 댓글에 대한 답글은 항상 내부 댓글로 작성됩니다",
   "remove_timestamp": "타임스탬프 제거",
-  "failed_to_update_comment": "댓글을 수정하지 못했습니다"
+  "failed_to_update_comment": "댓글을 수정하지 못했습니다",
+  "generate_transcripts": "전사 생성",
+  "transcript_language_auto": "자동 감지",
+  "transcript_queued": "전사 작업이 대기열에 추가되었습니다.",
+  "transcript_generating": "전사를 생성하는 중…",
+  "transcript_completed": "전사를 생성했습니다.",
+  "transcript_no_speech": "음성이 감지되지 않았습니다.",
+  "transcript_no_audio": "이 동영상에는 오디오 트랙이 없습니다.",
+  "transcript_audio_too_large": "오디오가 임베딩 서버의 업로드 한도를 초과합니다.",
+  "transcript_failed": "전사 생성에 실패했습니다.",
+  "transcript_submit_failed": "전사 생성을 시작할 수 없습니다.",
+  "transcript_already_exists": "이 언어의 전사가 이미 있습니다.",
+  "transcript_languages_unavailable": "전사 언어를 불러올 수 없습니다.",
+  "transcript_no_languages_found": "일치하는 언어가 없습니다.",
+  "transcript_status_unavailable": "전사 상태를 확인할 수 없습니다."
 }
