@@ -9,6 +9,7 @@ import type { AssetInfo } from '@shumai/dtos'
 describe('FileBrowserContextMenu', () => {
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
   })
 
   const stackItem: AssetInfo = {
@@ -59,6 +60,32 @@ describe('FileBrowserContextMenu', () => {
       </ContextMenu>,
     )
   }
+
+  it('opens the supplied URL in a new tab for a read-only member', () => {
+    const url = '/projects/project-123/files/file-123'
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    renderWithMenu(fileItem, { canEdit: false, openInNewTabHref: url })
+
+    fireEvent.contextMenu(screen.getByTestId('context-trigger'))
+    const newTabItem = screen.getByRole('menuitem', { name: 'Open in new tab' })
+    fireEvent.pointerUp(newTabItem, { button: 2, pointerType: 'mouse' })
+    expect(open).not.toHaveBeenCalled()
+
+    fireEvent.click(newTabItem)
+    expect(open).toHaveBeenCalledWith(url, '_blank', 'noopener,noreferrer')
+  })
+
+  it('omits the new-tab action for a multi-item selection', () => {
+    renderWithMenu(fileItem, {
+      files: [fileItem, stackItem],
+      selectedIds: new Set([fileItem.id, stackItem.id]),
+      openInNewTabHref: '/projects/project-123/files/file-123',
+    })
+
+    fireEvent.contextMenu(screen.getByTestId('context-trigger'))
+
+    expect(screen.queryByRole('menuitem', { name: 'Open in new tab' })).toBeNull()
+  })
 
   it('renders Manage versions for version_stack item when canEdit is true', () => {
     const onManageVersions = vi.fn()
