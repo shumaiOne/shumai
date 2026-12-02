@@ -30,6 +30,7 @@ import { FilePreviewDialog } from '../file-preview-dialog'
 import { ShareLinkCreatedDialog } from '../share-link-created-dialog'
 import { FileBrowserContentSkeleton } from '../loading-skeletons'
 import { FileBrowserContextMenu } from './context-menu'
+import { getItemInAppUrl } from './copy-options'
 import { FindSimilarDialog } from '../search/find-similar-dialog'
 import { useSemanticSearchEnabled } from '../search/use-semantic-search-enabled'
 
@@ -1111,6 +1112,9 @@ export function FileBrowser({
         <FileBrowserContextMenu
           item={contextMenuItem}
           selectedIds={selectedIds}
+          openInNewTabHref={
+            contextMenuItem ? getItemInAppUrl(contextMenuItem, '', projectId) : undefined
+          }
           folders={folders}
           files={displayedFiles}
           onRename={handleRename}

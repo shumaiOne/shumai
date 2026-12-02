@@ -15,6 +15,7 @@ import {
   ArchiveRestore,
   Download,
   Edit,
+  ExternalLink,
   FolderPlus,
   Trash2,
   UploadCloud,
@@ -33,6 +34,7 @@ import { isImageItem, type CopyKind } from './copy-options'
 interface FileBrowserContextMenuProps {
   item: AssetInfo | null
   selectedIds: Set<string>
+  openInNewTabHref?: string
   onRename: (item: AssetInfo) => void
   onDelete: (items: AssetInfo[]) => void
   onDownload: (items: AssetInfo[]) => void
@@ -67,6 +69,7 @@ interface FileBrowserContextMenuProps {
 export function FileBrowserContextMenu({
   item,
   selectedIds,
+  openInNewTabHref,
   onRename,
   onDelete,
   onDownload,
@@ -330,6 +333,18 @@ export function FileBrowserContextMenu({
           e.preventDefault()
         }}
       >
+        {openInNewTabHref && (
+          <ContextMenuItem
+            onPointerUp={(event) => {
+              // Radix can synthesize a click as the right button that opened the menu is released.
+              if (event.button !== 0) event.preventDefault()
+            }}
+            onSelect={() => window.open(openInNewTabHref, '_blank', 'noopener,noreferrer')}
+          >
+            <ExternalLink className="mr-2 h-4 w-4" />
+            <span>{m.open_in_new_tab()}</span>
+          </ContextMenuItem>
+        )}
         {canEdit && (
           <ContextMenuItem
             onSelect={() => {

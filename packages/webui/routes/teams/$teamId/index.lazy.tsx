@@ -1,4 +1,4 @@
-import { createLazyFileRoute } from '@tanstack/react-router'
+import { createLazyFileRoute, Link } from '@tanstack/react-router'
 import type { ProjectInfo } from '@shumai/dtos'
 import { usePermissions } from '@/ui/hooks/use-permissions'
 import { client } from '@/ui/api/client'
@@ -30,7 +30,6 @@ import { formatDateAgo } from '@/ui/lib/time'
 import { cn } from '@/ui/lib/utils'
 import { useUserMetadataStore } from '@/ui/stores/user-metadata'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { MoreHorizontal, PlusIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -39,11 +38,9 @@ import { toast } from 'sonner'
 function TeamPage() {
   const { teamId } = Route.useParams()
   const { canEdit, canAdmin } = usePermissions()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  // State for clicked project for animation
-  const [clickedProjectId, setClickedProjectId] = useState<string | null>(null)
+  const [isCreateCardPressed, setIsCreateCardPressed] = useState(false)
 
   // State for Project Dialog
   const [isProjectDialogOpen, setIsProjectDialogOpen] = useState(false)
@@ -169,9 +166,9 @@ function TeamPage() {
   }
 
   const handleCreateCardClick = () => {
-    setClickedProjectId('create')
+    setIsCreateCardPressed(true)
     setTimeout(() => {
-      setClickedProjectId(null)
+      setIsCreateCardPressed(false)
     }, 100)
 
     setTimeout(() => {
@@ -200,25 +197,6 @@ function TeamPage() {
         console.error(error)
       }
     }
-  }
-
-  const handleCardClick = (projectId: string, e: React.MouseEvent) => {
-    if (e.detail > 1) return
-
-    setClickedProjectId(projectId)
-
-    // Restore scale after 100ms for "shrink and restore" effect
-    setTimeout(() => {
-      setClickedProjectId(null)
-    }, 100)
-
-    // Navigate after 200ms
-    setTimeout(() => {
-      navigate({
-        to: '/projects/$projectId',
-        params: { projectId },
-      })
-    }, 200)
   }
 
   const handleInvite = async (role: 'editor' | 'reviewer') => {
@@ -316,13 +294,14 @@ function TeamPage() {
         {projects?.data?.map((project: ProjectInfo) => (
           <div
             key={project.id}
-            className={cn(
-              'shadow-md relative border rounded-xl overflow-hidden cursor-pointer transition-transform duration-100 ease-in-out',
-              clickedProjectId === project.id ? 'scale-95' : 'scale-100',
-            )}
-            onClick={(e) => handleCardClick(project.id!, e)}
+            className="shadow-md relative border rounded-xl overflow-hidden transition-transform duration-100 ease-in-out has-[a:active]:scale-95"
           >
-            <div className="flex flex-col">
+            <Link
+              to="/projects/$projectId"
+              params={{ projectId: project.id! }}
+              aria-label={project.name}
+              className="flex flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
               <div className="relative w-full h-full aspect-square flex items-center justify-center bg-zinc-400/20">
                 {project.coverImage ? (
                   <img
@@ -377,53 +356,52 @@ function TeamPage() {
                 <div className="absolute bottom-0 left-0 w-full h-[65%] bg-linear-to-t from-black/35 to-black/0" />
                 <p className="absolute left-1 bottom-2 text-white">{project.name}</p>
               </div>
-              <div className="px-2 h-10 flex justify-between items-center">
-                <p className="truncate pr-1 text-xs text-muted-foreground">
+              <div className="pl-2 pr-10 h-10 flex items-center">
+                <p className="truncate text-xs text-muted-foreground">
                   {m.updated_ago()} {formatDateAgo((project.updatedAt as string) ?? '')}
                 </p>
-                <div onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <button className="hover:bg-muted outline-none flex px-1">
-                        <MoreHorizontal className="w-5 h-5 text-muted-foreground" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {canEdit && (
-                        <DropdownMenuItem
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleEditProjectClick(project)
-                          }}
-                        >
-                          {m.project_settings()}
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem
-                        className="flex items-center justify-between gap-4 cursor-pointer"
-                        onSelect={(e) => {
-                          e.preventDefault()
-                          toggleProjectNotificationsMutation.mutate(project)
-                        }}
-                      >
-                        <span>{m.notification()}</span>
-                        <Switch
-                          checked={project.enableNotification ?? true}
-                          className="pointer-events-none"
-                        />
-                      </DropdownMenuItem>
-                      {canAdmin && (
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onClick={() => handleDeleteProjectClick(project)}
-                        >
-                          {m.delete()}
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
               </div>
+            </Link>
+            <div className="absolute right-2 bottom-0 flex h-10 items-center">
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={m.more_options()}
+                    className="hover:bg-muted flex px-1"
+                  >
+                    <MoreHorizontal className="w-5 h-5 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canEdit && (
+                    <DropdownMenuItem onClick={() => handleEditProjectClick(project)}>
+                      {m.project_settings()}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    className="flex items-center justify-between gap-4 cursor-pointer"
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      toggleProjectNotificationsMutation.mutate(project)
+                    }}
+                  >
+                    <span>{m.notification()}</span>
+                    <Switch
+                      checked={project.enableNotification ?? true}
+                      className="pointer-events-none"
+                    />
+                  </DropdownMenuItem>
+                  {canAdmin && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => handleDeleteProjectClick(project)}
+                    >
+                      {m.delete()}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         ))}
@@ -431,7 +409,7 @@ function TeamPage() {
           <div
             className={cn(
               'shadow-md relative border rounded-xl overflow-hidden cursor-pointer transition-transform duration-100 ease-in-out border-dashed hover:border-orange-600/50 group',
-              clickedProjectId === 'create' ? 'scale-95' : 'scale-100',
+              isCreateCardPressed ? 'scale-95' : 'scale-100',
             )}
             onClick={handleCreateCardClick}
           >
