@@ -1,5 +1,4 @@
-import type { AssetInfo } from '@shumai/dtos'
-import type { ShareLinkInfo } from '@shumai/dtos'
+import { selectTranscriptVideoProxyKey, type AssetInfo, type ShareLinkInfo } from '@shumai/dtos'
 import { m } from '@/ui/paraglide/messages.js'
 import {
   ContextMenuContent,
@@ -245,6 +244,12 @@ export function FileBrowserContextMenu({
       ? item.versionStack?.versions.find((version) => version.current)
       : undefined
   const transcriptAssetId = item.type === 'file' ? item.id : videoVersion?.id
+  const transcriptAssetStatus = videoVersion?.status ?? item.status
+  const isTranscriptVideo = item.proxyType
+    ? item.proxyType === 'video'
+    : item.mediaType?.startsWith('video/')
+  const transcriptReady =
+    transcriptAssetStatus === 'processed' && Boolean(selectTranscriptVideoProxyKey(item.media))
 
   const contextMenuContent =
     isItemSelected && selectedIds.size > 1 ? (
@@ -372,9 +377,10 @@ export function FileBrowserContextMenu({
         {canEdit &&
           onGenerateTranscripts &&
           transcriptAssetId &&
-          item.status === 'processed' &&
-          item.proxyType === 'video' && (
+          ['uploading', 'uploaded', 'processing', 'processed'].includes(transcriptAssetStatus) &&
+          isTranscriptVideo && (
             <ContextMenuItem
+              disabled={!transcriptReady}
               onSelect={() =>
                 onGenerateTranscripts(transcriptAssetId, videoVersion?.name || item.name)
               }

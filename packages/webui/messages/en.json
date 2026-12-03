@@ -1818,6 +1818,7 @@
   "transcript_completed": "Transcript generated.",
   "transcript_no_speech": "No speech detected.",
   "transcript_no_audio": "This video has no audio track.",
+  "transcript_proxy_required": "A full video proxy must be ready before you can generate transcripts.",
   "transcript_audio_too_large": "The audio exceeds the embedding server’s upload limit.",
   "transcript_failed": "Transcript generation failed.",
   "transcript_submit_failed": "Could not start transcript generation.",

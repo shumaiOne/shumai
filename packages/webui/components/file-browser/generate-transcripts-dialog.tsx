@@ -40,6 +40,7 @@ function statusMessage(job: TranscriptJobStatus) {
     case 'failed':
       if (job.reason === 'tooLarge') return m.transcript_audio_too_large()
       if (job.reason === 'noAudio') return m.transcript_no_audio()
+      if (job.reason === 'noProxy') return m.transcript_proxy_required()
       return m.transcript_failed()
   }
 }

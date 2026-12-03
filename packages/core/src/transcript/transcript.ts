@@ -7,6 +7,7 @@ import {
   type WorkflowTask,
 } from '@shumai/db'
 import {
+  selectTranscriptVideoProxyKey,
   transcriptionErrors,
   type GenerateTranscriptResult,
   type SavedTranscript,
@@ -81,12 +82,14 @@ export class TranscriptService {
             status: 'processed',
             isDeleted: false,
             mediaType: { startsWith: 'video/' },
-            storageKey: { status: 'active', isArchived: false },
           },
-          select: { project: { select: { id: true, teamId: true } } },
+          select: { media: true, project: { select: { id: true, teamId: true } } },
         })
         if (!asset?.project) {
           throw new HTTPException(400, { message: 'Transcripts require a processed video file' })
+        }
+        if (!selectTranscriptVideoProxyKey(asset.media)) {
+          throw new HTTPException(400, { message: transcriptionErrors.noProxy })
         }
 
         const active = await tx.workflowTask.findFirst({
@@ -138,7 +141,9 @@ export class TranscriptService {
         ? 'tooLarge'
         : error.includes(transcriptionErrors.noAudio)
           ? 'noAudio'
-          : 'unknown'
+          : error.includes(transcriptionErrors.noProxy)
+            ? 'noProxy'
+            : 'unknown'
       return { status: 'failed', taskId: task.id, reason }
     }
     const transcript = task.output?.transcription

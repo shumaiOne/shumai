@@ -1748,6 +1748,7 @@
   "transcript_completed": "전사를 생성했습니다.",
   "transcript_no_speech": "음성이 감지되지 않았습니다.",
   "transcript_no_audio": "이 동영상에는 오디오 트랙이 없습니다.",
+  "transcript_proxy_required": "전체 동영상 프록시 준비가 완료되면 전사를 생성할 수 있습니다.",
   "transcript_audio_too_large": "오디오가 임베딩 서버의 업로드 한도를 초과합니다.",
   "transcript_failed": "전사 생성에 실패했습니다.",
   "transcript_submit_failed": "전사 생성을 시작할 수 없습니다.",

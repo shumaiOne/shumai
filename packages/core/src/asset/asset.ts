@@ -2938,6 +2938,7 @@ export class AssetService {
         type: a.type,
         targetType: a.type === AssetType.symlink ? a.target?.type : null,
         status: latestVersion.status,
+        mediaType: latestVersion.mediaType,
         proxyType,
         latestChildren,
         preview,
