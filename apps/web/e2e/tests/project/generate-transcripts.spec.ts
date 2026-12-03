@@ -1,5 +1,6 @@
 import { expect, test } from '../../fixtures'
 import { fileCard } from '../../helpers/files'
+import type { TranscriptJobStatus } from '@shumai/dtos'
 
 test.use({ fileOptions: { mediaType: 'video' } })
 
@@ -8,7 +9,9 @@ test('selects a transcription language from the video context menu and tracks th
   prisma,
 }) => {
   const { page, projectId, fileId, fileName } = file
-  let submitted = false
+  let status: TranscriptJobStatus = { taskId: 'previous-transcript', status: 'completed' }
+  const expectedLanguages = ['zh', 'en']
+  let submissions = 0
   await page.route('**/api/signup-info', async (route) => {
     const response = await route.fetch()
     await route.fulfill({ json: { ...(await response.json()), transcriptionEnabled: true } })
@@ -25,15 +28,13 @@ test('selects a transcription language from the video context menu and tracks th
     }),
   )
   await page.route(`**/api/files/${fileId}/transcription-status`, (route) =>
-    route.fulfill({
-      body: JSON.stringify(submitted ? { taskId: 'transcript-task', status: 'completed' } : null),
-      contentType: 'application/json',
-    }),
+    route.fulfill({ json: status }),
   )
   await page.route(`**/api/files/${fileId}/transcripts`, async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ language: 'zh' })
-    submitted = true
-    await route.fulfill({ status: 202, json: { kind: 'queued', taskId: 'transcript-task' } })
+    expect(route.request().postDataJSON()).toEqual({ language: expectedLanguages[submissions] })
+    const taskId = `transcript-task-${++submissions}`
+    status = { taskId, status: 'processing' }
+    await route.fulfill({ status: 202, json: { kind: 'queued', taskId } })
   })
 
   await expect
@@ -49,14 +50,32 @@ test('selects a transcription language from the video context menu and tracks th
     page.goto(`/projects/${projectId}`),
   ])
   expect(await signupInfo.json()).toMatchObject({ transcriptionEnabled: true })
-  await fileCard(page, fileName).click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Generate Transcripts' }).click()
+  const openDialog = async () => {
+    await fileCard(page, fileName).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Generate Transcripts' }).click()
+  }
+  await openDialog()
   const dialog = page.getByRole('dialog', { name: 'Generate Transcripts' })
   const language = dialog.getByRole('combobox', { name: 'Language' })
+  const generate = dialog.getByRole('button', { name: 'Generate', exact: true })
+  await expect(dialog.getByRole('status')).toHaveText('Transcript generated.')
   await expect(language).toHaveValue('Auto')
   await language.fill('Chi')
   await dialog.getByRole('option', { name: 'Chinese' }).click()
   await expect(language).toHaveValue('Chinese')
-  await dialog.getByRole('button', { name: 'Generate', exact: true }).click()
-  await expect(dialog.getByRole('status')).toHaveText('Transcript generated.')
+  await generate.click()
+  await expect(dialog.getByRole('status')).toHaveText('Generating transcript…')
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  status = { taskId: status.taskId, status: 'completed' }
+
+  await openDialog()
+  await expect(generate).toBeEnabled()
+  await language.fill('Eng')
+  await dialog.getByRole('option', { name: 'English' }).click()
+  await generate.click()
+  await expect(dialog.getByRole('status')).toHaveText('Generating transcript…')
+  status = { taskId: status.taskId, status: 'completed' }
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Transcript generated.', { exact: true })).toBeVisible()
 })

@@ -19,7 +19,7 @@ export function TranscriptToggleButton({
       aria-controls={open ? panelId : undefined}
       title={m.transcript_view()}
       className={cn(
-        'shrink-0 rounded transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'shrink-0 cursor-pointer rounded transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         open && 'text-primary',
         className,
       )}

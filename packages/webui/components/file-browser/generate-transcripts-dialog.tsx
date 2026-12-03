@@ -54,6 +54,7 @@ export function GenerateTranscriptsDialog({
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
+  const activeTaskId = useRef<string>(undefined)
   const queryClient = useQueryClient()
   const [language, setLanguage] = useState('')
   const param = { fileId: assetId }
@@ -79,12 +80,24 @@ export function GenerateTranscriptsDialog({
     },
     refetchInterval: (query) => (isActive(query.state.data) ? 2_000 : false),
   })
+  const hasFreshJobStatus = job.isFetchedAfterMount && job.isSuccess
 
   useEffect(() => {
-    if (job.data?.status === 'completed') {
-      void queryClient.invalidateQueries({ queryKey: savedTranscriptLanguagesKey(assetId) })
+    if (!job.data) return
+    if (isActive(job.data)) {
+      // Reopening the dialog can briefly show a cached status for a finished job.
+      if (hasFreshJobStatus) activeTaskId.current = job.data.taskId
+      return
     }
-  }, [assetId, job.data, queryClient])
+    if (job.data.status !== 'completed') return
+
+    void queryClient.invalidateQueries({ queryKey: savedTranscriptLanguagesKey(assetId) })
+    if (activeTaskId.current === job.data.taskId) {
+      activeTaskId.current = undefined
+      toast.success(m.transcript_completed())
+      onClose()
+    }
+  }, [assetId, hasFreshJobStatus, job.data, onClose, queryClient])
 
   const generate = useMutation({
     mutationFn: async () => {
@@ -105,6 +118,7 @@ export function GenerateTranscriptsDialog({
         )
         return
       }
+      activeTaskId.current = result.taskId
       queryClient.setQueryData<TranscriptJobStatus>(statusKey, {
         status: 'pending',
         taskId: result.taskId,

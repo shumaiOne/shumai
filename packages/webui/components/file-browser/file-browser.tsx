@@ -164,6 +164,7 @@ export function FileBrowser({
   const [contextMenuItem, setContextMenuItem] = useState<AssetInfo | null>(null)
   const [similarImage, setSimilarImage] = useState<AssetInfo | null>(null)
   const [transcriptVideo, setTranscriptVideo] = useState<{ id: string; name: string } | null>(null)
+  const closeTranscriptDialog = useCallback(() => setTranscriptVideo(null), [])
   const transcriptionEnabled = useServerFeatures().data?.transcriptionEnabled
   const semanticSearchEnabled = useSemanticSearchEnabled(
     teamId,
@@ -1196,7 +1197,7 @@ export function FileBrowser({
           key={transcriptVideo.id}
           assetId={transcriptVideo.id}
           name={transcriptVideo.name}
-          onClose={() => setTranscriptVideo(null)}
+          onClose={closeTranscriptDialog}
         />
       )}
 

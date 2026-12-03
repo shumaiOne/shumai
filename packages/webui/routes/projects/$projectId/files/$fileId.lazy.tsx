@@ -863,7 +863,7 @@ function FileViewPage() {
                   key={transcript.panel.assetId}
                   {...transcript.panel}
                   mediaControllerRef={mediaControllerRef}
-                  className="w-[clamp(16rem,26vw,22rem)] max-w-[48%] border-r border-border"
+                  className="w-[30vw] max-w-[48%] border-r border-border"
                 />
               )}
               <div className={transcript?.panel ? 'hidden' : 'contents'}>
