@@ -1828,6 +1828,7 @@
   "transcript_title": "转录",
   "transcript_view": "显示转录",
   "transcript_close": "关闭转录",
+  "transcript_resize": "调整转录面板宽度",
   "transcript_search": "搜索转录",
   "transcript_search_count": "{current} / {total}",
   "transcript_previous_match": "上一个结果",

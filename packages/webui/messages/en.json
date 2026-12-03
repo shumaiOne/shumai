@@ -1828,6 +1828,7 @@
   "transcript_title": "Transcript",
   "transcript_view": "Show transcript",
   "transcript_close": "Close transcript",
+  "transcript_resize": "Resize transcript",
   "transcript_search": "Search transcript",
   "transcript_search_count": "{current} / {total}",
   "transcript_previous_match": "Previous match",

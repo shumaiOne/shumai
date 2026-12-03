@@ -1758,6 +1758,7 @@
   "transcript_title": "전사",
   "transcript_view": "전사 보기",
   "transcript_close": "전사 닫기",
+  "transcript_resize": "전사 패널 크기 조정",
   "transcript_search": "전사 검색",
   "transcript_search_count": "{current} / {total}",
   "transcript_previous_match": "이전 검색 결과",
