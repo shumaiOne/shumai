@@ -101,6 +101,14 @@ test('reads, searches and follows a saved transcript in the video player', async
   })
   if (!nearBottomId) throw new Error('Expected a visible segment in the bottom quarter')
   const nearBottom = panel.locator(`[data-segment-id="${nearBottomId}"]`).getByRole('button')
+  await viewport.evaluate((element) => {
+    let scrollSteps = 0
+    const record = () => {
+      element.setAttribute('data-test-scroll-steps', String(++scrollSteps))
+      if (scrollSteps === 2) element.removeEventListener('scroll', record)
+    }
+    element.addEventListener('scroll', record)
+  })
   await nearBottom.click()
   await expect(nearBottom).toHaveAttribute('aria-current', 'true')
   await expect
@@ -112,12 +120,29 @@ test('reads, searches and follows a saved transcript in the video player', async
       }),
     )
     .toBeCloseTo(0.5, 1)
+  await expect(viewport).toHaveAttribute('data-test-scroll-steps', '2')
+  await expect(sync).toBeHidden()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await viewport.evaluate((element) => {
+    let previousTop = element.scrollTop
+    const record = () => {
+      const top = element.scrollTop
+      if (top < previousTop) {
+        element.setAttribute('data-test-first-reverse-scroll-top', String(top))
+        element.removeEventListener('scroll', record)
+      }
+      previousTop = top
+    }
+    element.addEventListener('scroll', record)
+  })
   await video.evaluate((element) => {
     const media = element as HTMLVideoElement
     media.currentTime = 0
   })
   await expect(first).toHaveAttribute('aria-current', 'true')
   await expect(first).toBeInViewport()
+  await expect(viewport).toHaveAttribute('data-test-first-reverse-scroll-top', '0')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
 
   await panel.getByRole('button', { name: 'Search transcript' }).click()
   const search = panel.getByRole('searchbox', { name: 'Search transcript' })
@@ -155,6 +180,20 @@ test('reads, searches and follows a saved transcript in the video player', async
   await expect(sync).toBeVisible()
   await expect(last).not.toBeInViewport()
   await expect(last).toHaveAttribute('aria-current', 'true')
+  await viewport.evaluate((element) => {
+    element.addEventListener(
+      'scroll',
+      () => {
+        element.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -120 }))
+        element.setAttribute('data-test-follow-interrupted', 'true')
+      },
+      { once: true },
+    )
+  })
+  await sync.click()
+  await expect(viewport).toHaveAttribute('data-test-follow-interrupted', 'true')
+  await expect(sync).toBeVisible()
+  await expect(last).not.toBeInViewport()
   await sync.click()
   await expect(last).toBeInViewport()
   await expect(sync).toBeHidden()
