@@ -6,7 +6,7 @@ import type React from 'react'
 export interface MediaController {
   play: () => void
   pause: () => void
-  seekTo: (second: number) => void
+  seekTo: (second: number, options?: { exact?: boolean }) => void
   getCurrentTime?: () => number
   getDuration?: () => number
   subscribeToPlaybackTime?: (listener: (second: number) => void) => (() => void) | undefined

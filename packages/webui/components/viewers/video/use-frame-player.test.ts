@@ -109,6 +109,136 @@ afterEach(() => {
 
 // --- Tests --------------------------------------------------------------------
 
+describe('useFramePlayer exact timestamp seeking', () => {
+  it.each([true, false])('keeps the settled timestamp with paused=%s', async (paused) => {
+    const video = new FakeVideo()
+    video.paused = paused
+    const ref = makeRef(video)
+    const { result } = renderHook(() => useFramePlayer(ref, 30, 30))
+
+    let exactSeek: Promise<void> | undefined
+    act(() => {
+      exactSeek = result.current.seekToTime(0.995, true)
+    })
+    await act(async () => {
+      video.dispatchEvent(new Event('seeked'))
+      await exactSeek
+    })
+
+    expect(video.currentTime).toBe(0.995)
+    expect(video.paused).toBe(paused)
+    expect(result.current.currentFrame).toBe(29)
+
+    act(() => {
+      video.currentTime = 0.996
+      video.dispatchEvent(new Event('seeked'))
+    })
+    expect(video.currentTime).toBeCloseTo(29.5 / 30)
+  })
+
+  it('keeps the latest transcript seek queued behind a frame seek when playback is paused mid-seek', async () => {
+    const video = new FakeVideo()
+    video.paused = false
+    const ref = makeRef(video)
+    const { result } = renderHook(() => useFramePlayer(ref, 30, 30))
+
+    const seeks: Promise<void>[] = []
+    act(() => {
+      seeks.push(result.current.seekToFrame(18))
+      seeks.push(result.current.seekToTime(0.005, true))
+      seeks.push(result.current.seekToTime(0.995, true))
+    })
+    expect(video.currentTime).toBeCloseTo(18.5 / 30)
+
+    await act(async () => {
+      video.dispatchEvent(new Event('seeked'))
+    })
+    expect(video.currentTime).toBe(0.995)
+
+    act(() => video.pause())
+    await act(async () => {
+      video.dispatchEvent(new Event('seeked'))
+      await Promise.all(seeks)
+    })
+    expect(video.currentTime).toBe(0.995)
+    expect(video.paused).toBe(true)
+    expect(result.current.currentFrame).toBe(29)
+  })
+
+  it('keeps the exact timestamp when the native seek completes after the seek queue times out', async () => {
+    vi.useFakeTimers()
+    try {
+      const video = new FakeVideo()
+      const ref = makeRef(video)
+      const { result } = renderHook(() => useFramePlayer(ref, 30, 30))
+
+      let exactSeek: Promise<void> | undefined
+      act(() => {
+        exactSeek = result.current.seekToTime(0.995, true)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(501)
+        await exactSeek
+      })
+      act(() => video.dispatchEvent(new Event('seeked')))
+
+      expect(video.currentTime).toBe(0.995)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each(['controller', 'native'] as const)(
+    'lets a newer ordinary %s seek supersede a timed-out exact seek',
+    async (source) => {
+      vi.useFakeTimers()
+      try {
+        const video = new FakeVideo()
+        const ref = makeRef(video)
+        const { result } = renderHook(() => useFramePlayer(ref, 30, 30))
+
+        await act(async () => {
+          const exactSeek = result.current.seekToTime(0.995, true)
+          await vi.advanceTimersByTimeAsync(501)
+          await exactSeek
+        })
+        act(() => {
+          if (source === 'controller') {
+            void result.current.seekToTime(0.995)
+          } else {
+            video.currentTime = 0.996
+          }
+          video.dispatchEvent(new Event('seeking'))
+          video.dispatchEvent(new Event('seeked'))
+        })
+
+        expect(video.currentTime).toBeCloseTo(29.5 / 30)
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('lets a comment seek supersede both the active and queued transcript seeks', async () => {
+    const video = new FakeVideo()
+    const ref = makeRef(video)
+    const { result } = renderHook(() => useFramePlayer(ref, 30, 30))
+
+    const transcriptSeeks: Promise<void>[] = []
+    act(() => {
+      transcriptSeeks.push(result.current.seekToTime(0.5, true))
+      transcriptSeeks.push(result.current.seekToTime(0.7, true))
+      void result.current.seekToTime(0.996)
+    })
+    expect(video.currentTime).toBe(0.996)
+
+    await act(async () => video.dispatchEvent(new Event('seeked')))
+    expect(video.currentTime).toBeCloseTo(29.5 / 30)
+    await Promise.all(transcriptSeeks)
+    expect(result.current.currentFrame).toBe(29)
+  })
+})
+
 describe('useFramePlayer Safari playhead synchronization', () => {
   it('does not rewind the playhead on play when currentTime leads the presented frame', () => {
     const video = new FakeVideo()

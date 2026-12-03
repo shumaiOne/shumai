@@ -88,7 +88,7 @@ const SegmentRow = memo(function SegmentRow({
           ) {
             return
           }
-          mediaControllerRef.current?.seekTo(segment.startMs / 1000)
+          mediaControllerRef.current?.seekTo(segment.startMs / 1000, { exact: true })
         }}
       >
         <span className="mb-1 block font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">

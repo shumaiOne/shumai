@@ -8,7 +8,9 @@ export function createTranscriptTimeline(segments: TranscriptSegment[]) {
     return { segment, latestEndMs }
   })
 
-  return (timeMs: number): string | undefined => {
+  return (playbackTimeMs: number): string | undefined => {
+    // Remove floating-point noise around millisecond boundaries while keeping microsecond precision.
+    const timeMs = Math.round(playbackTimeMs * 1000) / 1000
     let first = 0
     let last = timeline.length
     while (first < last) {

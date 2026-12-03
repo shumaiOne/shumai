@@ -126,15 +126,13 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       pause: () => {
         videoRef.current?.pause()
       },
-      seekTo: (second: number) => {
+      seekTo: (second, options) => {
         if (pendingResolutionCorrectionRef.current) {
           pendingResolutionCorrectionRef.current()
           pendingResolutionCorrectionRef.current = null
         }
         setHasStartedPlaying(true)
-        if (videoRef.current) {
-          videoRef.current.currentTime = second
-        }
+        void seekToTime(second, options?.exact)
       },
       getCurrentTime: () => {
         return (videoRef.current ? videoRef.current.currentTime : 0) ?? 0
@@ -288,7 +286,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
 
     const isAudio = data.proxyType === 'audio'
     const totalFrames = resolveTotalFrames({ dbTotalFrames, containerDuration, frameRate })
-    const { currentFrame, seekToFrame, pauseForScrub } = useFramePlayer(
+    const { currentFrame, seekToFrame, seekToTime, pauseForScrub } = useFramePlayer(
       videoRef,
       frameRate,
       totalFrames,
