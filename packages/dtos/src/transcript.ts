@@ -2,6 +2,21 @@ import { z } from 'zod'
 
 export const transcriptLanguageCodeSchema = z.string().regex(/^[a-z]{2,3}$/)
 
+export type SavedTranscriptLanguages = { languages: string[] }
+
+export type TranscriptSegment = {
+  id: string
+  startMs: number
+  endMs: number
+  text: string
+}
+
+export type SavedTranscript = {
+  id: string
+  language: string
+  segments: TranscriptSegment[]
+}
+
 export const generateTranscriptRequestSchema = z.object({
   language: transcriptLanguageCodeSchema.optional(),
 })

@@ -32,11 +32,14 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       children,
       allowDownload,
       autoPlay,
+      transcriptToggle,
     },
     ref,
   ) => {
     const hlsRef = useRef<Hls | null>(null)
     const videoRef = useRef<HTMLVideoElement | null>(null)
+    const refreshPlaybackTime = useRef<() => void>(undefined)
+    const scrubTime = useRef<number | null>(null)
     const [activeAutoResolution, setActiveAutoResolution] = useState<string | undefined>(undefined)
     const [isHlsManualSupported, setIsHlsManualSupported] = useState<boolean>(true)
     const isHls = Boolean(data.media?.isHls && data.media.hls?.url)
@@ -138,6 +141,20 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       },
       getDuration: () => {
         return (videoRef.current ? videoRef.current.duration : 0) ?? 0
+      },
+      subscribeToPlaybackTime: (listener) => {
+        const video = videoRef.current
+        if (!video) return
+
+        const update = () => listener(scrubTime.current ?? video.currentTime)
+        const events = ['timeupdate', 'seeking', 'seeked', 'loadedmetadata', 'ended']
+        refreshPlaybackTime.current = update
+        for (const event of events) video.addEventListener(event, update)
+        update()
+        return () => {
+          if (refreshPlaybackTime.current === update) refreshPlaybackTime.current = undefined
+          for (const event of events) video.removeEventListener(event, update)
+        }
       },
     }))
     const isOverControlsRef = useRef(false)
@@ -303,6 +320,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
     const displayFrame = scrubFrame ?? currentFrame
     const isScrubbing = scrubFrame !== null
     const currentTime = displayFrame / frameRate
+    scrubTime.current = isScrubbing ? currentTime : null
     const duration = totalFrames / frameRate
     const progress = duration > 0 ? (currentTime / duration) * 100 : 0
 
@@ -322,6 +340,10 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
         onTimeUpdate(currentFrame / frameRate)
       }
     }, [currentFrame, frameRate, onTimeUpdate])
+
+    useEffect(() => {
+      refreshPlaybackTime.current?.()
+    }, [currentFrame, scrubFrame, frameRate])
 
     // Initialize player (Hls.js or native HTML5 video)
     useEffect(() => {
@@ -1159,6 +1181,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             onMouseLeave={handleControlsMouseLeave}
             allowDownload={allowDownload}
             isLoading={isLoading}
+            transcriptToggle={transcriptToggle}
           />
         ) : (
           <VideoControlBar
@@ -1187,6 +1210,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             onMouseLeave={handleControlsMouseLeave}
             allowDownload={allowDownload}
             isLoading={isLoading}
+            transcriptToggle={transcriptToggle}
           />
         )}
       </div>

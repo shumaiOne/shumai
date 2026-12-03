@@ -23,6 +23,54 @@ describe('Transcript API', () => {
     expect(await response.json()).toEqual(list)
   })
 
+  it('returns saved languages and segments with asset read access', async () => {
+    const permission = vi.spyOn(authzService, 'hasPermission').mockResolvedValue(undefined)
+    const list = vi
+      .spyOn(transcriptService, 'listSavedLanguages')
+      .mockResolvedValue({ languages: ['en'] })
+    const saved = {
+      id: 'transcript-id',
+      language: 'en',
+      segments: [{ id: 'segment-id', startMs: 0, endMs: 1400, text: 'Hello' }],
+    }
+    const get = vi.spyOn(transcriptService, 'getSavedTranscript').mockResolvedValue(saved)
+
+    const languages = await app.request('/files/file-id/transcripts')
+    expect(languages.status).toBe(200)
+    expect(await languages.json()).toEqual({ languages: ['en'] })
+    expect(list).toHaveBeenCalledWith('file-id')
+    const transcript = await app.request('/files/file-id/transcripts/en')
+    expect(transcript.status).toBe(200)
+    expect(await transcript.json()).toEqual(saved)
+    expect(get).toHaveBeenCalledWith('file-id', 'en')
+    expect(permission).toHaveBeenCalledTimes(2)
+    for (const [request] of permission.mock.calls) {
+      expect(request).toMatchObject({
+        type: ResourceType.Asset,
+        permission: Permission.Read,
+        id: 'file-id',
+      })
+    }
+  })
+
+  it('validates the saved language path and authorizes before reading saved data', async () => {
+    const permission = vi
+      .spyOn(authzService, 'hasPermission')
+      .mockRejectedValue(new HTTPException(403))
+    const list = vi.spyOn(transcriptService, 'listSavedLanguages')
+    const get = vi.spyOn(transcriptService, 'getSavedTranscript')
+
+    expect((await app.request('/files/file-id/transcripts/auto')).status).toBe(400)
+    expect((await app.request('/files/file-id/transcripts')).status).toBe(403)
+    expect((await app.request('/files/file-id/transcripts/en')).status).toBe(403)
+    expect(list).not.toHaveBeenCalled()
+    expect(get).not.toHaveBeenCalled()
+
+    permission.mockResolvedValue(undefined)
+    get.mockRejectedValue(new HTTPException(404))
+    expect((await app.request('/files/file-id/transcripts/zh')).status).toBe(404)
+  })
+
   it('requires asset edit permission and returns a queued Auto job', async () => {
     const permission = vi.spyOn(authzService, 'hasPermission').mockResolvedValue(undefined)
     const generate = vi

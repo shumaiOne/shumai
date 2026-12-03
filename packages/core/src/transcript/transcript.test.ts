@@ -55,6 +55,65 @@ describe('TranscriptService', () => {
     return result.taskId
   }
 
+  it('lists only the asset’s saved languages and reads every segment in position order', async () => {
+    const otherAsset = await prisma.asset.create({
+      data: { name: 'Another video', type: 'file', status: 'processed', projectId },
+    })
+    const save = (id: string, language: string) =>
+      prisma.assetTranscript.create({
+        data: {
+          assetId: id,
+          language,
+          model,
+          workflowTaskId: 'test-task',
+          segments: {
+            create: [
+              { position: 1, startMs: 2000, endMs: 3000, text: 'Second' },
+              { position: 0, startMs: 125, endMs: 1425, text: 'First' },
+            ],
+          },
+        },
+        include: { segments: true },
+      })
+
+    await expect(transcriptService.listSavedLanguages(assetId)).resolves.toEqual({ languages: [] })
+    const english = await save(assetId, 'en')
+    await save(assetId, 'zh')
+    await save(otherAsset.id, 'ko')
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
+
+    const savedLanguages = await transcriptService.listSavedLanguages(assetId)
+    expect(savedLanguages.languages.sort()).toEqual(['en', 'zh'])
+    const transcript = await transcriptService.getSavedTranscript(assetId, 'en')
+    expect(transcript).toEqual({
+      id: english.id,
+      language: 'en',
+      segments: [
+        {
+          id: english.segments.find(({ position }) => position === 0)?.id,
+          startMs: 125,
+          endMs: 1425,
+          text: 'First',
+        },
+        {
+          id: english.segments.find(({ position }) => position === 1)?.id,
+          startMs: 2000,
+          endMs: 3000,
+          text: 'Second',
+        },
+      ],
+    })
+    await expect(transcriptService.getSavedTranscript(assetId, 'ko')).rejects.toMatchObject({
+      status: 404,
+    })
+    await prisma.asset.update({ where: { id: assetId }, data: { isDeleted: true } })
+    await expect(transcriptService.listSavedLanguages(assetId)).resolves.toEqual({ languages: [] })
+    await expect(transcriptService.getSavedTranscript(assetId, 'en')).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('validates provider capability, language and asset eligibility before queuing', async () => {
     await expect(transcriptService.listLanguages()).resolves.toMatchObject({ model })
     await expect(transcriptService.generate(assetId, 'xx')).rejects.toMatchObject({ status: 400 })

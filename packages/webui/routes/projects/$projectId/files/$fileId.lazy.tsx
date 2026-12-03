@@ -7,6 +7,7 @@ import { FileViewer } from '@/ui/components/file-viewer'
 import { FileViewerLeftSidebar } from '@/ui/components/file-viewer-left-sidebar'
 import { FileViewerRightSidebar } from '@/ui/components/file-viewer-right-sidebar'
 import { MobileFileDetail } from '@/ui/components/file-viewer/mobile-file-detail'
+import { TranscriptPanel } from '@/ui/components/file-viewer/transcript-panel'
 import { FileDetailSkeleton } from '@/ui/components/loading-skeletons'
 import { ResizeHandle } from '@/ui/components/resize-handle'
 import { ShareLinkCreatedDialog } from '@/ui/components/share-link-created-dialog'
@@ -14,6 +15,7 @@ import { useArchiveConfig } from '@/ui/hooks/use-archive-config'
 import { useIsMobile } from '@/ui/hooks/use-mobile'
 import { usePermissions } from '@/ui/hooks/use-permissions'
 import { useShareLinkActions } from '@/ui/hooks/use-share-link-actions'
+import { useVideoTranscript } from '@/ui/hooks/use-video-transcript'
 import { m } from '@/ui/paraglide/messages.js'
 import { useAnnotationStore } from '@/ui/stores/annotation-store'
 import { useChatbotStore } from '@/ui/stores/chatbot'
@@ -211,6 +213,9 @@ function FileViewPage() {
   const isError = isStackError || (!!versionAssetId && isVersionError)
   const isFetching = isStackFetching || (!!versionAssetId && isVersionFetching)
   const fileData = versionData || stackData
+  const transcript = useVideoTranscript(
+    !isMobile && !isCompareMode && fileData?.id === activeFileId ? fileData : undefined,
+  )
   const versionsDataList = versionAssetId ? versionsList : stackData?.versionStack?.versions
 
   const parentFolderId = fileData?.ancestorFolders?.[0]?.id ?? projectInfo?.rootFolder ?? ''
@@ -851,15 +856,26 @@ function FileViewPage() {
               onSeek={handleSeek}
               annotations={annotations}
               startTime={startTime}
+              transcriptToggle={transcript?.toggle}
             >
-              <FileViewerLeftSidebar
-                projectId={projectId}
-                currentAssetId={activeFileId}
-                parentFolderId={parentFolderId}
-                initialFiles={carouselState.files}
-                initialNextCursor={carouselState.nextCursor}
-                isLoading={isCarouselLoading}
-              />
+              {transcript?.panel && (
+                <TranscriptPanel
+                  key={transcript.panel.assetId}
+                  {...transcript.panel}
+                  mediaControllerRef={mediaControllerRef}
+                  className="w-[clamp(16rem,26vw,22rem)] max-w-[48%] border-r border-border"
+                />
+              )}
+              <div className={transcript?.panel ? 'hidden' : 'contents'}>
+                <FileViewerLeftSidebar
+                  projectId={projectId}
+                  currentAssetId={activeFileId}
+                  parentFolderId={parentFolderId}
+                  initialFiles={carouselState.files}
+                  initialNextCursor={carouselState.nextCursor}
+                  isLoading={isCarouselLoading}
+                />
+              </div>
             </FileViewer>
           )}
         </div>

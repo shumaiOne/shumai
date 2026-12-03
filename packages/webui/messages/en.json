@@ -1824,5 +1824,14 @@
   "transcript_already_exists": "A transcript already exists for this language.",
   "transcript_languages_unavailable": "Could not load transcription languages.",
   "transcript_no_languages_found": "No matching languages.",
-  "transcript_status_unavailable": "Could not check transcript status."
+  "transcript_status_unavailable": "Could not check transcript status.",
+  "transcript_title": "Transcript",
+  "transcript_view": "Show transcript",
+  "transcript_close": "Close transcript",
+  "transcript_search": "Search transcript",
+  "transcript_search_count": "{current} / {total}",
+  "transcript_previous_match": "Previous match",
+  "transcript_next_match": "Next match",
+  "transcript_sync_to_playback": "Sync to playback",
+  "transcript_load_failed": "Could not load this transcript."
 }

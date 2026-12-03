@@ -18,6 +18,7 @@ export function FileViewer({
   shareId,
   allowDownload,
   autoPlay,
+  transcriptToggle,
   children,
 }: OuterFileViewerProps) {
   const viewerDef = getViewerForFile(file)
@@ -37,6 +38,7 @@ export function FileViewer({
       shareId={shareId}
       allowDownload={allowDownload}
       autoPlay={autoPlay}
+      transcriptToggle={transcriptToggle}
     >
       {children}
     </ViewerComponent>

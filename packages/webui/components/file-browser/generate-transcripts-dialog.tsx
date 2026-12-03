@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TranscriptJobStatus } from '@shumai/dtos'
 import { toast } from 'sonner'
 import { client } from '@/ui/api/client'
 import { m } from '@/ui/paraglide/messages.js'
+import { savedTranscriptLanguagesKey } from '@/ui/hooks/use-video-transcript'
 import { Button } from '@/ui/components/ui/button'
 import {
   Combobox,
@@ -79,6 +80,12 @@ export function GenerateTranscriptsDialog({
     refetchInterval: (query) => (isActive(query.state.data) ? 2_000 : false),
   })
 
+  useEffect(() => {
+    if (job.data?.status === 'completed') {
+      void queryClient.invalidateQueries({ queryKey: savedTranscriptLanguagesKey(assetId) })
+    }
+  }, [assetId, job.data, queryClient])
+
   const generate = useMutation({
     mutationFn: async () => {
       const response = await client.api.files[':fileId'].transcripts.$post({
@@ -90,6 +97,9 @@ export function GenerateTranscriptsDialog({
     },
     onSuccess: (result) => {
       if (result.kind === 'existing' || result.kind === 'no_speech') {
+        if (result.kind === 'existing') {
+          void queryClient.invalidateQueries({ queryKey: savedTranscriptLanguagesKey(assetId) })
+        }
         toast.info(
           result.kind === 'existing' ? m.transcript_already_exists() : m.transcript_no_speech(),
         )

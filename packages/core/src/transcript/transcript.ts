@@ -9,6 +9,8 @@ import {
 import {
   transcriptionErrors,
   type GenerateTranscriptResult,
+  type SavedTranscript,
+  type SavedTranscriptLanguages,
   type TranscriptJobStatus,
 } from '@shumai/dtos'
 import { HTTPException } from 'hono/http-exception'
@@ -29,6 +31,30 @@ export class TranscriptService {
       logger.warn({ err: error }, 'Failed to load local transcription languages')
       throw new HTTPException(503, { message: 'Transcription languages are unavailable' })
     }
+  }
+
+  async listSavedLanguages(assetId: string): Promise<SavedTranscriptLanguages> {
+    const transcripts = await prisma.assetTranscript.findMany({
+      where: { assetId, asset: { isDeleted: false } },
+      orderBy: { id: 'desc' },
+      select: { language: true },
+    })
+    return { languages: transcripts.map(({ language }) => language) }
+  }
+
+  async getSavedTranscript(assetId: string, language: string): Promise<SavedTranscript> {
+    const transcript = await prisma.assetTranscript.findUnique({
+      where: { assetIdLanguage: { assetId, language }, asset: { isDeleted: false } },
+      select: {
+        ...transcriptSelection,
+        segments: {
+          orderBy: { position: 'asc' },
+          select: { id: true, startMs: true, endMs: true, text: true },
+        },
+      },
+    })
+    if (!transcript) throw new HTTPException(404, { message: 'Transcript not found' })
+    return transcript
   }
 
   async generate(assetId: string, language: string | null): Promise<GenerateTranscriptResult> {
