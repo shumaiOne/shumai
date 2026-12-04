@@ -1,0 +1,72 @@
+import { z } from 'zod'
+
+export const transcriptLanguageCodeSchema = z.string().regex(/^[a-z]{2,3}$/)
+
+export type SavedTranscriptLanguages = { languages: string[] }
+
+export type TranscriptSegment = {
+  id: string
+  startMs: number
+  endMs: number
+  text: string
+}
+
+export type SavedTranscript = {
+  id: string
+  language: string
+  segments: TranscriptSegment[]
+}
+
+export const generateTranscriptRequestSchema = z.object({
+  language: transcriptLanguageCodeSchema.optional(),
+})
+
+export const updateTranscriptSegmentRequestSchema = z.strictObject({
+  text: z.string().refine((text) => !text.includes('\0')),
+})
+
+export const transcriptLanguagesSchema = z.object({
+  model: z.string().min(1),
+  languages: z.array(z.object({ code: transcriptLanguageCodeSchema, name: z.string().min(1) })),
+})
+
+interface TranscriptVideoProxy {
+  key?: string
+  resolution?: string
+  width: number
+  height: number
+}
+
+export function selectTranscriptVideoProxyKey(
+  media?: { videoTranscodes?: TranscriptVideoProxy[]; videoPreview?: { key?: string } } | null,
+): string | undefined {
+  let selectedKey: string | undefined
+  let smallestArea = Infinity
+  for (const proxy of media?.videoTranscodes ?? []) {
+    if (!proxy.key || proxy.key === media?.videoPreview?.key || proxy.resolution === '180p') {
+      continue
+    }
+
+    const area = proxy.width > 0 && proxy.height > 0 ? proxy.width * proxy.height : Infinity
+    if (area < smallestArea) {
+      selectedKey = proxy.key
+      smallestArea = area
+    }
+  }
+  return selectedKey
+}
+
+export const transcriptionErrors = {
+  noAudio: 'The video does not contain an audio track',
+  noProxy: 'A completed full video proxy is required to generate transcripts',
+  tooLarge: 'Audio exceeds the embedding server upload limit',
+} as const
+
+export type GenerateTranscriptResult =
+  | { kind: 'queued' | 'busy'; taskId: string }
+  | { kind: 'existing'; transcriptId: string; language: string }
+  | { kind: 'no_speech' }
+
+export type TranscriptJobStatus =
+  | { status: 'pending' | 'processing' | 'completed' | 'no_speech'; taskId: string }
+  | { status: 'failed'; taskId: string; reason: keyof typeof transcriptionErrors | 'unknown' }

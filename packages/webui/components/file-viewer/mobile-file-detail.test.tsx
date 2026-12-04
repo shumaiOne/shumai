@@ -56,6 +56,12 @@ vi.mock('@/ui/api/client', () => ({
       },
       files: {
         ':fileId': {
+          transcripts: {
+            $get: vi.fn().mockResolvedValue({
+              ok: true,
+              json: async () => ({ languages: [] }),
+            }),
+          },
           comments: {
             $get: vi.fn().mockResolvedValue({
               ok: true,

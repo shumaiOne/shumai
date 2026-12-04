@@ -25,6 +25,7 @@ import {
 import ProgressBar from './progress-bar'
 import { formatTime, formatTimecode } from './utils'
 import type { ControlBarProps, DisplayTranscode } from './video-control-bar'
+import { TranscriptToggleButton } from './transcript-toggle-button'
 
 export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
   state,
@@ -47,6 +48,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
   onMouseEnter,
   onMouseLeave,
   isLoading: propIsLoading,
+  transcriptToggle,
 }) => {
   const isLoading = propIsLoading ?? state.isLoading ?? false
   const { videoTimeDisplayMode, setVideoTimeDisplayMode } = useUiStore()
@@ -188,6 +190,9 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
 
           {/* Right Side: Settings (Quality + Speed) & Fullscreen */}
           <div className="flex items-center gap-1 shrink-0">
+            {transcriptToggle && !isAudio && !state.isFullScreen && (
+              <TranscriptToggleButton {...transcriptToggle} className="p-1" />
+            )}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button

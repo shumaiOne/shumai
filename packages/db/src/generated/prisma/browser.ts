@@ -138,6 +138,16 @@ export type AssetCommentReaction = Prisma.AssetCommentReactionModel
  */
 export type AssetEmbedding = Prisma.AssetEmbeddingModel
 /**
+ * Model AssetTranscript
+ * 
+ */
+export type AssetTranscript = Prisma.AssetTranscriptModel
+/**
+ * Model AssetTranscriptSegment
+ * 
+ */
+export type AssetTranscriptSegment = Prisma.AssetTranscriptSegmentModel
+/**
  * Model Invite
  * 
  */

@@ -6,9 +6,17 @@ import type React from 'react'
 export interface MediaController {
   play: () => void
   pause: () => void
-  seekTo: (second: number) => void
+  seekTo: (second: number, options?: { exact?: boolean }) => void
   getCurrentTime?: () => number
   getDuration?: () => number
+  subscribeToPlaybackTime?: (listener: (second: number) => void) => (() => void) | undefined
+}
+
+export interface TranscriptToggle {
+  panelId: string
+  open: boolean
+  buttonRef: React.RefObject<HTMLButtonElement | null>
+  onToggle: () => void
 }
 
 export interface FileViewerProps {
@@ -23,6 +31,7 @@ export interface FileViewerProps {
   /** When false, the viewer hides its download affordances. Defaults to true. */
   allowDownload?: boolean
   autoPlay?: boolean
+  transcriptToggle?: TranscriptToggle
   children?: React.ReactNode
 }
 

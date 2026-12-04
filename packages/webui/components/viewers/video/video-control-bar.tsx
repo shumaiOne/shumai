@@ -30,6 +30,8 @@ import { Slider } from '../../ui/slider'
 import ProgressBar, { type SeekbarScrubHandlers } from './progress-bar'
 import { formatTime, formatTimecode } from './utils'
 import { getVideoResolutionLabel } from '@/ui/lib/media'
+import type { TranscriptToggle } from '../types'
+import { TranscriptToggleButton } from './transcript-toggle-button'
 
 export interface PlayerState {
   isPlaying: boolean
@@ -96,6 +98,7 @@ export interface ControlBarProps {
   /** When false, hides the download affordance. Defaults to true. */
   allowDownload?: boolean
   isLoading?: boolean
+  transcriptToggle?: TranscriptToggle
 }
 
 export const VideoControlBar: React.FC<ControlBarProps> = ({
@@ -125,6 +128,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
   onMouseLeave,
   allowDownload = true,
   isLoading: propIsLoading,
+  transcriptToggle,
 }) => {
   const isLoading = propIsLoading ?? state.isLoading ?? false
   const { videoTimeDisplayMode, setVideoTimeDisplayMode } = useUiStore()
@@ -421,6 +425,10 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
+            )}
+
+            {transcriptToggle && !isAudio && !state.isFullScreen && (
+              <TranscriptToggleButton {...transcriptToggle} />
             )}
 
             {/* Download */}

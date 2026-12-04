@@ -5,8 +5,20 @@ export interface UseFramePlayerResult {
   currentFrame: number
   setCurrentFrame: React.Dispatch<React.SetStateAction<number>>
   seekToFrame: (targetFrame: number) => Promise<void>
+  seekToTime: (second: number, exact?: boolean) => Promise<void>
   pauseForScrub: () => void
   isSeeking: React.RefObject<boolean>
+}
+
+interface SeekTarget {
+  frame: number
+  exactSecond?: number
+}
+
+interface SeekSession {
+  completion: Promise<void> | null
+  pending: SeekTarget | null
+  finishWait: (() => void) | null
 }
 
 interface HtmlVideoElementWithCallback {
@@ -29,9 +41,9 @@ export function useFramePlayer(
 ): UseFramePlayerResult {
   const [currentFrame, setCurrentFrame] = useState<number>(0)
   const isSeekingRef = useRef<boolean>(false)
-  const seekCompletionRef = useRef<Promise<void> | null>(null)
+  const exactSeekRef = useRef<{ video: HTMLVideoElement; second: number } | null>(null)
+  const seekSessionRef = useRef<SeekSession | null>(null)
   const isPlayingRef = useRef<boolean>(false)
-  const pendingSeekFrameRef = useRef<number | null>(null)
   const scrubPauseRef = useRef(false)
   const currentFrameRef = useRef<number>(currentFrame)
   currentFrameRef.current = currentFrame
@@ -186,7 +198,9 @@ export function useFramePlayer(
 
       // Snap the playhead to the center of the paused frame to align browser compositor
       // Skip snapping if the video has ended to preserve the native ended state and allow native replay
-      if (!video.ended && !scrubPause) {
+      const exactSeekPending =
+        exactSeekRef.current?.video === video && (isSeekingRef.current || video.seeking)
+      if (!video.ended && !scrubPause && !exactSeekPending) {
         const safeCenterTime = calculateFrameCenterTime(clamped, frameRate)
         video.currentTime = safeCenterTime
       }
@@ -237,47 +251,50 @@ export function useFramePlayer(
     }
   }, [videoRef])
 
-  const seekToFrame = useCallback(
-    async (targetFrame: number) => {
+  const seek = useCallback(
+    async (target: SeekTarget) => {
       const video = videoRef.current
       if (!video) return
 
-      const roundedFrame = Math.round(targetFrame)
-      const clampedFrame = Math.max(0, Math.min(roundedFrame, totalFrames - 1))
-
       // If a seek is already active, queue this target and update UI state optimistically
-      if (seekCompletionRef.current) {
-        pendingSeekFrameRef.current = clampedFrame
-        setCurrentFrame(clampedFrame)
-        return seekCompletionRef.current
+      const activeSession = seekSessionRef.current
+      if (activeSession?.completion) {
+        activeSession.pending = target
+        setCurrentFrame(target.frame)
+        return activeSession.completion
       }
 
+      const session: SeekSession = { completion: null, pending: null, finishWait: null }
+      seekSessionRef.current = session
       isSeekingRef.current = true
-      setCurrentFrame(clampedFrame) // Optimistic update for active seek
+      setCurrentFrame(target.frame) // Optimistic update for active seek
 
-      const performSeek = async (frameToSeek: number) => {
-        const safeTargetTime = calculateFrameCenterTime(frameToSeek, frameRate)
+      const performSeek = async ({ frame, exactSecond }: SeekTarget) => {
+        exactSeekRef.current = exactSecond === undefined ? null : { video, second: exactSecond }
         const wasPlaying = !video.paused
 
-        video.currentTime = safeTargetTime
+        video.currentTime = exactSecond ?? calculateFrameCenterTime(frame, frameRate)
 
         // Wait for native seek to complete (with a 500ms fallback timeout to prevent hanging)
         await new Promise<void>((resolve) => {
-          let timeoutId: ReturnType<typeof setTimeout> | null = null
-          const onSeeked = () => {
-            if (timeoutId) clearTimeout(timeoutId)
+          const finishWait = () => {
+            clearTimeout(timeoutId)
             video.removeEventListener('seeked', onSeeked)
+            session.finishWait = null
             resolve()
           }
+          const onSeeked = () => {
+            if (!video.seeking) finishWait()
+          }
+          const timeoutId = setTimeout(finishWait, 500)
+          session.finishWait = finishWait
           video.addEventListener('seeked', onSeeked)
-          timeoutId = setTimeout(() => {
-            video.removeEventListener('seeked', onSeeked)
-            resolve()
-          }, 500)
         })
 
+        if (seekSessionRef.current !== session) return
+
         // Pause only if we started paused and the user hasn't pressed play in the meantime
-        if (!wasPlaying && !isPlayingRef.current) {
+        if (exactSecond === undefined && !wasPlaying && !isPlayingRef.current) {
           video.pause()
         }
 
@@ -300,23 +317,53 @@ export function useFramePlayer(
       const runSeeks = async () => {
         try {
           // Process the latest queued seek before signaling completion to any caller.
-          let nextFrame: number | null = clampedFrame
-          while (nextFrame !== null) {
-            await performSeek(nextFrame)
-            nextFrame = pendingSeekFrameRef.current
-            pendingSeekFrameRef.current = null
+          let next: SeekTarget | null = target
+          while (next !== null && seekSessionRef.current === session) {
+            await performSeek(next)
+            next = session.pending
+            session.pending = null
           }
         } finally {
-          seekCompletionRef.current = null
-          pendingSeekFrameRef.current = null
-          isSeekingRef.current = false
+          if (seekSessionRef.current === session) {
+            seekSessionRef.current = null
+            isSeekingRef.current = false
+          }
         }
       }
 
-      seekCompletionRef.current = runSeeks()
-      await seekCompletionRef.current
+      session.completion = runSeeks()
+      return session.completion
     },
     [videoRef, frameRate, totalFrames],
+  )
+
+  const seekToFrame = useCallback(
+    (targetFrame: number) =>
+      seek({ frame: Math.max(0, Math.min(Math.round(targetFrame), totalFrames - 1)) }),
+    [seek, totalFrames],
+  )
+
+  const seekToTime = useCallback(
+    (second: number, exact = false) => {
+      if (!exact) {
+        // Ordinary timestamp seeks take effect immediately, superseding queued frame and transcript seeks.
+        const previousSession = seekSessionRef.current
+        seekSessionRef.current = null
+        isSeekingRef.current = false
+        previousSession?.finishWait?.()
+        exactSeekRef.current = null
+        const video = videoRef.current
+        if (video) video.currentTime = second
+        return Promise.resolve()
+      }
+
+      const frame = Math.floor(second * frameRate + 0.45)
+      return seek({
+        frame: Math.max(0, Math.min(frame, totalFrames - 1)),
+        exactSecond: second,
+      })
+    },
+    [seek, videoRef, frameRate, totalFrames],
   )
 
   // Keyboard Shortcuts Keydown Listener
@@ -353,12 +400,26 @@ export function useFramePlayer(
     const video = videoRef.current
     if (!video) return
 
+    const handleSeeking = () => {
+      const exactSeek = exactSeekRef.current
+      // A newer native seek can replace the pending target.
+      if (exactSeek?.video === video && Math.abs(exactSeek.second - video.currentTime) > 0.000001) {
+        exactSeekRef.current = null
+      }
+    }
+
     const handleExternalSeeked = () => {
-      // Only sync if this seek was not triggered internally by seekToFrame
+      if (video.seeking) return
+      // The queue may have timed out while the browser was still seeking.
+      const preserveTime = exactSeekRef.current?.video === video
+      if (preserveTime) exactSeekRef.current = null
+
+      // The queue updates its own seeks when they settle.
       if (!isSeekingRef.current) {
         const actualFrame = Math.floor(video.currentTime * frameRate + 0.45)
         const finalFrame = Math.max(0, Math.min(actualFrame, totalFrames - 1))
         setCurrentFrame(finalFrame)
+        if (preserveTime) return
 
         // Nudge to safe frame center to guarantee correct browser decoding
         const safeCenterTime = calculateFrameCenterTime(finalFrame, frameRate)
@@ -369,8 +430,10 @@ export function useFramePlayer(
       }
     }
 
+    video.addEventListener('seeking', handleSeeking)
     video.addEventListener('seeked', handleExternalSeeked)
     return () => {
+      video.removeEventListener('seeking', handleSeeking)
       video.removeEventListener('seeked', handleExternalSeeked)
     }
   }, [videoRef.current, frameRate, totalFrames])
@@ -379,6 +442,7 @@ export function useFramePlayer(
     currentFrame,
     setCurrentFrame,
     seekToFrame,
+    seekToTime,
     pauseForScrub,
     isSeeking: isSeekingRef,
   }

@@ -21,6 +21,7 @@ import {
 } from '@/ui/components/ui/dialog'
 import { Input } from '@/ui/components/ui/input'
 import { usePermissions } from '@/ui/hooks/use-permissions'
+import { useVideoTranscript } from '@/ui/hooks/use-video-transcript'
 import { selectFileNameWithoutExtension } from '@/ui/lib/rename-utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { useMemberStore } from '@/ui/stores/members'
@@ -32,6 +33,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { MediaController } from '../viewers/types'
 import { MobileFileBottomSheet } from './mobile-file-bottom-sheet'
 import { MobileFileHeader } from './mobile-file-header'
+import { TranscriptPanel } from './transcript-panel'
 
 export interface MobileFileDetailProps {
   projectId: string
@@ -100,6 +102,7 @@ export function MobileFileDetail({
   const { canEdit } = usePermissions(projectId)
   const { members } = useMemberStore()
   const mediaControllerRef = useRef<MediaController | null>(null)
+  const transcript = useVideoTranscript(!isPublic && file.id === activeFileId ? file : undefined)
 
   const [sheetHeightPercent, setSheetHeightPercent] = useState(50)
   const [annotations, setAnnotations] = useState<Annotation[]>([])
@@ -268,28 +271,40 @@ export function MobileFileDetail({
           startTime={startTime}
           shareId={shareId}
           allowDownload={allowDownload}
+          transcriptToggle={transcript?.toggle}
         />
       </div>
 
       {/* Part 3: Freely Draggable Bottom Sheet */}
-      <MobileFileBottomSheet
-        teamId={teamId}
-        projectId={projectId}
-        file={file}
-        onSaveField={onSaveField}
-        members={members}
-        onCommentSelect={handleCommentSelect}
-        hideAnnotationControl={file.proxyType === 'audio'}
-        readOnly={isPublic || !canEdit}
-        publicFields={publicFields}
-        isPublic={isPublic}
-        shareId={shareId}
-        currentTime={currentTime}
-        onTyping={() => mediaControllerRef.current?.pause()}
-        selectedCommentId={selectedCommentId}
-        heightPercent={sheetHeightPercent}
-        onHeightPercentChange={setSheetHeightPercent}
-      />
+      {transcript?.panel && (
+        <TranscriptPanel
+          key={transcript.panel.assetId}
+          {...transcript.panel}
+          canEdit={canEdit}
+          mediaControllerRef={mediaControllerRef}
+          className="z-20 h-[46dvh] w-full rounded-t-2xl border-t border-border"
+        />
+      )}
+      <div className={transcript?.panel ? 'hidden' : 'contents'}>
+        <MobileFileBottomSheet
+          teamId={teamId}
+          projectId={projectId}
+          file={file}
+          onSaveField={onSaveField}
+          members={members}
+          onCommentSelect={handleCommentSelect}
+          hideAnnotationControl={file.proxyType === 'audio'}
+          readOnly={isPublic || !canEdit}
+          publicFields={publicFields}
+          isPublic={isPublic}
+          shareId={shareId}
+          currentTime={currentTime}
+          onTyping={() => mediaControllerRef.current?.pause()}
+          selectedCommentId={selectedCommentId}
+          heightPercent={sheetHeightPercent}
+          onHeightPercentChange={setSheetHeightPercent}
+        />
+      </div>
 
       {/* Dialogs */}
       {!isPublic && isLinkedTasksOpen && (

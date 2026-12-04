@@ -31,6 +31,7 @@ import versionStackRoute from './versionStack'
 import kanbanRoute from './kanban'
 import mediaGenerationRoute from './media-generation'
 import runnerWsRoute, { runnerWebsocket } from './runner-ws'
+import transcriptRoute from './transcript'
 
 export { runnerWebsocket }
 
@@ -72,6 +73,7 @@ const apiRoute = new Hono<{ Variables: { user: User } }>()
   .route('/', teamRoute)
   .route('/', versionStackRoute)
   .route('/', fileRoute)
+  .route('/', transcriptRoute)
   .route('/', folderRoute)
   .route('/', agentRoute)
   .route('/', chatRoute)
