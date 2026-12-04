@@ -1,4 +1,10 @@
-import { selectTranscriptVideoProxyKey, type AssetInfo, type ShareLinkInfo } from '@shumai/dtos'
+import {
+  isTranscriptVideoReady,
+  selectTranscriptVideoProxyKey,
+  type AssetInfo,
+  type ShareLinkInfo,
+} from '@shumai/dtos'
+import { getTranscriptVideo } from '@/ui/lib/transcript'
 import { m } from '@/ui/paraglide/messages.js'
 import {
   ContextMenuContent,
@@ -239,17 +245,8 @@ export function FileBrowserContextMenu({
       </ContextMenuItem>
     )
 
-  const videoVersion =
-    item.type === 'version_stack'
-      ? item.versionStack?.versions.find((version) => version.current)
-      : undefined
-  const transcriptAssetId = item.type === 'file' ? item.id : videoVersion?.id
-  const transcriptAssetStatus = videoVersion?.status ?? item.status
-  const isTranscriptVideo = item.proxyType
-    ? item.proxyType === 'video'
-    : item.mediaType?.startsWith('video/')
-  const transcriptReady =
-    transcriptAssetStatus === 'processed' && Boolean(selectTranscriptVideoProxyKey(item.media))
+  const transcriptVideo = getTranscriptVideo(item)
+  const transcriptReady = transcriptVideo && isTranscriptVideoReady(transcriptVideo.status)
 
   const contextMenuContent =
     isItemSelected && selectedIds.size > 1 ? (
@@ -376,14 +373,12 @@ export function FileBrowserContextMenu({
         {findSimilarItem}
         {canEdit &&
           onGenerateTranscripts &&
-          transcriptAssetId &&
-          ['uploading', 'uploaded', 'processing', 'processed'].includes(transcriptAssetStatus) &&
-          isTranscriptVideo && (
+          transcriptVideo &&
+          (transcriptReady ||
+            ['uploading', 'uploaded', 'processing'].includes(transcriptVideo.status)) && (
             <ContextMenuItem
-              disabled={!transcriptReady}
-              onSelect={() =>
-                onGenerateTranscripts(transcriptAssetId, videoVersion?.name || item.name)
-              }
+              disabled={!transcriptReady || !selectTranscriptVideoProxyKey(item.media)}
+              onSelect={() => onGenerateTranscripts(transcriptVideo.id, transcriptVideo.name)}
             >
               <Captions className="mr-2 h-4 w-4" />
               <span>{m.generate_transcripts()}</span>

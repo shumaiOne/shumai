@@ -12,6 +12,16 @@ import { z } from 'zod'
 
 const route = new Hono<{ Variables: { user: User } }>()
   .get('/transcription/languages', async (c) => c.json(await transcriptService.listLanguages()))
+  .get('/projects/:projectId/transcription-status', async (c) => {
+    const projectId = c.req.param('projectId')
+    await authzService.hasPermission({
+      user: c.get('user'),
+      permission: Permission.Edit,
+      type: ResourceType.Project,
+      id: projectId,
+    })
+    return c.json({ assetIds: await transcriptService.listActiveAssetIds(projectId) })
+  })
   .get('/files/:fileId/transcripts', async (c) => {
     const assetId = c.req.param('fileId')
     await authzService.hasPermission({

@@ -7,6 +7,8 @@ import { usePermissions } from '@/ui/hooks/use-permissions'
 import { useShareLinkActions } from '@/ui/hooks/use-share-link-actions'
 import { getAllFilesFromEntries } from '@/ui/lib/dnd-utils'
 import { formatSize } from '@/ui/lib/format'
+import { getTranscriptVideo } from '@/ui/lib/transcript'
+import { useTranscriptionJobs } from '@/ui/hooks/use-transcription-jobs'
 import { useFieldStore } from '@/ui/stores/fields'
 import { useUploadStore } from '@/ui/stores/upload'
 import { uploadFilesWithUppy } from '@/ui/lib/uploader'
@@ -164,7 +166,6 @@ export function FileBrowser({
   const [contextMenuItem, setContextMenuItem] = useState<AssetInfo | null>(null)
   const [similarImage, setSimilarImage] = useState<AssetInfo | null>(null)
   const [transcriptVideo, setTranscriptVideo] = useState<{ id: string; name: string } | null>(null)
-  const closeTranscriptDialog = useCallback(() => setTranscriptVideo(null), [])
   const transcriptionEnabled = useServerFeatures().data?.transcriptionEnabled
   const semanticSearchEnabled = useSemanticSearchEnabled(
     teamId,
@@ -615,6 +616,8 @@ export function FileBrowser({
   const [targetVersionFileId, setTargetVersionFileId] = useState<string | null>(null)
   const fileContextMenu = useRef(false)
   const { canEdit, canAdmin } = usePermissions(projectId)
+  const canGenerateTranscripts = !!transcriptionEnabled && canEdit && !isShareView && !isPublic
+  const { transcribingAssetIds, trackJob } = useTranscriptionJobs(projectId, canGenerateTranscripts)
 
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
@@ -725,6 +728,7 @@ export function FileBrowser({
       isPublic,
       allowDownload,
       fields: displayedFields,
+      isTranscribing: transcribingAssetIds.has(getTranscriptVideo(item)?.id ?? ''),
       canEdit,
       isTeamOwner: canAdmin,
       onCopy: handleCopy,
@@ -1128,9 +1132,7 @@ export function FileBrowser({
           onCopy={handleCopy}
           onFindSimilar={semanticSearchEnabled && rootFolderId ? setSimilarImage : undefined}
           onGenerateTranscripts={
-            transcriptionEnabled && !isShareView && !isPublic
-              ? (id, name) => setTranscriptVideo({ id, name })
-              : undefined
+            canGenerateTranscripts ? (id, name) => setTranscriptVideo({ id, name }) : undefined
           }
           onNewFolder={handleNewFolder}
           onUploadFile={handleUploadFilesClick}
@@ -1197,7 +1199,11 @@ export function FileBrowser({
           key={transcriptVideo.id}
           assetId={transcriptVideo.id}
           name={transcriptVideo.name}
-          onClose={closeTranscriptDialog}
+          isTranscribing={transcribingAssetIds.has(transcriptVideo.id)}
+          onJobAccepted={trackJob}
+          onClose={() =>
+            setTranscriptVideo((current) => (current?.id === transcriptVideo.id ? null : current))
+          }
         />
       )}
 
