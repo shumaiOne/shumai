@@ -11,8 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **sessions**: See total tokens and estimated cost in the session logs footer, with a breakdown of input, output, and cached tokens.
 - **projects**: Middle-click or Command/Ctrl-click a project to open it in a new tab. Use **Open in new tab** in a file or folder's context menu to keep your current view open.
 - **video**: Update your local embedding server to v0.1.3 to generate video transcripts. Choose a language or detect it automatically, then open the transcript in the video player to switch languages, follow playback, search the text, jump to a segment, or edit its text.
-- **integrations**: Set and test an embedding server URL in team settings. A URL set through environment variables appears read-only.
-- **video**: Enable the Transcript Agent to generate transcripts and get an internal comment on the video if a job fails. The updated embedding and full Docker Compose files enable the agent automatically. For an existing deployment, create and enable one Transcript Agent under **Team Settings → Agents**, or add this line to the Shumai service’s `environment` block in your Compose file.
+- **integrations**: Set and test an embedding server URL under **Team Settings → Integrations**. A URL set through environment variables appears read-only. Once the server is configured, enable the Transcript Agent to generate video transcripts and receive an internal comment if a job fails. The updated embedding and full Docker Compose files create and enable the agent automatically with a distinct avatar.
+
+  For an existing deployment, create and enable the Transcript Agent under **Team Settings → Agents**, or add this line to the Shumai service’s `environment` block in your Compose file.
 
   ```yaml
   ENABLE_TRANSCRIPTION_AGENT: 'true'
@@ -21,7 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **storage**: Download HTML, SVG, and other unsupported preview formats when opened from local storage.
-- **video**: The Transcript Agent settings guide you to set up an embedding server first. Automatically created Transcript Agents have their own default avatar.
 
 ### Changed
 
