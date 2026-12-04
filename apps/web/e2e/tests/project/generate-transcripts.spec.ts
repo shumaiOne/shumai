@@ -82,10 +82,12 @@ test('starts a transcript for an archived video and tracks it in the file metada
   await fileCard(page, folder.name).dblclick()
   await expect(page).toHaveURL(`${projectPath}/folders/${folder.id}`)
   await page.goBack()
-  await expect(fileCard(page, fileName)).toBeVisible()
+  await expect(page).toHaveURL(projectPath)
+  await expect(fileCard(page, fileName).getByTestId('file-card-archived-badge')).toBeVisible()
   expect(statusRequests).toBe(idleRequests)
   const openDialog = async () => {
     await fileCard(page, fileName).click({ button: 'right' })
+    await expect(action).toBeEnabled()
     await action.click()
   }
   await openDialog()
@@ -93,10 +95,17 @@ test('starts a transcript for an archived video and tracks it in the file metada
   const language = dialog.getByRole('combobox', { name: 'Language' })
   const generate = dialog.getByRole('button', { name: 'Generate', exact: true })
   const metadata = fileCard(page, fileName).getByTestId('file-card-metadata')
+  const selectLanguage = async (search: string, name: string) => {
+    await language.fill(search)
+    await expect(dialog.getByRole('option', { name })).toBeVisible()
+    await language.press('ArrowDown')
+    await expect(language).toHaveAttribute('aria-activedescendant', /.+/)
+    await language.press('Enter')
+    await expect(language).toHaveValue(name)
+  }
+
   await expect(language).toHaveValue('Auto')
-  await language.fill('Chi')
-  await dialog.getByRole('option', { name: 'Chinese' }).click()
-  await expect(language).toHaveValue('Chinese')
+  await selectLanguage('Chi', 'Chinese')
   await generate.click()
   await expect(dialog.getByRole('alert')).toBeVisible()
   await expect(language).toHaveValue('Chinese')
@@ -120,8 +129,7 @@ test('starts a transcript for an archived video and tracks it in the file metada
 
   await openDialog()
   await expect(generate).toBeEnabled()
-  await language.fill('Eng')
-  await dialog.getByRole('option', { name: 'English' }).click()
+  await selectLanguage('Eng', 'English')
   await generate.click()
   await expect(dialog).toBeHidden()
   await expect(dateCell).toHaveText('Transcribing…')
