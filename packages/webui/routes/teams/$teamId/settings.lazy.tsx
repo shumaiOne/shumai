@@ -1230,7 +1230,11 @@ export function TeamSettingsPage() {
                 <div className="h-full overflow-y-auto pr-1">
                   <AgentsSettings
                     teamId={teamId}
+                    localEmbeddingProviderConfigured={
+                      settings?.localEmbeddingProviderConfigured ?? false
+                    }
                     transcriptionAgentManagedByEnv={settings?.transcriptionAgentManagedByEnv}
+                    onOpenIntegrations={() => handleTabChange('integrations')}
                   />
                 </div>
               )}

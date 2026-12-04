@@ -284,6 +284,8 @@
   "agent_type_transcription": "转录",
   "transcript_agent": "转录智能体",
   "transcript_agent_description": "视频转录失败时发布内部评论。",
+  "transcript_agent_setup_required": "请先配置本地向量模型服务，再使用转录智能体。",
+  "transcript_agent_open_integrations": "打开集成设置",
   "integrations": "集成",
   "integrations_settings_description": "配置用于媒体渲染与文档处理的第三方服务集成。",
   "storage": "存储",

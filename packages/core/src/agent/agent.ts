@@ -679,7 +679,7 @@ export class AgentService {
             teamId,
             name: type === 'embedding' ? 'embedding-agent' : setting.name,
             type,
-            avatar: 'avatar-1',
+            avatar: setting.avatar,
             thinkingLevel: 'off',
             enabled: true,
           })

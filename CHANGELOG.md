@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **storage**: Download HTML, SVG, and other unsupported preview formats when opened from local storage.
+- **video**: The Transcript Agent settings guide you to set up an embedding server first. Automatically created Transcript Agents have their own default avatar.
 
 ### Changed
 

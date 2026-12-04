@@ -1076,7 +1076,11 @@ describe('AgentService', () => {
         vi.stubEnv('ENABLE_TRANSCRIPTION_AGENT', 'true')
         await svc.ensureSystemAgents()
         const [agent] = await svc.listAgents({ teamId: team.id })
-        expect(await svc.toAgentInfo(agent)).toMatchObject({ enabled: true, readOnly: true })
+        expect(await svc.toAgentInfo(agent)).toMatchObject({
+          enabled: true,
+          readOnly: true,
+          avatarPreset: 'avatar-2',
+        })
 
         vi.stubEnv('ENABLE_TRANSCRIPTION_AGENT', 'false')
         await svc.ensureSystemAgentsForTeam(team.id)

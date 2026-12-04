@@ -10,7 +10,11 @@ import { AgentService, agentService } from '@shumai/core/src/agent/agent'
 import { getSystemAgentSetting } from '@shumai/core/src/agent/system-agents'
 import { turntableService } from '@shumai/core/src/turntable/turntable'
 import { gotenbergService } from '@shumai/core/src/gotenberg/gotenberg'
-import { embeddingServerService } from '@shumai/core/src/search/embedding-server'
+import {
+  embeddingServerService,
+  LOCAL_EMBEDDING_PROVIDER,
+  resolveEmbeddingProvider,
+} from '@shumai/core/src/search/embedding-server'
 import {
   getArchiveStorageConfig,
   isArchiveStorageEnabled,
@@ -361,6 +365,8 @@ export class TeamService {
     settings.turntable = await turntableService.getSettings(teamId)
     settings.gotenberg = await gotenbergService.getSettings(teamId)
     settings.embeddingServer = await embeddingServerService.getSettings(teamId)
+    settings.localEmbeddingProviderConfigured =
+      resolveEmbeddingProvider(settings.embeddingServer) === LOCAL_EMBEDDING_PROVIDER
     settings.transcriptionAgentManagedByEnv = getSystemAgentSetting('transcription') !== undefined
 
     const archiveConfig = getArchiveStorageConfig()

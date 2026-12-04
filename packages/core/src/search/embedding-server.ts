@@ -20,6 +20,17 @@ const integration: IntegrationDefinition<'embeddingServer'> = {
 export const LOCAL_EMBEDDING_PROVIDER = 'gemma-embedding-2-openai'
 const defaultLocalBaseUrl = 'http://localhost:9379/v1'
 
+export function resolveEmbeddingProvider(
+  { url, isEnvConfigured }: EmbeddingServerSettingsResponse,
+  providerOverride?: string,
+): string {
+  return (
+    providerOverride ||
+    process.env.EMBEDDING_PROVIDER ||
+    (url && !isEnvConfigured ? LOCAL_EMBEDDING_PROVIDER : 'gemini-embedding-2')
+  )
+}
+
 function getOpenAiBaseUrl(url: string): string {
   const baseUrl = url.replace(/\/embeddings$/, '')
   return baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`
@@ -36,10 +47,7 @@ const modelListSchema = z.object({
 export class EmbeddingServerService {
   async resolveRuntimeConfig(teamId?: string, providerOverride?: string) {
     const { url, isEnv } = await resolveIntegrationConfig(integration, teamId ?? null)
-    const provider =
-      providerOverride ||
-      process.env.EMBEDDING_PROVIDER ||
-      (url && !isEnv ? LOCAL_EMBEDDING_PROVIDER : 'gemini-embedding-2')
+    const provider = resolveEmbeddingProvider({ url, isEnvConfigured: isEnv }, providerOverride)
     const localUrl = url || defaultLocalBaseUrl
     return {
       provider,

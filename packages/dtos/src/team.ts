@@ -253,6 +253,7 @@ export interface TeamSettingsResponse {
   turntable?: TurntableSettingsResponse
   gotenberg?: GotenbergSettingsResponse
   embeddingServer?: EmbeddingServerSettingsResponse
+  localEmbeddingProviderConfigured?: boolean
   transcriptionAgentManagedByEnv?: boolean
   appearance?: TeamAppearanceSettings
   semanticSearchEnabled?: boolean

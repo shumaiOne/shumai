@@ -284,6 +284,8 @@
   "agent_type_transcription": "Transcript",
   "transcript_agent": "Transcript Agent",
   "transcript_agent_description": "Posts an internal comment when a video transcription job fails.",
+  "transcript_agent_setup_required": "Set up a local embedding server to use the Transcript Agent.",
+  "transcript_agent_open_integrations": "Open Integrations",
   "integrations": "Integrations",
   "integrations_settings_description": "Configure third-party service integrations for media rendering and document processing.",
   "storage": "Storage",
