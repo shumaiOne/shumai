@@ -96,7 +96,7 @@ describe('FileBrowserContextMenu', () => {
     expect(screen.queryByRole('menuitem', { name: 'Open in new tab' })).toBeNull()
   })
 
-  it('starts transcription on the displayed video file in a stack', () => {
+  it('starts transcription on the displayed archived video in a stack', () => {
     const onGenerateTranscripts = vi.fn()
     renderWithMenu(
       {
@@ -107,7 +107,7 @@ describe('FileBrowserContextMenu', () => {
           id: stackItem.id,
           versions: [
             { id: 'old', name: 'old.mp4', version: 1, current: false },
-            { id: 'current', name: 'current.mp4', version: 2, current: true },
+            { id: 'current', name: 'current.mp4', version: 2, current: true, status: 'archived' },
           ],
         },
       },
@@ -120,10 +120,27 @@ describe('FileBrowserContextMenu', () => {
     expect(onGenerateTranscripts).toHaveBeenCalledWith('current', 'current.mp4')
   })
 
+  it.each(['archiving', 'archived', 'restoring'])(
+    'starts transcription on a video that is %s',
+    (status) => {
+      const onGenerateTranscripts = vi.fn()
+      renderWithMenu(
+        { ...fileItem, proxyType: 'video', status, media: { videoTranscodes: [fullProxy] } },
+        { onGenerateTranscripts },
+      )
+
+      fireEvent.contextMenu(screen.getByTestId('context-trigger'))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Generate Transcripts' }))
+
+      expect(onGenerateTranscripts).toHaveBeenCalledWith(fileItem.id, fileItem.name)
+    },
+  )
+
   it.each([
     { status: 'uploaded', media: undefined },
     { status: 'processing', media: { videoTranscodes: [fullProxy] } },
     { status: 'processed', media: { videoPreview: { url: '/preview.mp4', key: 'preview.mp4' } } },
+    { status: 'archived', media: undefined },
   ])('disables generation for a $status video until a full proxy is ready', ({ status, media }) => {
     const onGenerateTranscripts = vi.fn()
     renderWithMenu(
@@ -148,11 +165,6 @@ describe('FileBrowserContextMenu', () => {
     {
       label: 'an audio-only upload with a video MIME type',
       item: { ...fileItem, proxyType: 'audio' as const, mediaType: 'video/mp4' },
-      canEdit: true,
-    },
-    {
-      label: 'an archived video',
-      item: { ...fileItem, proxyType: 'video' as const, status: 'archived' },
       canEdit: true,
     },
   ])('hides the action for $label', ({ item, canEdit }) => {

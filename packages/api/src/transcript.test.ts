@@ -29,6 +29,30 @@ describe('Transcript API', () => {
     expect(await response.json()).toEqual(list)
   })
 
+  it('requires project edit access to list file IDs with active transcription', async () => {
+    const request = () => app.request('/projects/project-id/transcription-status')
+    const permission = vi
+      .spyOn(authzService, 'hasPermission')
+      .mockRejectedValue(new HTTPException(403))
+    const list = vi.spyOn(transcriptService, 'listActiveAssetIds').mockResolvedValue(['file-id'])
+
+    expect((await request()).status).toBe(403)
+    expect(list).not.toHaveBeenCalled()
+
+    permission.mockResolvedValue(undefined)
+    const response = await request()
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ assetIds: ['file-id'] })
+    expect(permission).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: ResourceType.Project,
+        permission: Permission.Edit,
+        id: 'project-id',
+      }),
+    )
+    expect(list).toHaveBeenCalledWith('project-id')
+  })
+
   it('returns saved languages and segments with asset read access', async () => {
     const permission = vi.spyOn(authzService, 'hasPermission').mockResolvedValue(undefined)
     const list = vi

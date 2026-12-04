@@ -37,6 +37,13 @@ interface TranscriptVideoProxy {
   height: number
 }
 
+// Archive and restore move the original while the full video proxy stays available.
+export const transcriptVideoStatuses = ['processed', 'archiving', 'archived', 'restoring'] as const
+
+export function isTranscriptVideoReady(status: string) {
+  return transcriptVideoStatuses.some((readyStatus) => readyStatus === status)
+}
+
 export function selectTranscriptVideoProxyKey(
   media?: { videoTranscodes?: TranscriptVideoProxy[]; videoPreview?: { key?: string } } | null,
 ): string | undefined {

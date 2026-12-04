@@ -38,6 +38,7 @@ interface FileListItemProps {
   dragState?: DragState
   disabled?: boolean
   fields: MetadataFieldInfo[]
+  isTranscribing?: boolean
   columnSizing?: Record<string, number>
   canEdit?: boolean
   isRecents?: boolean
@@ -64,6 +65,7 @@ export function FileListItem({
   dragState,
   disabled,
   fields,
+  isTranscribing = false,
   columnSizing,
   canEdit = true,
   isRecents,
@@ -395,8 +397,11 @@ export function FileListItem({
         }}
       >
         <div className="flex items-center justify-between overflow-hidden w-full">
-          <span className="text-sm text-muted-foreground truncate">
-            {formatDate(displayItem.updatedAt)}
+          <span
+            data-testid="file-list-item-date"
+            className="text-sm text-muted-foreground truncate"
+          >
+            {isTranscribing ? m.transcript_generating() : formatDate(displayItem.updatedAt)}
           </span>
           {!isRecents && (
             <button

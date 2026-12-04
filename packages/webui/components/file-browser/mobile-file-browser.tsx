@@ -2,6 +2,9 @@
 
 import { client } from '@/ui/api/client'
 import { usePermissions } from '@/ui/hooks/use-permissions'
+import { useServerFeatures } from '@/ui/hooks/use-server-features'
+import { useTranscriptionJobs } from '@/ui/hooks/use-transcription-jobs'
+import { getTranscriptVideo } from '@/ui/lib/transcript'
 import { m } from '@/ui/paraglide/messages.js'
 import { useUploadStore } from '@/ui/stores/upload'
 import { uploadFilesWithUppy } from '@/ui/lib/uploader'
@@ -130,6 +133,11 @@ export function MobileFileBrowser({
   const queryClient = useQueryClient()
   useBatchFileStatus({ teamId, items: files })
   const { canEdit, canAdmin } = usePermissions(projectId)
+  const transcriptionEnabled = useServerFeatures().data?.transcriptionEnabled
+  const { transcribingAssetIds } = useTranscriptionJobs(
+    projectId,
+    !!transcriptionEnabled && canEdit && !isShareView && !isPublic,
+  )
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
 
@@ -573,6 +581,9 @@ export function MobileFileBrowser({
                         key={file.id}
                         teamId={teamId}
                         item={file}
+                        isTranscribing={transcribingAssetIds.has(
+                          getTranscriptVideo(file)?.id ?? '',
+                        )}
                         isSelected={selectedItem?.id === file.id}
                         isChecked={selectedIds.has(file.id!)}
                         isEditing={editingItemId === file.id}

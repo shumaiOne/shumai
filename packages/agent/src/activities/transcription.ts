@@ -13,7 +13,11 @@ import {
 import { transcriptService } from '@shumai/core/src/transcript/transcript'
 import { selectPrimaryAudioStream } from '@shumai/core/src/transcode/transcode'
 import { prisma } from '@shumai/db'
-import { selectTranscriptVideoProxyKey, transcriptionErrors } from '@shumai/dtos'
+import {
+  selectTranscriptVideoProxyKey,
+  transcriptionErrors,
+  transcriptVideoStatuses,
+} from '@shumai/dtos'
 import {
   ApplicationFailure,
   defineStep,
@@ -66,7 +70,7 @@ export const extractTranscriptAudioActivity = defineStep(
       where: {
         id: assetId,
         type: 'file',
-        status: 'processed',
+        status: { in: [...transcriptVideoStatuses] },
         isDeleted: false,
         mediaType: { startsWith: 'video/' },
       },
