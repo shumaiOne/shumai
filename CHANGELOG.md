@@ -10,13 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **sessions**: See total tokens and estimated cost in the session logs footer, with a breakdown of input, output, and cached tokens.
 - **projects**: Middle-click or Command/Ctrl-click a project to open it in a new tab. Use **Open in new tab** in a file or folder's context menu to keep your current view open.
-- **video**: Once a video's full proxy is ready, use **Generate Transcripts** in its context menu to transcribe the audio with the local embedding server. Choose a language or let the server detect it automatically. The dialog closes when the transcript is ready.
-- **video**: Open saved transcripts from the video player, switch languages, search the text, and jump to the exact start of a segment by selecting it. Drag the divider to resize the transcript panel on desktop. As the video plays, the panel scrolls smoothly to keep upcoming segments in view. After scrolling manually, use the solid, rounded **Sync to playback** button to resume following the video.
-- **video**: Correct transcript text directly in the video player. Editing pauses playback, and you can clear a segment’s text while keeping its timestamps.
+- **video**: Generate video transcripts with the local embedding server. Choose a language or detect it automatically, then open the transcript in the video player to switch languages, follow playback, search the text, jump to a segment, or edit its text.
 
 ### Fixed
 
-- **video**: Keep the transcript segment highlighted while hovering over its edit button.
+- **storage**: Download HTML, SVG, and other unsupported preview formats when opened from local storage.
 
 ### Changed
 
