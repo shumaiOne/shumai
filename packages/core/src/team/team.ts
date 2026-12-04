@@ -366,6 +366,7 @@ export class TeamService {
     settings.gotenberg = await gotenbergService.getSettings(teamId)
     settings.embeddingServer = await embeddingServerService.getSettings(teamId)
     settings.localEmbeddingProviderConfigured =
+      Boolean(settings.embeddingServer.url) &&
       resolveEmbeddingProvider(settings.embeddingServer) === LOCAL_EMBEDDING_PROVIDER
     settings.transcriptionAgentManagedByEnv = getSystemAgentSetting('transcription') !== undefined
 

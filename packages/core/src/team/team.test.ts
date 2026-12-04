@@ -381,6 +381,24 @@ describe('TeamService', () => {
     }
   })
 
+  it('requires an explicit embedding server URL to configure the Transcript Agent', async () => {
+    const team = await prisma.team.create({ data: { name: 'Embedding setup' } })
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemma-embedding-2-openai')
+    vi.stubEnv('GEMMA_EMBEDDING_OPENAI_BASE_URL', undefined)
+    try {
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: false,
+      })
+
+      vi.stubEnv('GEMMA_EMBEDDING_OPENAI_BASE_URL', 'http://embedding:9379/v1')
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: true,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('should get and update settings', async () => {
     const user = await prisma.user.create({
       data: { name: 'Test User', email: `test-${Date.now()}@example.com`, password: 'pw' },
