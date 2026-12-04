@@ -35,6 +35,7 @@ import {
   Bot,
   ChevronDown,
   Cpu,
+  Captions,
   Loader2,
   MessageSquare,
   MoreVertical,
@@ -49,19 +50,21 @@ import { AgentFormDialog } from './AgentFormDialog'
 
 interface AgentsSettingsProps {
   teamId: string
+  transcriptionAgentManagedByEnv?: boolean
 }
 
 const AGENT_TYPES: {
   type: AgentType
-  label: string
+  title: () => string
   icon: React.FC<React.SVGProps<SVGSVGElement>>
 }[] = [
-  { type: 'chat', label: 'Chat', icon: MessageSquare },
-  { type: 'autofill', label: 'Autofill', icon: Zap },
-  { type: 'embedding', label: 'Embedding', icon: Cpu },
+  { type: 'chat', title: m.chat_agents, icon: MessageSquare },
+  { type: 'autofill', title: m.autofill_agent, icon: Zap },
+  { type: 'embedding', title: m.embedding_agent, icon: Cpu },
+  { type: 'transcription', title: m.transcript_agent, icon: Captions },
 ]
 
-export function AgentsSettings({ teamId }: AgentsSettingsProps) {
+export function AgentsSettings({ teamId, transcriptionAgentManagedByEnv }: AgentsSettingsProps) {
   const queryClient = useQueryClient()
   const { canAdmin } = usePermissions()
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
@@ -78,6 +81,7 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
   const getSectionLabel = (type: AgentType) => {
     if (type === 'chat') return m.agent_type_chat()
     if (type === 'autofill') return m.agent_type_autofill()
+    if (type === 'transcription') return m.agent_type_transcription()
     return m.agent_type_embedding()
   }
 
@@ -103,6 +107,9 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
     onSuccess: () => {
       setIsDeleteDialogOpen(false)
       queryClient.invalidateQueries({ queryKey: ['agents', teamId] })
+      if (agentToDelete?.type === 'transcription') {
+        void queryClient.invalidateQueries({ queryKey: ['signup-info'] })
+      }
       toast.success(m.agent_deleted_successfully())
     },
     onError: (error) => {
@@ -170,9 +177,12 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
       if (!res.ok) throw new Error('failed to update agent')
       return res.json()
     },
-    onSuccess: () => {
+    onSuccess: (_agent, params) => {
       queryClient.invalidateQueries({ queryKey: ['agents', teamId] })
       toast.success(m.agent_updated_successfully())
+      if (params.type === 'transcription') {
+        void queryClient.invalidateQueries({ queryKey: ['signup-info'] })
+      }
     },
     onError: (error) => {
       toast.error(error.message)
@@ -254,7 +264,9 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
           {AGENT_TYPES.map((section) => {
             const typeAgents = agents.filter((a) => a.type === section.type)
             const Icon = section.icon
-            const isSingleAgentType = section.type === 'autofill' || section.type === 'embedding'
+            const isSingleAgentType = section.type !== 'chat'
+            const isManagedTranscriptAgent =
+              section.type === 'transcription' && transcriptionAgentManagedByEnv
 
             return (
               <div
@@ -269,13 +281,7 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
                   onClick={!isSingleAgentType ? () => toggleSection(section.type) : undefined}
                 >
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-foreground">
-                      {section.type === 'chat'
-                        ? m.chat_agents()
-                        : section.type === 'autofill'
-                          ? m.autofill_agent()
-                          : m.embedding_agent()}
-                    </h3>
+                    <h3 className="font-semibold text-foreground">{section.title()}</h3>
                     {!isSingleAgentType && (
                       <Badge variant="secondary" className="h-5 px-1.5 min-w-[1.25rem] text-[10px]">
                         {typeAgents.length}
@@ -283,20 +289,23 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {!(isSingleAgentType && typeAgents.length > 0) && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 rounded-full bg-primary/10 text-primary hover:bg-primary/20"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setCreateType(section.type)
-                          setIsCreateDialogOpen(true)
-                        }}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Button>
-                    )}
+                    {canAdmin &&
+                      !isManagedTranscriptAgent &&
+                      !(isSingleAgentType && typeAgents.length > 0) && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={m.create_type_agent({ type: getSectionLabel(section.type) })}
+                          className="h-8 w-8 rounded-full bg-primary/10 text-primary hover:bg-primary/20"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setCreateType(section.type)
+                            setIsCreateDialogOpen(true)
+                          }}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      )}
                     {!isSingleAgentType && (
                       <ChevronDown
                         className={cn(
@@ -310,6 +319,13 @@ export function AgentsSettings({ teamId }: AgentsSettingsProps) {
 
                 {(isSingleAgentType || expandedSections[section.type]) && (
                   <div className="px-6 pb-6 pt-2 space-y-3">
+                    {section.type === 'transcription' && (
+                      <p className="text-sm text-muted-foreground">
+                        {isManagedTranscriptAgent && typeAgents.length === 0
+                          ? m.agent_managed_by_system_hint()
+                          : m.transcript_agent_description()}
+                      </p>
+                    )}
                     <div className="grid grid-cols-1 gap-4">
                       {typeAgents.map((agent) => (
                         <Card

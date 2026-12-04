@@ -41,7 +41,7 @@ Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/em
 >
 > 若更换向量服务提供商（例如从 Google Gemini 的 1536 维向量切换到 EmbeddingGemma 的 768 维向量，反之亦然），**数据库中现存的所有向量嵌入数据将全部失效**。
 >
-> 为保护生产数据库免受误操作损坏及搜索失效，**Shumai 刻意未在 Web 界面中提供切换 Embedding 提供商的开关**。该配置仅能由管理员通过环境变量（`EMBEDDING_PROVIDER` 和 `GEMMA_EMBEDDING_OPENAI_BASE_URL`）进行配置。
+> 未设置 `EMBEDDING_PROVIDER` 时，在集成页面保存向量模型服务地址会启用 EmbeddingGemma。切换向量模型服务后，请重新生成向量。
 
 ---
 
@@ -103,6 +103,7 @@ services:
       EMBEDDING_PROVIDER: gemma-embedding-2-openai
       GEMMA_EMBEDDING_OPENAI_BASE_URL: http://embedding-server:9379/v1
       ENABLE_EMBEDDING_AGENT: 'true'
+      ENABLE_TRANSCRIPTION_AGENT: 'true'
       CONCURRENCY_AGENT: 1
     depends_on:
       - embedding-server
@@ -111,14 +112,23 @@ services:
 > [!NOTE]
 > 由于 Shumai 与 `embedding-server` 在 Docker 内部网络中通信，`embedding-server` 无需向宿主机映射暴露端口。
 
+### 在 Shumai 中配置
+
+打开 **团队设置 → 集成 → 向量模型服务**。输入 Shumai 可以访问的服务地址，选择 **测试连接**，然后保存。使用 Docker Compose 时，可填写内部服务地址，例如 `http://embedding-server:9379/v1`。清空地址并保存即可移除配置。
+
+已设置的 `EMBEDDING_PROVIDER` 优先于自动选择。设置 `GEMMA_EMBEDDING_OPENAI_BASE_URL` 后，环境变量中的地址优先生效，集成页面的地址字段为只读。向量模型服务接受未经身份验证的请求。[向量模型服务源码](https://github.com/shumaiOne/embedding-server/blob/main/serve.py)
+
+在 **团队设置 → 智能体** 中启用 **嵌入智能体** 后可使用语义搜索。启用 **转录智能体** 后可生成视频转录，转录失败时会在视频中发布内部评论。
+
 ### 环境变量
 
-| 变量                              | 必填     | 说明                                                                                              | 默认值                     |
-| :-------------------------------- | :------- | :------------------------------------------------------------------------------------------------ | :------------------------- |
-| `EMBEDDING_PROVIDER`              | 是       | 设置为 `gemma-embedding-2-openai` 以使用本地 LiteRT-LM 服务。                                     | `gemini-embedding-2`       |
-| `GEMMA_EMBEDDING_OPENAI_BASE_URL` | 是       | 向量模型服务的 HTTP 基础地址（例如 `http://embedding-server:9379/v1`）。                          | `http://localhost:9379/v1` |
-| `ENABLE_EMBEDDING_AGENT`          | 否       | 启动时自动为所有团队初始化并启用系统级向量嵌入智能体。                                            | `false`                    |
-| `CONCURRENCY_AGENT`               | 推荐配置 | Worker 执行 AI 任务的最大并发数。运行 `embedding-server` 时**务必设为 `1`**，以防止内存开销过大。 | `5`                        |
+| 变量                              | 必填               | 说明                                                                                              | 默认值                                                      |
+| :-------------------------------- | :----------------- | :------------------------------------------------------------------------------------------------ | :---------------------------------------------------------- |
+| `EMBEDDING_PROVIDER`              | 环境变量配置时需要 | 设置为 `gemma-embedding-2-openai` 以使用本地 LiteRT-LM 服务。                                     | 未保存服务地址时为 `gemini-embedding-2`                     |
+| `GEMMA_EMBEDDING_OPENAI_BASE_URL` | 否                 | 覆盖集成页面保存的服务地址，并将地址字段设为只读。                                                | 选择本地模型服务且未配置地址时为 `http://localhost:9379/v1` |
+| `ENABLE_EMBEDDING_AGENT`          | 否                 | 启动时自动为所有团队初始化并启用系统级向量嵌入智能体。                                            | `false`                                                     |
+| `ENABLE_TRANSCRIPTION_AGENT`      | 否                 | `true` 会创建或启用转录智能体，`false` 会停用它。两种情况下设置页面均为只读。                     | 未设置时可在设置页面管理。                                  |
+| `CONCURRENCY_AGENT`               | 推荐配置           | Worker 执行 AI 任务的最大并发数。运行 `embedding-server` 时**务必设为 `1`**，以防止内存开销过大。 | `5`                                                         |
 
 ---
 

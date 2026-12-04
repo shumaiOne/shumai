@@ -1,4 +1,5 @@
 import { logger } from '@shumai/core/src/logger'
+import { getSystemAgentSetting } from '@shumai/core/src/agent/system-agents'
 import {
   notifyWorkflowTaskCreated,
   prisma,
@@ -27,10 +28,30 @@ const segmentSelection = { id: true, startMs: true, endMs: true, text: true } as
 type Segment = { startMs: number; endMs: number; text: string }
 
 export class TranscriptService {
+  async findEnabledAgent(teamId?: string): Promise<{ id: string } | null> {
+    if (getSystemAgentSetting('transcription')?.enabled === false) return null
+
+    return prisma.agent.findFirst({
+      where: { teamId, type: 'transcription', enabled: true },
+      orderBy: { id: 'desc' },
+      select: { id: true },
+    })
+  }
+
+  async isGenerationEnabled(teamId?: string): Promise<boolean> {
+    return Boolean(
+      (await this.findEnabledAgent(teamId)) && (await isLocalTranscriptionEnabled(teamId)),
+    )
+  }
+
   async listLanguages() {
-    this.requireEnabled()
+    await this.requireEnabled()
+    return this.loadLanguages()
+  }
+
+  private async loadLanguages(teamId?: string) {
     try {
-      return await listLocalTranscriptionLanguages()
+      return await listLocalTranscriptionLanguages(teamId)
     } catch (error) {
       logger.warn({ err: error }, 'Failed to load local transcription languages')
       throw new HTTPException(503, { message: 'Transcription languages are unavailable' })
@@ -77,11 +98,19 @@ export class TranscriptService {
   }
 
   async generate(assetId: string, language: string | null): Promise<GenerateTranscriptResult> {
-    this.requireEnabled()
+    const source = await prisma.asset.findUnique({
+      where: { id: assetId },
+      select: { project: { select: { teamId: true } } },
+    })
+    if (!source?.project) {
+      throw new HTTPException(400, { message: 'Transcripts require a processed video file' })
+    }
+    const { teamId } = source.project
+    await this.requireEnabled(teamId)
     const saved = await this.findSaved(prisma, assetId, language)
     if (saved) return saved
 
-    const { model, languages } = await this.listLanguages()
+    const { model, languages } = await this.loadLanguages(teamId)
     if (language && !languages.some((entry) => entry.code === language)) {
       throw new HTTPException(400, { message: 'Unsupported transcription language' })
     }
@@ -248,8 +277,8 @@ export class TranscriptService {
     })
   }
 
-  private requireEnabled(): void {
-    if (!isLocalTranscriptionEnabled()) {
+  private async requireEnabled(teamId?: string): Promise<void> {
+    if (!(await this.isGenerationEnabled(teamId))) {
       throw new HTTPException(503, { message: 'Local transcription is disabled' })
     }
   }

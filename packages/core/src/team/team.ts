@@ -7,8 +7,10 @@ import { getAvatarUrl } from '@shumai/core/src/user/avatar'
 import { HTTPException } from 'hono/http-exception'
 import { getAllowedAgentRoles } from '@shumai/core/src/agent/permissions'
 import { AgentService, agentService } from '@shumai/core/src/agent/agent'
+import { getSystemAgentSetting } from '@shumai/core/src/agent/system-agents'
 import { turntableService } from '@shumai/core/src/turntable/turntable'
 import { gotenbergService } from '@shumai/core/src/gotenberg/gotenberg'
+import { embeddingServerService } from '@shumai/core/src/search/embedding-server'
 import {
   getArchiveStorageConfig,
   isArchiveStorageEnabled,
@@ -50,7 +52,7 @@ export class TeamService {
         },
       })
       await providerService.initBuiltinProviders(team.id)
-      await agentService.ensureEmbeddingAgentForTeam(team.id)
+      await agentService.ensureSystemAgentsForTeam(team.id)
     }
 
     return team
@@ -94,8 +96,7 @@ export class TeamService {
       // but the TransactionClient is compatible with the methods we use.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await new ProviderService(tx as any).initBuiltinProviders(team.id)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await new AgentService(tx as any).ensureEmbeddingAgentForTeam(team.id)
+      await new AgentService(tx).ensureSystemAgentsForTeam(team.id)
 
       return this.toTeamInfo(updatedTeam)
     })
@@ -359,6 +360,8 @@ export class TeamService {
 
     settings.turntable = await turntableService.getSettings(teamId)
     settings.gotenberg = await gotenbergService.getSettings(teamId)
+    settings.embeddingServer = await embeddingServerService.getSettings(teamId)
+    settings.transcriptionAgentManagedByEnv = getSystemAgentSetting('transcription') !== undefined
 
     const archiveConfig = getArchiveStorageConfig()
     if (!archiveConfig.enabled) {

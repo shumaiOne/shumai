@@ -282,7 +282,8 @@ export type ShareActivityKind = (typeof ShareActivityKind)[keyof typeof ShareAct
 export const AgentType = {
   chat: 'chat',
   autofill: 'autofill',
-  embedding: 'embedding'
+  embedding: 'embedding',
+  transcription: 'transcription'
 } as const
 
 export type AgentType = (typeof AgentType)[keyof typeof AgentType]

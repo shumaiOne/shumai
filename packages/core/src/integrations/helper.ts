@@ -1,6 +1,7 @@
 import { prisma } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
 import { logger } from '@shumai/core/src/logger'
+import { HTTPException } from 'hono/http-exception'
 
 export interface IntegrationEnvKeys {
   url: string[]
@@ -12,6 +13,7 @@ export interface IntegrationDefinition<TKey extends keyof PrismaJson.Settings> {
   name: string
   settingsKey: TKey
   envKeys: IntegrationEnvKeys
+  requireSettingsRead?: boolean
 }
 
 export interface ResolvedIntegrationConfig {
@@ -45,7 +47,7 @@ function getFirstEnvValue(keys?: string[]): string | undefined {
 
 export async function resolveIntegrationConfig<TKey extends keyof PrismaJson.Settings>(
   def: IntegrationDefinition<TKey>,
-  teamId?: string,
+  teamId?: string | null,
 ): Promise<ResolvedIntegrationConfig> {
   const envUrl = getFirstEnvValue(def.envKeys.url)
   const envUsername = getFirstEnvValue(def.envKeys.username)
@@ -60,12 +62,13 @@ export async function resolveIntegrationConfig<TKey extends keyof PrismaJson.Set
     }
   }
 
-  if (teamId) {
+  if (teamId || teamId === null) {
     try {
-      const team = await prisma.team.findUnique({
-        where: { id: teamId },
-        select: { settings: true },
-      })
+      // Instance-wide consumers use the single team when they have no team ID.
+      const team =
+        teamId === null
+          ? await prisma.team.findFirst({ orderBy: { id: 'desc' }, select: { settings: true } })
+          : await prisma.team.findUnique({ where: { id: teamId }, select: { settings: true } })
       const teamSettings = team?.settings as PrismaJson.Settings | null
       const serviceSettings = teamSettings?.[def.settingsKey] as
         { url?: string; username?: string; password?: string } | undefined
@@ -79,6 +82,7 @@ export async function resolveIntegrationConfig<TKey extends keyof PrismaJson.Set
         }
       }
     } catch (err) {
+      if (def.requireSettingsRead) throw err
       logger.error({ err, teamId }, `Failed to load team ${def.name} settings`)
     }
   }
@@ -108,9 +112,9 @@ export async function updateIntegrationSettings<TKey extends keyof PrismaJson.Se
 ): Promise<IntegrationSettingsResponse> {
   const currentConfig = await resolveIntegrationConfig(def, teamId)
   if (currentConfig.isEnv) {
-    throw new Error(
-      `${def.name} settings are configured via environment variables and cannot be edited`,
-    )
+    throw new HTTPException(400, {
+      message: `${def.name} settings are configured via environment variables and cannot be edited`,
+    })
   }
 
   const team = await prisma.team.findUnique({

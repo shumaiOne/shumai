@@ -1,4 +1,4 @@
-import { prisma, WorkflowTaskStatus, WorkflowTaskType } from '@shumai/db'
+import { prisma, UserType, WorkflowTaskStatus, WorkflowTaskType } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
 import { transcriptionErrors } from '@shumai/dtos'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ describe('TranscriptService', () => {
   setupTestDbHooks()
   let assetId: string
   let projectId: string
+  let agentId: string
   const model = 'whisper-tiny'
   const segments = [{ startMs: 125, endMs: 1425, text: 'Original segment' }]
   const media: PrismaJson.MediaInfo = {
@@ -24,7 +25,23 @@ describe('TranscriptService', () => {
 
   beforeEach(async () => {
     vi.stubEnv('EMBEDDING_PROVIDER', 'gemma-embedding-2-openai')
+    vi.stubEnv('ENABLE_TRANSCRIPTION_AGENT', undefined)
     const team = await prisma.team.create({ data: { name: 'Transcript test' } })
+    const agent = await prisma.agent.create({
+      data: {
+        type: 'transcription',
+        team: { connect: { id: team.id } },
+        config: { provider: '', model: '' },
+        user: {
+          create: {
+            name: 'Transcript Agent',
+            email: 'transcript-agent@example.test',
+            type: UserType.agent,
+          },
+        },
+      },
+    })
+    agentId = agent.id
     const project = await prisma.project.create({
       data: { name: 'Transcript test', teamId: team.id },
     })
@@ -135,6 +152,18 @@ describe('TranscriptService', () => {
     vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
     await expect(transcriptService.listLanguages()).rejects.toMatchObject({ status: 503 })
     await expect(transcriptService.generate(assetId, null)).rejects.toMatchObject({ status: 503 })
+    expect(await prisma.workflowTask.count({ where: { assetId } })).toBe(0)
+  })
+
+  it('requires an enabled Transcript Agent before contacting the provider or queuing', async () => {
+    vi.stubEnv('ENABLE_TRANSCRIPTION_AGENT', 'false')
+    await expect(transcriptService.isGenerationEnabled()).resolves.toBe(false)
+    vi.stubEnv('ENABLE_TRANSCRIPTION_AGENT', undefined)
+    await prisma.agent.update({ where: { id: agentId }, data: { enabled: false } })
+    await expect(transcriptService.generate(assetId, null)).rejects.toMatchObject({ status: 503 })
+    await prisma.agent.delete({ where: { id: agentId } })
+    await expect(transcriptService.listLanguages()).rejects.toMatchObject({ status: 503 })
+    expect(fetch).not.toHaveBeenCalled()
     expect(await prisma.workflowTask.count({ where: { assetId } })).toBe(0)
   })
 

@@ -368,6 +368,8 @@ describe('TeamService', () => {
     const settings = await teamService.getSettings(team.id)
     expect(settings).toEqual({
       semanticSearchEnabled: false,
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
@@ -404,6 +406,8 @@ describe('TeamService', () => {
     expect(newSettings).toEqual({
       theme: 'dark',
       semanticSearchEnabled: false,
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
@@ -449,6 +453,8 @@ describe('TeamService', () => {
     const finalSettings = await teamService.getSettings(team.id)
     expect(finalSettings).toEqual({
       theme: 'dark',
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
