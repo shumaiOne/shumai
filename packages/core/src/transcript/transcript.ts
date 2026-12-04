@@ -13,6 +13,7 @@ import {
   type SavedTranscript,
   type SavedTranscriptLanguages,
   type TranscriptJobStatus,
+  type TranscriptSegment,
 } from '@shumai/dtos'
 import { HTTPException } from 'hono/http-exception'
 import { isLocalTranscriptionEnabled, listLocalTranscriptionLanguages } from './local-transcription'
@@ -20,6 +21,7 @@ import { isLocalTranscriptionEnabled, listLocalTranscriptionLanguages } from './
 const type = WorkflowTaskType.ai_transcription
 
 const transcriptSelection = { id: true, language: true } as const
+const segmentSelection = { id: true, startMs: true, endMs: true, text: true } as const
 
 type Segment = { startMs: number; endMs: number; text: string }
 
@@ -50,12 +52,27 @@ export class TranscriptService {
         ...transcriptSelection,
         segments: {
           orderBy: { position: 'asc' },
-          select: { id: true, startMs: true, endMs: true, text: true },
+          select: segmentSelection,
         },
       },
     })
     if (!transcript) throw new HTTPException(404, { message: 'Transcript not found' })
     return transcript
+  }
+
+  async updateSegmentText(
+    assetId: string,
+    language: string,
+    segmentId: string,
+    text: string,
+  ): Promise<TranscriptSegment> {
+    const [segment] = await prisma.assetTranscriptSegment.updateManyAndReturn({
+      where: { id: segmentId, transcript: { assetId, language, asset: { isDeleted: false } } },
+      data: { text },
+      select: segmentSelection,
+    })
+    if (!segment) throw new HTTPException(404, { message: 'Transcript segment not found' })
+    return segment
   }
 
   async generate(assetId: string, language: string | null): Promise<GenerateTranscriptResult> {

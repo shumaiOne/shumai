@@ -4,15 +4,24 @@ import { Input } from '@/ui/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/ui/components/ui/native-select'
 import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import type { MediaController } from '@/ui/components/viewers/types'
-import { formatTime } from '@/ui/components/viewers/video/utils'
-import { savedTranscriptLanguagesKey } from '@/ui/hooks/use-video-transcript'
+import { savedTranscriptKey } from '@/ui/hooks/use-video-transcript'
 import { cn } from '@/ui/lib/utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { getLocale } from '@/ui/paraglide/runtime.js'
 import type { TranscriptSegment } from '@shumai/dtos'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
+import { TranscriptSegmentRow, type TextMatch } from './transcript-segment-row'
 import { createTranscriptTimeline } from './transcript-timeline'
 import { useTranscriptScroll } from './use-transcript-scroll'
 
@@ -20,15 +29,10 @@ interface TranscriptPanelProps {
   id: string
   assetId: string
   languages: string[]
+  canEdit: boolean
   mediaControllerRef: RefObject<MediaController | null>
   onClose: () => void
   className?: string
-}
-
-interface TextMatch {
-  index: number
-  start: number
-  end: number
 }
 
 const noSegments: TranscriptSegment[] = []
@@ -52,83 +56,11 @@ function findMatches(segments: TranscriptSegment[], search: string) {
   return { bySegment, total }
 }
 
-function formatTranscriptTime(ms: number) {
-  return `${formatTime(ms / 1000)}.${String(ms % 1000).padStart(3, '0')}`
-}
-
-const SegmentRow = memo(function SegmentRow({
-  segment,
-  active,
-  matches,
-  selectedMatch,
-  mediaControllerRef,
-}: {
-  segment: TranscriptSegment
-  active: boolean
-  matches?: TextMatch[]
-  selectedMatch?: number
-  mediaControllerRef: RefObject<MediaController | null>
-}) {
-  let textOffset = 0
-  return (
-    <li data-segment-id={segment.id}>
-      <button
-        type="button"
-        aria-current={active ? 'true' : undefined}
-        className="block w-full cursor-pointer select-text rounded-md px-3 py-2 text-start hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
-        onClick={(event) => {
-          const selection = window.getSelection()
-          if (
-            event.detail > 0 &&
-            selection?.anchorNode &&
-            !selection.isCollapsed &&
-            event.currentTarget.contains(selection.anchorNode)
-          ) {
-            return
-          }
-          mediaControllerRef.current?.seekTo(segment.startMs / 1000, { exact: true })
-        }}
-      >
-        <span className="mb-1 block font-mono text-xs tabular-nums text-muted-foreground" dir="ltr">
-          {formatTranscriptTime(segment.startMs)} – {formatTranscriptTime(segment.endMs)}
-        </span>
-        <span
-          className={cn(
-            'block text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere',
-            active && 'font-bold text-primary',
-          )}
-          dir="auto"
-        >
-          {matches?.map((match) => {
-            const preceding = segment.text.slice(textOffset, match.start)
-            textOffset = match.end
-            const selected = selectedMatch === match.index
-            return (
-              <span key={match.start}>
-                {preceding}
-                <mark
-                  data-current-match={selected ? '' : undefined}
-                  className={cn(
-                    'rounded-sm bg-primary/15 px-px text-foreground',
-                    selected && 'bg-primary text-primary-foreground',
-                  )}
-                >
-                  {segment.text.slice(match.start, match.end)}
-                </mark>
-              </span>
-            )
-          })}
-          {segment.text.slice(textOffset)}
-        </span>
-      </button>
-    </li>
-  )
-})
-
 export const TranscriptPanel = memo(function TranscriptPanel({
   id,
   assetId,
   languages,
+  canEdit,
   mediaControllerRef,
   onClose,
   className,
@@ -147,13 +79,14 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const [matchIndex, setMatchIndex] = useState(0)
   const [following, setFollowing] = useState(true)
   const [activeId, setActiveId] = useState<string>()
+  const [editingId, setEditingId] = useState<string>()
   const toggleSearchRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const { viewportRef, setViewport, scrollTo, cancelScroll, onScroll, onWheel } =
     useTranscriptScroll(() => setFollowing(false))
 
   const transcript = useQuery({
-    queryKey: [...savedTranscriptLanguagesKey(assetId), language],
+    queryKey: savedTranscriptKey(assetId, language),
     queryFn: async ({ signal }) => {
       const response = await client.api.files[':fileId'].transcripts[':language'].$get(
         { param: { fileId: assetId, language } },
@@ -168,6 +101,15 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   const activeAt = useMemo(() => createTranscriptTimeline(segments), [segments])
   const matches = useMemo(() => findMatches(segments, search), [segments, search])
   const selectedMatch = matches.total ? matchIndex % matches.total : undefined
+  const startEditing = useCallback(
+    (segmentId: string) => {
+      mediaControllerRef.current?.pause()
+      cancelScroll()
+      setEditingId(segmentId)
+    },
+    [cancelScroll, mediaControllerRef],
+  )
+  const finishEditing = useCallback(() => setEditingId(undefined), [])
 
   useEffect(() => closeRef.current?.focus({ preventScroll: true }), [])
 
@@ -183,18 +125,24 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   }, [activeAt, mediaControllerRef])
 
   useLayoutEffect(() => {
-    if (following && activeId) {
+    if (editingId) {
+      scrollTo(viewportRef.current?.querySelector(`[data-segment-id="${CSS.escape(editingId)}"]`))
+    }
+  }, [editingId])
+
+  useLayoutEffect(() => {
+    if (following && activeId && !editingId) {
       scrollTo(viewportRef.current?.querySelector(`[data-segment-id="${CSS.escape(activeId)}"]`), {
         followPlayback: true,
       })
     }
-  }, [activeId, following])
+  }, [activeId, following, editingId])
 
   useLayoutEffect(() => {
-    if (selectedMatch === undefined) return
+    if (selectedMatch === undefined || editingId) return
     setFollowing(false)
     scrollTo(viewportRef.current?.querySelector('[data-current-match]'), { bottomInset: 48 })
-  }, [matches, selectedMatch])
+  }, [matches, selectedMatch, editingId])
 
   function toggleSearch() {
     if (searchOpen) {
@@ -206,7 +154,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
   }
 
   function moveMatch(step: number) {
-    if (selectedMatch === undefined) return
+    if (selectedMatch === undefined || editingId) return
     setFollowing(false)
     setMatchIndex((selectedMatch + step + matches.total) % matches.total)
     if (matches.total === 1) {
@@ -234,6 +182,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
               className="max-w-40 truncate"
               aria-label={m.language()}
               value={language}
+              disabled={!!editingId}
               onChange={(event) => {
                 cancelScroll()
                 setPreferredLanguage(event.target.value)
@@ -308,7 +257,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
               className="shrink-0"
               aria-label={m.transcript_previous_match()}
               title={m.transcript_previous_match()}
-              disabled={!matches.total}
+              disabled={!matches.total || !!editingId}
               onClick={() => moveMatch(-1)}
             >
               <ChevronUp />
@@ -319,7 +268,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
               className="shrink-0"
               aria-label={m.transcript_next_match()}
               title={m.transcript_next_match()}
-              disabled={!matches.total}
+              disabled={!matches.total || !!editingId}
               onClick={() => moveMatch(1)}
             >
               <ChevronDown />
@@ -358,7 +307,7 @@ export const TranscriptPanel = memo(function TranscriptPanel({
               {segments.map((segment) => {
                 const segmentMatches = matches.bySegment.get(segment.id)
                 return (
-                  <SegmentRow
+                  <TranscriptSegmentRow
                     key={segment.id}
                     segment={segment}
                     active={segment.id === activeId}
@@ -369,12 +318,19 @@ export const TranscriptPanel = memo(function TranscriptPanel({
                         : undefined
                     }
                     mediaControllerRef={mediaControllerRef}
+                    canEdit={canEdit}
+                    onEdit={canEdit && !editingId ? startEditing : undefined}
+                    editTarget={
+                      segment.id === editingId
+                        ? { assetId, language, onFinish: finishEditing }
+                        : undefined
+                    }
                   />
                 )
               })}
             </ol>
           </ScrollArea>
-          {!following && (
+          {!following && !editingId && (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-2">
               <Button
                 size="sm"

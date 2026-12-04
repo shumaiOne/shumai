@@ -21,6 +21,10 @@ export const generateTranscriptRequestSchema = z.object({
   language: transcriptLanguageCodeSchema.optional(),
 })
 
+export const updateTranscriptSegmentRequestSchema = z.strictObject({
+  text: z.string().refine((text) => !text.includes('\0')),
+})
+
 export const transcriptLanguagesSchema = z.object({
   model: z.string().min(1),
   languages: z.array(z.object({ code: transcriptLanguageCodeSchema, name: z.string().min(1) })),

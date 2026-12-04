@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from '../../fixtures'
+import { seedProjectMember } from '../../helpers/team'
 
 test.use({ fileOptions: { mediaType: 'video' } })
 
@@ -101,7 +102,9 @@ test('reads, searches and follows a saved transcript in the video player', async
     return nearBottom?.getAttribute('data-segment-id')
   })
   if (!nearBottomId) throw new Error('Expected a visible segment in the bottom quarter')
-  const nearBottom = panel.locator(`[data-segment-id="${nearBottomId}"]`).getByRole('button')
+  const nearBottom = panel
+    .locator(`[data-segment-id="${nearBottomId}"]`)
+    .getByRole('button', { name: /Intervening segment/ })
   await viewport.evaluate((element) => {
     let scrollSteps = 0
     const record = () => {
@@ -282,6 +285,114 @@ test('reads, searches and follows a saved transcript in the video player', async
   await expect(comments).toBeHidden()
   await panel.getByRole('button', { name: 'Close transcript' }).click()
   await expect(comments).toBeVisible()
+})
+
+test('edits segment text inline while preserving timestamps and reviewer access', async ({
+  file,
+  browser,
+  prisma,
+}) => {
+  const { page, context, teamId, projectId, fileId } = file
+  await expect
+    .poll(async () => (await prisma.asset.findUnique({ where: { id: fileId } }))?.status)
+    .toBe('processed')
+  const transcript = await prisma.assetTranscript.create({
+    data: {
+      assetId: fileId,
+      language: 'en',
+      model: 'whisper-tiny',
+      workflowTaskId: 'edit-transcript-test',
+      segments: { create: { position: 0, startMs: 125, endMs: 950, text: 'Original text' } },
+    },
+    include: { segments: true },
+  })
+  const [segment] = transcript.segments
+  const url = `/projects/${projectId}/files/${fileId}`
+  const editPath = `/api/files/${fileId}/transcripts/en/segments/${segment.id}`
+  const timestamps = '00:00.125 – 00:00.950'
+
+  await page.goto(url)
+  const toggle = page.getByRole('button', { name: 'Show transcript' })
+  await toggle.click()
+  const panel = page.getByRole('complementary', { name: 'Transcript' })
+  const row = panel.getByRole('listitem')
+  const edit = row.getByRole('button', { name: 'Edit segment text' })
+  const draft = row.getByRole('textbox', { name: 'Edit segment text' })
+  const video = page.locator('video').first()
+
+  await expect(edit).toHaveCSS('opacity', '0')
+  await row.hover()
+  await expect(edit).toHaveCSS('opacity', '1')
+  await video.evaluate(async (element) => {
+    const media = element as HTMLVideoElement
+    media.loop = true
+    await media.play()
+  })
+  await expect(video).toHaveJSProperty('paused', false)
+  await edit.click()
+  await expect(video).toHaveJSProperty('paused', true)
+  await expect(draft).toBeFocused()
+  await expect(draft).toHaveValue('Original text')
+  await expect(row.getByText(timestamps)).toBeVisible()
+  await draft.fill('Discard this draft')
+  await draft.press('Escape')
+  await expect(edit).toBeFocused()
+  await expect(row.getByText('Original text')).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Search transcript' }).click()
+  await panel.getByRole('searchbox').fill('corrected')
+  await expect(panel.getByText('0 / 0')).toBeVisible()
+
+  await edit.click()
+  await draft.fill('Corrected text')
+  await page.route(`**${editPath}`, (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await row.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(row.getByRole('alert')).toHaveText('Could not save this segment.')
+  await expect(draft).toHaveValue('Corrected text')
+  await row.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(row.getByRole('button', { name: /Corrected text/ })).toBeVisible()
+  await expect(panel.getByText('1 / 1')).toBeVisible()
+  await expect(video).toHaveJSProperty('paused', true)
+
+  const reviewer = await seedProjectMember(
+    prisma,
+    teamId,
+    projectId,
+    'reviewer',
+    'project',
+    browser,
+    context,
+  )
+  const reviewerContext = reviewer.context!
+  try {
+    const reviewerPage = await reviewerContext.newPage()
+    await reviewerPage.goto(url)
+    await reviewerPage.getByRole('button', { name: 'Show transcript' }).click()
+    const reviewerPanel = reviewerPage.getByRole('complementary', { name: 'Transcript' })
+    await expect(reviewerPanel.getByText('Corrected text')).toBeVisible()
+    await expect(reviewerPanel.getByRole('button', { name: 'Edit segment text' })).toHaveCount(0)
+    const response = await reviewerContext.request.patch(editPath, { data: { text: 'Denied' } })
+    expect(response.status()).toBe(403)
+  } finally {
+    await reviewerContext.close()
+  }
+
+  await edit.click()
+  await expect(draft).toHaveValue('Corrected text')
+  await draft.fill('')
+  await row.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(panel.getByText('0 / 0')).toBeVisible()
+  await page.reload()
+  await toggle.click()
+  await expect(row.getByRole('button', { name: timestamps })).toBeVisible()
+  await edit.click()
+  await expect(draft).toHaveValue('')
+  await row.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row.getByRole('button', { name: timestamps })).toBeVisible()
+  expect(await prisma.assetTranscriptSegment.findUnique({ where: { id: segment.id } })).toEqual({
+    ...segment,
+    text: '',
+  })
 })
 
 test('uses the displayed video version and hides the toggle for versions without a transcript', async ({

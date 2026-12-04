@@ -202,9 +202,16 @@ describe('TranscriptService', () => {
     const en = await prisma.assetTranscript.findUniqueOrThrow({
       where: { assetIdLanguage: { assetId, language: 'en' } },
     })
-    await prisma.assetTranscriptSegment.update({
+    const segment = await prisma.assetTranscriptSegment.findUniqueOrThrow({
       where: { transcriptIdPosition: { transcriptId: en.id, position: 0 } },
-      data: { text: 'Edited' },
+    })
+    await expect(
+      transcriptService.updateSegmentText(assetId, 'en', segment.id, 'Edited'),
+    ).resolves.toEqual({
+      id: segment.id,
+      startMs: 125,
+      endMs: 1425,
+      text: 'Edited',
     })
     await transcriptService.saveResult(first)
     expect(await transcriptService.generate(assetId, 'en')).toEqual({
@@ -243,6 +250,45 @@ describe('TranscriptService', () => {
     await prisma.asset.delete({ where: { id: assetId } })
     expect(await prisma.assetTranscript.count({ where: { assetId } })).toBe(0)
     expect(await prisma.assetTranscriptSegment.count({ where: { transcriptId: en.id } })).toBe(0)
+  })
+
+  it('saves empty segment text with generation disabled and scopes writes to the asset and language', async () => {
+    const taskId = await generateAndStart('en')
+    await transcriptService.saveResult({ taskId, assetId, model, language: 'en', segments })
+    const otherAsset = await prisma.asset.create({
+      data: { name: 'Another video', type: 'file', status: 'processed', projectId },
+    })
+    const [segment] = (await transcriptService.getSavedTranscript(assetId, 'en')).segments
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
+
+    for (const [fileId, language, segmentId] of [
+      [otherAsset.id, 'en', segment.id],
+      [assetId, 'zh', segment.id],
+      [assetId, 'en', 'missing-segment'],
+    ]) {
+      await expect(
+        transcriptService.updateSegmentText(fileId, language, segmentId, 'Unexpected edit'),
+      ).rejects.toMatchObject({ status: 404 })
+    }
+    expect(
+      await prisma.assetTranscriptSegment.findUnique({ where: { id: segment.id } }),
+    ).toMatchObject(segment)
+
+    const cleared = { ...segment, text: '' }
+    await expect(
+      transcriptService.updateSegmentText(assetId, 'en', segment.id, ''),
+    ).resolves.toEqual(cleared)
+    expect((await transcriptService.getSavedTranscript(assetId, 'en')).segments).toEqual([cleared])
+
+    await prisma.asset.update({ where: { id: assetId }, data: { isDeleted: true } })
+    await expect(
+      transcriptService.updateSegmentText(assetId, 'en', segment.id, 'Restored'),
+    ).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(
+      await prisma.assetTranscriptSegment.findUnique({ where: { id: segment.id } }),
+    ).toMatchObject(cleared)
   })
 
   it('completes silence without creating a row for an unknown language', async () => {

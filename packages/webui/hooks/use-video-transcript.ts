@@ -6,6 +6,9 @@ import { useCallback, useId, useRef, useState } from 'react'
 export const savedTranscriptLanguagesKey = (assetId?: string) =>
   ['files', assetId, 'transcripts'] as const
 
+export const savedTranscriptKey = (assetId: string, language: string) =>
+  [...savedTranscriptLanguagesKey(assetId), language] as const
+
 export function useVideoTranscript(file?: Pick<AssetInfo, 'id' | 'proxyType' | 'versionStack'>) {
   const assetId =
     file?.proxyType === 'video'

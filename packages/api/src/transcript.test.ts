@@ -13,6 +13,12 @@ describe('Transcript API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
+  const edit = (body: object, language = 'en') =>
+    app.request(`/files/file-id/transcripts/${language}/segments/segment-id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
 
   afterEach(() => vi.restoreAllMocks())
 
@@ -69,6 +75,55 @@ describe('Transcript API', () => {
     permission.mockResolvedValue(undefined)
     get.mockRejectedValue(new HTTPException(404))
     expect((await app.request('/files/file-id/transcripts/zh')).status).toBe(404)
+  })
+
+  it('requires asset edit permission and accepts an empty segment', async () => {
+    const permission = vi.spyOn(authzService, 'hasPermission').mockResolvedValue(undefined)
+    const segment = { id: 'segment-id', startMs: 0, endMs: 1400, text: '' }
+    const update = vi.spyOn(transcriptService, 'updateSegmentText').mockResolvedValue(segment)
+
+    const response = await edit({ text: '' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(segment)
+    expect(update).toHaveBeenCalledWith('file-id', 'en', 'segment-id', '')
+    expect(permission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: ResourceType.Asset,
+        permission: Permission.Edit,
+        id: 'file-id',
+      }),
+    )
+  })
+
+  it('rejects invalid text and timing fields before handling segment edits', async () => {
+    const permission = vi.spyOn(authzService, 'hasPermission')
+    const update = vi.spyOn(transcriptService, 'updateSegmentText')
+    for (const body of [
+      {},
+      { text: null },
+      { text: 'invalid\0text' },
+      { text: 'Hello', startMs: 1 },
+      { text: 'Hello', endMs: 1 },
+    ]) {
+      expect((await edit(body)).status).toBe(400)
+    }
+    expect((await edit({ text: 'Hello' }, 'auto')).status).toBe(400)
+    expect(permission).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('does not edit for a read-only user and forwards missing segment errors', async () => {
+    const permission = vi
+      .spyOn(authzService, 'hasPermission')
+      .mockRejectedValue(new HTTPException(403))
+    const update = vi
+      .spyOn(transcriptService, 'updateSegmentText')
+      .mockRejectedValue(new HTTPException(404))
+    expect((await edit({ text: 'Hello' })).status).toBe(403)
+    expect(update).not.toHaveBeenCalled()
+
+    permission.mockResolvedValue(undefined)
+    expect((await edit({ text: 'Hello' })).status).toBe(404)
   })
 
   it('requires asset edit permission and returns a queued Auto job', async () => {

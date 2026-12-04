@@ -1835,5 +1835,7 @@
   "transcript_previous_match": "上一个结果",
   "transcript_next_match": "下一个结果",
   "transcript_sync_to_playback": "同步到播放位置",
-  "transcript_load_failed": "无法加载此转录。"
+  "transcript_load_failed": "无法加载此转录。",
+  "transcript_edit_segment": "编辑片段文本",
+  "transcript_save_failed": "无法保存此片段。"
 }

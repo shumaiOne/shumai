@@ -2,7 +2,11 @@ import { zValidator } from '@hono/zod-validator'
 import { authzService, Permission, ResourceType } from '@shumai/core/src/authz/authz'
 import { transcriptService } from '@shumai/core/src/transcript/transcript'
 import type { User } from '@shumai/db'
-import { generateTranscriptRequestSchema, transcriptLanguageCodeSchema } from '@shumai/dtos'
+import {
+  generateTranscriptRequestSchema,
+  transcriptLanguageCodeSchema,
+  updateTranscriptSegmentRequestSchema,
+} from '@shumai/dtos'
 import { Hono } from 'hono'
 import { z } from 'zod'
 
@@ -30,6 +34,29 @@ const route = new Hono<{ Variables: { user: User } }>()
         id: fileId,
       })
       return c.json(await transcriptService.getSavedTranscript(fileId, language))
+    },
+  )
+  .patch(
+    '/files/:fileId/transcripts/:language/segments/:segmentId',
+    zValidator(
+      'param',
+      z.object({
+        fileId: z.string(),
+        language: transcriptLanguageCodeSchema,
+        segmentId: z.string(),
+      }),
+    ),
+    zValidator('json', updateTranscriptSegmentRequestSchema),
+    async (c) => {
+      const { fileId, language, segmentId } = c.req.valid('param')
+      await authzService.hasPermission({
+        user: c.get('user'),
+        permission: Permission.Edit,
+        type: ResourceType.Asset,
+        id: fileId,
+      })
+      const { text } = c.req.valid('json')
+      return c.json(await transcriptService.updateSegmentText(fileId, language, segmentId, text))
     },
   )
   .post(

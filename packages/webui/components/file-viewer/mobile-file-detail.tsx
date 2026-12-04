@@ -280,6 +280,7 @@ export function MobileFileDetail({
         <TranscriptPanel
           key={transcript.panel.assetId}
           {...transcript.panel}
+          canEdit={canEdit}
           mediaControllerRef={mediaControllerRef}
           className="z-20 h-[46dvh] w-full rounded-t-2xl border-t border-border"
         />

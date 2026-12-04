@@ -863,6 +863,7 @@ function FileViewPage() {
                 <ResizableTranscriptPanel
                   key={transcript.panel.assetId}
                   {...transcript.panel}
+                  canEdit={canEdit}
                   mediaControllerRef={mediaControllerRef}
                   widthPercent={transcriptWidthPercent}
                   setWidthPercent={setTranscriptWidthPercent}

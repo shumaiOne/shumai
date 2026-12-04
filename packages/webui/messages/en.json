@@ -1835,5 +1835,7 @@
   "transcript_previous_match": "Previous match",
   "transcript_next_match": "Next match",
   "transcript_sync_to_playback": "Sync to playback",
-  "transcript_load_failed": "Could not load this transcript."
+  "transcript_load_failed": "Could not load this transcript.",
+  "transcript_edit_segment": "Edit segment text",
+  "transcript_save_failed": "Could not save this segment."
 }
