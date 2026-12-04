@@ -165,7 +165,7 @@ export const TranscriptSegmentRow = memo(function TranscriptSegmentRow({
       <button
         type="button"
         aria-current={active ? 'true' : undefined}
-        className="block w-full cursor-pointer select-text rounded-md px-3 py-2 text-start hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
+        className="block w-full cursor-pointer select-text rounded-md px-3 py-2 text-start group-hover/segment:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
         onClick={(event) => {
           const selection = window.getSelection()
           if (

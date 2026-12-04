@@ -316,13 +316,18 @@ test('edits segment text inline while preserving timestamps and reviewer access'
   await toggle.click()
   const panel = page.getByRole('complementary', { name: 'Transcript' })
   const row = panel.getByRole('listitem')
+  const seek = row.getByRole('button', { name: /Original text/ })
   const edit = row.getByRole('button', { name: 'Edit segment text' })
   const draft = row.getByRole('textbox', { name: 'Edit segment text' })
   const video = page.locator('video').first()
 
   await expect(edit).toHaveCSS('opacity', '0')
-  await row.hover()
+  await seek.hover()
   await expect(edit).toHaveCSS('opacity', '1')
+  const highlight = await seek.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(highlight).not.toBe('rgba(0, 0, 0, 0)')
+  await edit.hover()
+  await expect(seek).toHaveCSS('background-color', highlight)
   await video.evaluate(async (element) => {
     const media = element as HTMLVideoElement
     media.loop = true
