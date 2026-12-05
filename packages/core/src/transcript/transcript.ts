@@ -315,22 +315,23 @@ export class TranscriptService {
         where: { assetIdLanguage: { assetId, language } },
         select: transcriptSelection,
       })
-      return transcript ? { kind: 'existing', transcriptId: transcript.id, language } : null
+      if (transcript) return { kind: 'existing', transcriptId: transcript.id, language }
+      if (language !== 'zh') return null
     }
 
-    const auto = await db.workflowTask.findFirst({
+    const task = await db.workflowTask.findFirst({
       where: {
         assetId,
         type,
         status: 'completed',
-        payload: { path: ['transcription', 'language'], equals: Prisma.JsonNull },
+        payload: { path: ['transcription', 'language'], equals: language ?? Prisma.JsonNull },
       },
       select: { output: true },
       orderBy: { id: 'desc' },
     })
-    const result = auto?.output?.transcription
+    const result = task?.output?.transcription
     if (!result) return null
-    if ('noSpeech' in result) return { kind: 'no_speech' }
+    if ('noSpeech' in result) return language === null ? { kind: 'no_speech' } : null
     const transcript = await db.assetTranscript.findUnique({
       where: { id: result.transcriptId },
       select: transcriptSelection,

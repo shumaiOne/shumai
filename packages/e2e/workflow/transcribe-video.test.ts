@@ -297,7 +297,7 @@ describe('Transcribe video workflow', () => {
     )
   }, 24_000)
 
-  it('saves both requested Chinese scripts alongside the original auto-detected transcript', async () => {
+  it('saves mixed Chinese from Auto as Simplified and lets Traditional coexist', async () => {
     const mixed = '頭髮和头发，软件与軟體，Hello'
     transcription = {
       language: 'zh',
@@ -309,39 +309,97 @@ describe('Transcribe video workflow', () => {
     const { task, assetId } = await submitVideo('audio.mp4', null)
     await workflowService.executeWait(task, 20_000)
 
-    for (const [language, text] of [
-      ['zh-Hans', '头发和头发，软件与软体，Hello'],
-      ['zh-Hant', '頭髮和頭髮，軟件與軟體，Hello'],
-    ]) {
-      const { task } = await startTranscript(assetId, language)
-      expect(task.payload?.transcription?.language).toBe(language)
-      await workflowService.executeWait(task, 20_000)
-      const saved = await transcriptService.getSavedTranscript(assetId, language)
-      expect(saved).toMatchObject({
-        language,
-        segments: [
-          { startMs: 1012, endMs: 1875, text },
-          { startMs: 1875, endMs: 2000, text: 'Bye' },
-        ],
-      })
-      await expect(transcriptService.generate(assetId, language)).resolves.toEqual({
+    const simplified = await transcriptService.getSavedTranscript(assetId, 'zh-Hans')
+    expect(simplified).toMatchObject({
+      language: 'zh-Hans',
+      segments: [
+        { startMs: 1012, endMs: 1875, text: '头发和头发，软件与软体，Hello' },
+        { startMs: 1875, endMs: 2000, text: 'Bye' },
+      ],
+    })
+    for (const request of [null, 'zh-Hans']) {
+      await expect(transcriptService.generate(assetId, request)).resolves.toEqual({
         kind: 'existing',
-        transcriptId: saved.id,
-        language,
+        transcriptId: simplified.id,
+        language: 'zh-Hans',
       })
     }
 
-    expect(uploads.map(({ language }) => language)).toEqual([null, 'zh', 'zh'])
-    const { languages } = await transcriptService.listSavedLanguages(assetId)
-    expect(languages.sort()).toEqual(['zh', 'zh-Hans', 'zh-Hant'])
-    const simplified = await transcriptService.getSavedTranscript(assetId, 'zh-Hans')
+    const { task: traditionalTask } = await startTranscript(assetId, 'zh-Hant')
+    expect(traditionalTask.payload?.transcription?.language).toBe('zh-Hant')
+    await workflowService.executeWait(traditionalTask, 20_000)
     const traditional = await transcriptService.getSavedTranscript(assetId, 'zh-Hant')
+    expect(traditional).toMatchObject({
+      language: 'zh-Hant',
+      segments: [
+        { startMs: 1012, endMs: 1875, text: '頭髮和頭髮，軟件與軟體，Hello' },
+        { startMs: 1875, endMs: 2000, text: 'Bye' },
+      ],
+    })
+    expect(uploads.map(({ language }) => language)).toEqual([null, 'zh'])
+    const { languages } = await transcriptService.listSavedLanguages(assetId)
+    expect(languages.sort()).toEqual(['zh-Hans', 'zh-Hant'])
+
     await transcriptService.updateSegmentText(assetId, 'zh-Hans', simplified.segments[0].id, '你好')
     await expect(transcriptService.getSavedTranscript(assetId, 'zh-Hant')).resolves.toEqual(
       traditional,
     )
-    await expect(transcriptService.getSavedTranscript(assetId, 'zh')).resolves.toMatchObject({
-      segments: [{ text: mixed }, { text: 'Bye' }],
+  }, 45_000)
+
+  it.each([
+    { selection: 'Auto', request: null, text: '这是转录。', language: 'zh-Hans' },
+    { selection: 'Auto', request: null, text: '了解台灣的這段轉錄。', language: 'zh-Hant' },
+    { selection: 'Auto', request: null, text: '你好。', language: 'zh-Hans' },
+    { selection: 'Chinese', request: 'zh', text: '這是轉錄。', language: 'zh-Hant' },
+  ])(
+    'saves $text as $language when requested through $selection',
+    async ({ request, text, language }) => {
+      transcription = { language: 'zh', segments: [{ start: 1.012, end: 1.875, text }] }
+      const { task, assetId } = await submitVideo('audio.mp4', request)
+      await workflowService.executeWait(task, 20_000)
+
+      expect(uploads.map((upload) => upload.language)).toEqual([request])
+      await expect(transcriptService.listSavedLanguages(assetId)).resolves.toEqual({
+        languages: [language],
+      })
+      const saved = await transcriptService.getSavedTranscript(assetId, language)
+      expect(saved).toMatchObject({ language, segments: [{ startMs: 1012, endMs: 1875, text }] })
+      await expect(transcriptService.generate(assetId, request)).resolves.toEqual({
+        kind: 'existing',
+        transcriptId: saved.id,
+        language,
+      })
+    },
+    24_000,
+  )
+
+  it('reuses an edited explicit transcript when Auto produces the same script', async () => {
+    transcription = { language: 'zh', segments: [{ start: 1.012, end: 1.875, text: '這是轉錄。' }] }
+    const { task, assetId } = await submitVideo('audio.mp4', 'zh-Hans')
+    await workflowService.executeWait(task, 20_000)
+    const explicit = await transcriptService.getSavedTranscript(assetId, 'zh-Hans')
+    expect(explicit.segments[0].text).toBe('这是转录。')
+    await transcriptService.updateSegmentText(
+      assetId,
+      'zh-Hans',
+      explicit.segments[0].id,
+      '这是修改。',
+    )
+
+    transcription = { language: 'zh', segments: [{ start: 1.012, end: 1.875, text: '这是转录。' }] }
+    const { task: autoTask } = await startTranscript(assetId, null)
+    await workflowService.executeWait(autoTask, 20_000)
+
+    await expect(transcriptService.listSavedLanguages(assetId)).resolves.toEqual({
+      languages: ['zh-Hans'],
+    })
+    await expect(transcriptService.generate(assetId, null)).resolves.toEqual({
+      kind: 'existing',
+      transcriptId: explicit.id,
+      language: 'zh-Hans',
+    })
+    await expect(transcriptService.getSavedTranscript(assetId, 'zh-Hans')).resolves.toMatchObject({
+      segments: [{ text: '这是修改。' }],
     })
   }, 45_000)
 
@@ -355,6 +413,27 @@ describe('Transcribe video workflow', () => {
       status: 'no_speech',
     })
     expect(await transcriptService.listSavedLanguages(assetId)).toEqual({ languages: [] })
+  }, 24_000)
+
+  it('reports no speech for empty Chinese Auto output even when Simplified already exists', async () => {
+    const asset = await createVideo('audio.mp4')
+    await prisma.assetTranscript.create({
+      data: {
+        assetId: asset.id,
+        language: 'zh-Hans',
+        model: 'whisper-tiny',
+        workflowTaskId: 'old',
+      },
+    })
+    transcription = { language: 'zh', segments: [] }
+    const { task } = await startTranscript(asset.id, null)
+    await workflowService.executeWait(task, 20_000)
+
+    expect(await transcriptService.getStatus(asset.id)).toEqual({
+      taskId: task.id,
+      status: 'no_speech',
+    })
+    await expect(transcriptService.generate(asset.id, null)).resolves.toEqual({ kind: 'no_speech' })
   }, 24_000)
 
   it.each([
