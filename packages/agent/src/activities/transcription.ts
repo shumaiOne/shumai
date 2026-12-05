@@ -181,17 +181,23 @@ export const transcribeAudioActivity = defineStep(async function transcribeAudio
 export const saveTranscriptActivity = defineStep(async function saveTranscriptActivity(
   params: Parameters<typeof transcriptService.saveResult>[0],
 ): Promise<void> {
-  let { segments } = params
-  const script = chineseTranscriptLanguageSchema.safeParse(params.language)
-  if (script.success) {
-    const { Converter } = await import('opencc-js')
-    const convert =
-      script.data === 'zh-Hans'
-        ? Converter({ from: 't', to: 'cn' })
-        : Converter({ from: 'cn', to: 't' })
-    segments = segments.map((segment) => ({ ...segment, text: convert(segment.text) }))
+  let { language, segments } = params
+  if (language === 'zh' && segments.length === 0) language = null
+  const script = chineseTranscriptLanguageSchema.safeParse(language)
+  if (script.success || language === 'zh') {
+    const { createChineseTranscriptConverter, inferChineseTranscriptScript } =
+      await import('./chinese-transcript-script')
+    const inferredScript = script.success ? null : inferChineseTranscriptScript(segments)
+    if (inferredScript) {
+      language = inferredScript
+    } else {
+      const outputScript = script.success ? script.data : 'zh-Hans'
+      const convert = createChineseTranscriptConverter(outputScript)
+      language = outputScript
+      segments = segments.map((segment) => ({ ...segment, text: convert(segment.text) }))
+    }
   }
-  if (!(await transcriptService.saveResult({ ...params, segments }))) {
+  if (!(await transcriptService.saveResult({ ...params, language, segments }))) {
     throw ApplicationFailure.create({ message: 'Video is no longer available', nonRetryable: true })
   }
 })
