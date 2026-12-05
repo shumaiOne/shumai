@@ -12,6 +12,7 @@ import {
   updateRunnerRequestSchema,
   updateTurntableSettingsRequestSchema,
   updateGotenbergSettingsRequestSchema,
+  updateEmbeddingServerSettingsRequestSchema,
   updateMeRequestSchema,
   updateTeamMemberRoleRequestSchema,
   createApiTokenRequestSchema,
@@ -31,6 +32,7 @@ import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import { workflowTaskService } from '@shumai/core/src/workflowTask/workflowTask'
 import { turntableService } from '@shumai/core/src/turntable/turntable'
 import { gotenbergService } from '@shumai/core/src/gotenberg/gotenberg'
+import { embeddingServerService } from '@shumai/core/src/search/embedding-server'
 import type { Prisma } from '@shumai/db'
 
 type User = Prisma.UserGetPayload<Record<string, never>>
@@ -403,6 +405,46 @@ const route = new Hono<{ Variables: { user: User } }>()
 
       const res = await gotenbergService.testConnection(req, teamId)
       return c.json(res)
+    },
+  )
+  .get('/teams/:teamId/embedding-server-settings', async (c) => {
+    const teamId = c.req.param('teamId')
+    await authzService.hasPermission({
+      user: c.get('user'),
+      permission: Permission.Read,
+      type: ResourceType.Team,
+      id: teamId,
+    })
+    return c.json(await embeddingServerService.getSettings(teamId))
+  })
+  .put(
+    '/teams/:teamId/embedding-server-settings',
+    zValidator('json', updateEmbeddingServerSettingsRequestSchema),
+    async (c) => {
+      const teamId = c.req.param('teamId')
+      await authzService.hasPermission({
+        user: c.get('user'),
+        permission: Permission.Admin,
+        type: ResourceType.Team,
+        id: teamId,
+      })
+      const { url } = c.req.valid('json')
+      return c.json(await embeddingServerService.updateSettings(teamId, url))
+    },
+  )
+  .post(
+    '/teams/:teamId/embedding-server-settings/test',
+    zValidator('json', updateEmbeddingServerSettingsRequestSchema.partial()),
+    async (c) => {
+      const teamId = c.req.param('teamId')
+      await authzService.hasPermission({
+        user: c.get('user'),
+        permission: Permission.Admin,
+        type: ResourceType.Team,
+        id: teamId,
+      })
+      const { url } = c.req.valid('json')
+      return c.json(await embeddingServerService.testConnection(teamId, url))
     },
   )
   .get('/teams/:teamId/user-metadata', async (c) => {

@@ -213,6 +213,30 @@ export const updateGotenbergSettingsRequestSchema = z.object({
 })
 export type UpdateGotenbergSettingsRequest = z.infer<typeof updateGotenbergSettingsRequestSchema>
 
+export const embeddingServerSettingsResponseSchema = z.object({
+  url: z.string().optional(),
+  isEnvConfigured: z.boolean(),
+})
+export type EmbeddingServerSettingsResponse = z.infer<typeof embeddingServerSettingsResponseSchema>
+
+export const updateEmbeddingServerSettingsRequestSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (!value) return true
+      const url = URL.parse(value)
+      return (
+        url !== null &&
+        /^https?:\/\//i.test(value) &&
+        !url.username &&
+        !url.password &&
+        !value.includes('?') &&
+        !value.includes('#')
+      )
+    }, 'Enter an HTTP or HTTPS URL without credentials, a query string, or a fragment.'),
+})
+
 export interface TeamAppearanceSettings {
   hideAgent?: boolean
 }
@@ -228,6 +252,9 @@ export interface TeamSettingsResponse {
   }
   turntable?: TurntableSettingsResponse
   gotenberg?: GotenbergSettingsResponse
+  embeddingServer?: EmbeddingServerSettingsResponse
+  localEmbeddingProviderConfigured?: boolean
+  transcriptionAgentManagedByEnv?: boolean
   appearance?: TeamAppearanceSettings
   semanticSearchEnabled?: boolean
   archiveStorage?: ArchiveStorageInfo

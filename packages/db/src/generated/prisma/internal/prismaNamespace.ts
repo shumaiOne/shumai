@@ -5557,6 +5557,7 @@ export const AssetCommentScalarFieldEnum = {
   annotation: 'annotation',
   second: 'second',
   sessionId: 'sessionId',
+  transcriptionTaskId: 'transcriptionTaskId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   assetId: 'assetId',

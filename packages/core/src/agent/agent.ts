@@ -22,6 +22,7 @@ import AdmZip from 'adm-zip'
 import { getAllowedAgentRoles } from './permissions'
 import { getPresetAvatarBuffer, getPresetAvatarStorageKey, isPresetAvatarId } from './presets'
 import { agentSessionService } from './session-service'
+import { getSystemAgentSetting } from './system-agents'
 
 const agentInclude = {
   user: true,
@@ -58,7 +59,27 @@ function extractS3Key(urlOrKey?: string | null): string | null | undefined {
 export class AgentService {
   private skillContentCache = new Map<string, string>()
 
-  constructor(private readonly prismaClient: typeof prisma = prisma) {}
+  constructor(private readonly prismaClient: typeof prisma | Prisma.TransactionClient = prisma) {}
+
+  private inTransaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    const db = this.prismaClient
+    return '$transaction' in db ? db.$transaction(work) : work(db)
+  }
+
+  private async requireUniqueAgentType(
+    tx: Prisma.TransactionClient,
+    teamId: string,
+    type: AgentType,
+    agentId?: string,
+  ): Promise<void> {
+    if (type === 'chat') return
+
+    await tx.$queryRaw`SELECT id FROM teams WHERE id = ${teamId} FOR UPDATE`
+    const existing = await tx.agent.findFirst({
+      where: { type, teamId, id: agentId ? { not: agentId } : undefined },
+    })
+    if (existing) throw new Error(`Agent of type ${type} already exists for this team`)
+  }
 
   async getSkillContent(skillId: string): Promise<string> {
     const skill = await this.prismaClient.skill.findUnique({
@@ -150,18 +171,6 @@ export class AgentService {
       deniedTools,
     } = params
 
-    if (type === 'embedding' || type === 'autofill') {
-      const existing = await this.prismaClient.agent.findFirst({
-        where: {
-          type,
-          teamId,
-        },
-      })
-      if (existing) {
-        throw new Error(`Agent of type ${type} already exists for this team`)
-      }
-    }
-
     if (type === 'chat' || type === 'autofill') {
       if (!providerId || !modelId) {
         throw new Error('providerId and modelId are required for chat/autofill agents')
@@ -192,11 +201,12 @@ export class AgentService {
       imageKey = extractS3Key(avatar)
     }
 
-    return this.prismaClient.$transaction(async (tx) => {
+    return this.inTransaction(async (tx) => {
       const team = await tx.team.findUnique({
         where: { id: teamId },
       })
       if (!team) throw new Error('team not found')
+      await this.requireUniqueAgentType(tx, teamId, type)
 
       if (runnerId) {
         const runner = await tx.runner.findFirst({
@@ -298,19 +308,6 @@ export class AgentService {
 
     if (!agent) throw new Error('agent not found')
 
-    if (type === 'embedding' || type === 'autofill') {
-      const existing = await this.prismaClient.agent.findFirst({
-        where: {
-          type,
-          id: { not: agentId },
-          teamId: agent.teamId,
-        },
-      })
-      if (existing) {
-        throw new Error(`Agent of type ${type} already exists for this team`)
-      }
-    }
-
     if (type === 'chat' || type === 'autofill') {
       if (!providerId || !modelId) {
         throw new Error('providerId and modelId are required for chat/autofill agents')
@@ -364,7 +361,9 @@ export class AgentService {
       avatarPreset: newAvatarPreset,
     }
 
-    return this.prismaClient.$transaction(async (tx) => {
+    return this.inTransaction(async (tx) => {
+      await this.requireUniqueAgentType(tx, agent.teamId, type, agentId)
+
       await tx.user.update({
         where: { id: agentId },
         data: {
@@ -476,10 +475,7 @@ export class AgentService {
    */
   async toAgentInfo(agent: AgentInfoSource): Promise<AgentInfo> {
     const config = agent.config as unknown as PrismaJson.AgentConfig
-    const isManagedByEnv =
-      process.env.ENABLE_EMBEDDING_AGENT === 'true' ||
-      process.env.ENABLE_EMBEDDING_AGENT === 'false'
-    const isReadOnly = agent.type === 'embedding' && isManagedByEnv
+    const isReadOnly = getSystemAgentSetting(agent.type) !== undefined
 
     return {
       id: agent.id,
@@ -652,57 +648,43 @@ export class AgentService {
     )
   }
 
-  async ensureSystemEmbeddingAgents(): Promise<void> {
-    const envVal = process.env.ENABLE_EMBEDDING_AGENT
-    if (envVal !== 'true' && envVal !== 'false') {
-      return
-    }
+  async ensureSystemAgents(): Promise<void> {
+    if (!getSystemAgentSetting('embedding') && !getSystemAgentSetting('transcription')) return
 
     const teams = await this.prismaClient.team.findMany({
+      orderBy: { id: 'desc' },
       select: { id: true },
     })
 
     for (const team of teams) {
-      await this.ensureEmbeddingAgentForTeam(team.id)
+      await this.ensureSystemAgentsForTeam(team.id)
     }
   }
 
-  async ensureEmbeddingAgentForTeam(teamId: string): Promise<void> {
-    const envVal = process.env.ENABLE_EMBEDDING_AGENT
-    if (envVal !== 'true' && envVal !== 'false') {
-      return
-    }
+  async ensureSystemAgentsForTeam(teamId: string): Promise<void> {
+    for (const type of ['embedding', 'transcription'] as const) {
+      const setting = getSystemAgentSetting(type)
+      if (!setting) continue
 
-    const existing = await this.prismaClient.agent.findFirst({
-      where: {
-        teamId,
-        type: 'embedding',
-      },
-    })
+      await this.inTransaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM teams WHERE id = ${teamId} FOR UPDATE`
+        const existing = await tx.agent.findFirst({
+          where: { teamId, type },
+        })
 
-    if (envVal === 'true') {
-      if (!existing) {
-        await this.createAgent({
-          teamId,
-          name: 'embedding-agent',
-          type: 'embedding',
-          avatar: 'avatar-1',
-          thinkingLevel: 'off',
-          enabled: true,
-        })
-      } else if (!existing.enabled) {
-        await this.prismaClient.agent.update({
-          where: { id: existing.id },
-          data: { enabled: true },
-        })
-      }
-    } else if (envVal === 'false') {
-      if (existing && existing.enabled) {
-        await this.prismaClient.agent.update({
-          where: { id: existing.id },
-          data: { enabled: false },
-        })
-      }
+        if (existing && existing.enabled !== setting.enabled) {
+          await tx.agent.update({ where: { id: existing.id }, data: { enabled: setting.enabled } })
+        } else if (!existing && setting.enabled) {
+          await new AgentService(tx).createAgent({
+            teamId,
+            name: type === 'embedding' ? 'embedding-agent' : setting.name,
+            type,
+            avatar: setting.avatar,
+            thinkingLevel: 'off',
+            enabled: true,
+          })
+        }
+      })
     }
   }
 }

@@ -50,6 +50,7 @@ services:
       EMBEDDING_PROVIDER: gemma-embedding-2-openai
       GEMMA_EMBEDDING_OPENAI_BASE_URL: http://embedding-server:9379/v1
       ENABLE_EMBEDDING_AGENT: 'true'
+      ENABLE_TRANSCRIPTION_AGENT: 'true'
       CONCURRENCY_AGENT: 1
 
     depends_on:

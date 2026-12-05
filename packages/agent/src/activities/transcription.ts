@@ -54,12 +54,14 @@ export const extractTranscriptAudioActivity = defineStep(
     assetId,
     taskId,
     audioKey,
+    teamId,
   }: {
     assetId: string
     taskId: string
     audioKey: string
+    teamId?: string
   }): Promise<void> {
-    if (!isLocalTranscriptionEnabled()) {
+    if (!(await isLocalTranscriptionEnabled(teamId))) {
       throw ApplicationFailure.create({
         message: 'Local transcription is disabled',
         nonRetryable: true,
@@ -131,11 +133,13 @@ export const extractTranscriptAudioActivity = defineStep(
 )
 
 export const transcribeAudioActivity = defineStep(async function transcribeAudioActivity({
+  teamId,
   taskId,
   audioKey,
   language,
   model,
 }: {
+  teamId?: string
   taskId: string
   audioKey: string
   language: string | null
@@ -145,6 +149,7 @@ export const transcribeAudioActivity = defineStep(async function transcribeAudio
   try {
     const path = await ensureLocalMediaFile(audioKey, join(directory, 'audio.wav'))
     return await transcribeLocalAudio({
+      teamId,
       audio: Bun.file(path),
       language,
       model,
@@ -179,3 +184,39 @@ export const saveTranscriptActivity = defineStep(async function saveTranscriptAc
     throw ApplicationFailure.create({ message: 'Video is no longer available', nonRetryable: true })
   }
 })
+
+export const reportTranscriptionFailureActivity = defineStep(
+  async function reportTranscriptionFailureActivity(taskId: string, reason: string | undefined) {
+    if (getLocalTaskAbortSignal(taskId)?.aborted) return
+
+    const task = await prisma.workflowTask.findUnique({
+      where: { id: taskId, type: 'ai_transcription', status: 'processing' },
+      select: { assetId: true, teamId: true },
+    })
+    if (!task?.teamId) return
+
+    const asset = await prisma.asset.findFirst({
+      where: { id: task.assetId, isDeleted: false, project: { teamId: task.teamId } },
+      select: { id: true },
+    })
+    if (!asset) return
+
+    const agent = await transcriptService.findEnabledAgent(task.teamId)
+    if (!agent || getLocalTaskAbortSignal(taskId)?.aborted) return
+
+    const detail = Object.values(transcriptionErrors).find((message) => message === reason)
+    await prisma.assetComment.upsert({
+      where: { transcriptionTaskId: taskId },
+      update: {},
+      create: {
+        assetId: asset.id,
+        creatorId: agent.id,
+        transcriptionTaskId: taskId,
+        isInternal: true,
+        message: detail
+          ? `Transcription failed. ${detail}.`
+          : 'Transcription failed. Try generating the transcript again.',
+      },
+    })
+  },
+)

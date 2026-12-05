@@ -346,10 +346,6 @@ export function FileBrowserContextMenu({
       >
         {openInNewTabHref && (
           <ContextMenuItem
-            onPointerUp={(event) => {
-              // Radix can synthesize a click as the right button that opened the menu is released.
-              if (event.button !== 0) event.preventDefault()
-            }}
             onSelect={() => window.open(openInNewTabHref, '_blank', 'noopener,noreferrer')}
           >
             <ExternalLink className="mr-2 h-4 w-4" />

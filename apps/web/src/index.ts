@@ -99,7 +99,7 @@ async function run() {
   // Start services
   await metadataService.syncSystemFields().catch(console.error)
   await migrateLegacyAgentAvatars().catch(console.error)
-  await agentService.ensureSystemEmbeddingAgents().catch(console.error)
+  await agentService.ensureSystemAgents().catch(console.error)
   assetService.startCleanupJob()
   notificationJobService.start()
   autoArchiveJobService.start()

@@ -162,8 +162,10 @@ test('dissolving a shared version stack renders the remaining standalone file na
 
   // Open breadcrumb menu and click "Manage versions"
   await page.getByRole('button', { name: new RegExp(fileB.name) }).click()
-  await page.getByRole('menuitem', { name: 'Versions', exact: true }).hover()
-  await page.getByRole('button', { name: /manage versions$/i }).click()
+  await page.getByRole('menuitem', { name: 'Versions', exact: true }).press('ArrowRight')
+  const manageVersions = page.getByRole('button', { name: /manage versions$/i })
+  await expect(manageVersions).toBeVisible()
+  await manageVersions.press('Enter')
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()

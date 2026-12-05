@@ -1,4 +1,5 @@
 import { logger } from '@shumai/core/src/logger'
+import { LOCAL_EMBEDDING_PROVIDER } from '@shumai/core/src/search/embedding-server'
 import type { WorkflowTask } from '@shumai/db'
 import {
   ApplicationFailure,
@@ -56,7 +57,7 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
     }
 
     const { asset, chunkDuration, chunkOverlap, embeddingProvider, existingEmbeddings } = context
-    const isGemmaProvider = embeddingProvider === 'gemma-embedding-2-openai'
+    const isGemmaProvider = embeddingProvider === LOCAL_EMBEDDING_PROVIDER
 
     const existing = existingEmbeddings || []
 
@@ -130,6 +131,7 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
       if (!alreadyEmbedded) {
         const result = await generateImageEmbeddingActivity({
           teamId: task.teamId,
+          provider: embeddingProvider,
           assetKey: embeddingKey,
           mediaType: embeddingMediaType || 'image/jpeg',
         })
@@ -195,6 +197,7 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
             // Step B: Generate embedding on agent worker
             const chunkResult = await generateVideoChunkEmbeddingActivity({
               teamId: task.teamId,
+              provider: embeddingProvider,
               chunkKey: chunk.chunkKey,
             })
 

@@ -23,6 +23,7 @@ async function start() {
   process.env.NODE_ENV = 'development'
   process.env.SHUMAI_E2E = 'true'
   process.env.ENABLE_EMBEDDING_AGENT = 'false'
+  process.env.ENABLE_TRANSCRIPTION_AGENT = 'false'
 
   // Write variables to .env.e2e file so the teardown can load them
   const envContent = [

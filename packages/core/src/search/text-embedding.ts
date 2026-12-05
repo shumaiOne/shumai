@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai'
 import { LruTtlCache } from '@shumai/core/src/cache/lru-ttl-cache'
 import { logger } from '@shumai/core/src/logger'
-import { getGemmaEmbeddingEndpoint } from './gemma-embedding-endpoint'
+import { embeddingServerService, LOCAL_EMBEDDING_PROVIDER } from './embedding-server'
 
 export interface TextEmbeddingUsage {
   model: string
@@ -46,12 +46,19 @@ export class TextEmbeddingService {
       throw new Error('Text to embed must not be empty')
     }
 
-    const provider = options?.provider || process.env.EMBEDDING_PROVIDER || 'gemini-embedding-2'
-    const model =
-      options?.model ||
-      (provider === 'gemma-embedding-2-openai' ? 'embeddinggemma-2' : 'gemini-embedding-2')
+    const { provider, embeddingEndpoint } = await embeddingServerService.resolveRuntimeConfig(
+      options?.teamId,
+      options?.provider,
+    )
+    const isLocal = provider === LOCAL_EMBEDDING_PROVIDER
+    const model = options?.model || (isLocal ? 'embeddinggemma-2' : 'gemini-embedding-2')
 
-    const cacheKey = `${provider}:${model}:${trimmedText}`
+    const cacheKey = JSON.stringify([
+      provider,
+      isLocal ? embeddingEndpoint : null,
+      model,
+      trimmedText,
+    ])
     if (!options?.skipCache) {
       const cachedVector = this.cache.get(cacheKey)
       if (cachedVector) {
@@ -67,8 +74,8 @@ export class TextEmbeddingService {
     const signal = options?.signal ?? AbortSignal.timeout(15000)
 
     let result: TextEmbeddingResult
-    if (provider === 'gemma-embedding-2-openai') {
-      result = await this.callGemmaEmbeddingServer(trimmedText, model, signal)
+    if (isLocal) {
+      result = await this.callGemmaEmbeddingServer(embeddingEndpoint, trimmedText, model, signal)
     } else {
       result = await this.callGeminiEmbedding(trimmedText, model, signal)
     }
@@ -140,11 +147,12 @@ export class TextEmbeddingService {
   }
 
   private async callGemmaEmbeddingServer(
+    endpoint: string,
     text: string,
     model: string,
     signal: AbortSignal,
   ): Promise<TextEmbeddingResult> {
-    const response = await fetch(getGemmaEmbeddingEndpoint(), {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

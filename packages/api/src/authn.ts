@@ -4,7 +4,7 @@ import { userService } from '@shumai/core/src/user/user'
 import { auth } from '@shumai/core/src/auth/auth'
 import { createGuestToken } from '@shumai/core/src/auth/guest-token'
 import { isArchiveStorageEnabled } from '@shumai/core/src/s3/archive-storage'
-import { isLocalTranscriptionEnabled } from '@shumai/core/src/transcript/local-transcription'
+import { transcriptService } from '@shumai/core/src/transcript/transcript'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
 import { ulid } from 'ulid'
@@ -25,7 +25,7 @@ const route = app
       initialized: info.initialized,
       demoMode: info.demoMode,
       archiveStorageEnabled: isArchiveStorageEnabled(),
-      transcriptionEnabled: isLocalTranscriptionEnabled(),
+      transcriptionEnabled: await transcriptService.isGenerationEnabled(),
     })
   })
   .get('/me', async (c) => {

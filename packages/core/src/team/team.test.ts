@@ -2,7 +2,7 @@ import * as path from 'path'
 import { prisma } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
 import { teamService } from '@shumai/core/src/team/team'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { TeamSettingsResponse } from '@shumai/dtos'
 
 describe('TeamService', () => {
@@ -357,6 +357,48 @@ describe('TeamService', () => {
     expect(pm1View.find((m) => m.id === projectMember2.id)?.scope).toBe('project')
   })
 
+  it('reports whether the effective embedding provider supports the Transcript Agent', async () => {
+    const team = await prisma.team.create({
+      data: {
+        name: 'Embedding settings',
+        settings: { embeddingServer: { url: 'http://embedding:9379/v1' } },
+      },
+    })
+    vi.stubEnv('GEMMA_EMBEDDING_OPENAI_BASE_URL', undefined)
+    vi.stubEnv('EMBEDDING_PROVIDER', undefined)
+    try {
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: true,
+        transcriptionAgentManagedByEnv: false,
+      })
+
+      vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: false,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('requires an explicit embedding server URL to configure the Transcript Agent', async () => {
+    const team = await prisma.team.create({ data: { name: 'Embedding setup' } })
+    vi.stubEnv('EMBEDDING_PROVIDER', 'gemma-embedding-2-openai')
+    vi.stubEnv('GEMMA_EMBEDDING_OPENAI_BASE_URL', undefined)
+    try {
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: false,
+      })
+
+      vi.stubEnv('GEMMA_EMBEDDING_OPENAI_BASE_URL', 'http://embedding:9379/v1')
+      await expect(teamService.getSettings(team.id)).resolves.toMatchObject({
+        localEmbeddingProviderConfigured: true,
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('should get and update settings', async () => {
     const user = await prisma.user.create({
       data: { name: 'Test User', email: `test-${Date.now()}@example.com`, password: 'pw' },
@@ -368,6 +410,9 @@ describe('TeamService', () => {
     const settings = await teamService.getSettings(team.id)
     expect(settings).toEqual({
       semanticSearchEnabled: false,
+      localEmbeddingProviderConfigured: false,
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
@@ -404,6 +449,9 @@ describe('TeamService', () => {
     expect(newSettings).toEqual({
       theme: 'dark',
       semanticSearchEnabled: false,
+      localEmbeddingProviderConfigured: false,
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
@@ -449,6 +497,9 @@ describe('TeamService', () => {
     const finalSettings = await teamService.getSettings(team.id)
     expect(finalSettings).toEqual({
       theme: 'dark',
+      localEmbeddingProviderConfigured: false,
+      transcriptionAgentManagedByEnv: false,
+      embeddingServer: { url: undefined, isEnvConfigured: false },
       transcode: {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],

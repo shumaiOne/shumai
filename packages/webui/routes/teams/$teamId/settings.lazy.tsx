@@ -24,6 +24,7 @@ import { AppearanceSettings } from '@/ui/components/settings/AppearanceSettings'
 import { EmailNotificationSettings } from '@/ui/components/settings/EmailNotificationSettings'
 import { ImageVideoGenerationSettings } from '@/ui/components/settings/ImageVideoGenerationSettings'
 import { TurntableSettingsCard } from '@/ui/components/settings/TurntableSettingsCard'
+import { EmbeddingServerSettingsCard } from '@/ui/components/settings/EmbeddingServerSettingsCard'
 import { GotenbergSettingsCard } from '@/ui/components/settings/GotenbergSettingsCard'
 import { StorageSettings } from '@/ui/components/settings/StorageSettings'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/components/ui/card'
@@ -1227,7 +1228,14 @@ export function TeamSettingsPage() {
 
               {activeTab === 'agents' && (
                 <div className="h-full overflow-y-auto pr-1">
-                  <AgentsSettings teamId={teamId} />
+                  <AgentsSettings
+                    teamId={teamId}
+                    localEmbeddingProviderConfigured={
+                      settings?.localEmbeddingProviderConfigured ?? false
+                    }
+                    transcriptionAgentManagedByEnv={settings?.transcriptionAgentManagedByEnv}
+                    onOpenIntegrations={() => handleTabChange('integrations')}
+                  />
                 </div>
               )}
 
@@ -1249,6 +1257,7 @@ export function TeamSettingsPage() {
 
               {activeTab === 'integrations' && (
                 <div className="h-full overflow-y-auto space-y-6 pr-1">
+                  <EmbeddingServerSettingsCard key={teamId} teamId={teamId} />
                   <TurntableSettingsCard teamId={teamId} />
                   <GotenbergSettingsCard teamId={teamId} />
                 </div>

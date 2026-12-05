@@ -9,6 +9,7 @@ import { PaginatedData, decodeCursor, encodeCursor, PageInfo } from '@shumai/cor
 import { generateSearchNgrams } from '@shumai/core/src/utils/ngram'
 import { HTTPException } from 'hono/http-exception'
 import { getImageEmbeddingDimensions, imageEmbeddingService } from './image-embedding'
+import { embeddingServerService } from './embedding-server'
 import { SqlQueryBuilder } from './sql-query-builder'
 import { TextEmbeddingService, textEmbeddingService } from './text-embedding'
 
@@ -266,7 +267,7 @@ export class SearchService {
     if (!project) throw new HTTPException(404, { message: 'Project folder not found.' })
 
     await this.requireEmbeddingAgent(project.teamId)
-    const dimensions = getImageEmbeddingDimensions()
+    let dimensions: 768 | 1536
     let vector: string
     let excludeAssetId: string | undefined
     if (req.sourceAssetId) {
@@ -274,6 +275,8 @@ export class SearchService {
         throw new HTTPException(400, { message: 'Find similar requires the project root folder.' })
       }
 
+      const { provider } = await embeddingServerService.resolveRuntimeConfig(project.teamId)
+      dimensions = getImageEmbeddingDimensions(provider)
       const column = dimensions === 768 ? Prisma.sql`embedding_768` : Prisma.sql`embedding`
       const [source] = await this.prismaClient.$queryRaw<
         { vector: string | null; excludeAssetId: string }[]
@@ -302,9 +305,9 @@ export class SearchService {
       vector = source.vector
       excludeAssetId = source.excludeAssetId
     } else if (req.image) {
-      vector = JSON.stringify(
-        await imageEmbeddingService.generateEmbedding(req.image, project.teamId),
-      )
+      const embedding = await imageEmbeddingService.generateEmbedding(req.image, project.teamId)
+      dimensions = embedding.length === 768 ? 768 : 1536
+      vector = JSON.stringify(embedding)
     } else {
       throw new HTTPException(400, { message: 'Provide a search image or source asset.' })
     }

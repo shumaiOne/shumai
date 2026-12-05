@@ -123,6 +123,7 @@ declare global {
       transcode?: TranscodeSettings
       turntable?: TurntableSettings
       gotenberg?: GotenbergSettings
+      embeddingServer?: { url?: string }
       mediaGeneration?: MediaGenerationSettings
       appearance?: AppearanceSettings
       emailNotification?: EmailNotificationSettings

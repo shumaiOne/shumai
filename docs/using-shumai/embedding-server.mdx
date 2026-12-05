@@ -41,7 +41,7 @@ For video assets, Shumai breaks videos into standardized segments and extracts k
 >
 > If you change your embedding provider (for example, switching from Google Gemini's 1536-dimensional embeddings to EmbeddingGemma's 768-dimensional embeddings, or vice versa), **all existing vector embeddings in your database become invalid**.
 >
-> To protect production databases from accidental corruption and search failures, **Shumai intentionally does not provide a WebUI toggle to change the embedding provider**. The provider can only be configured by an administrator via environment variables (`EMBEDDING_PROVIDER` and `GEMMA_EMBEDDING_OPENAI_BASE_URL`).
+> Saving an embedding server URL in Integrations selects EmbeddingGemma when `EMBEDDING_PROVIDER` is unset. Regenerate your embeddings after switching providers.
 
 ---
 
@@ -103,6 +103,7 @@ services:
       EMBEDDING_PROVIDER: gemma-embedding-2-openai
       GEMMA_EMBEDDING_OPENAI_BASE_URL: http://embedding-server:9379/v1
       ENABLE_EMBEDDING_AGENT: 'true'
+      ENABLE_TRANSCRIPTION_AGENT: 'true'
       CONCURRENCY_AGENT: 1
     depends_on:
       - embedding-server
@@ -111,14 +112,23 @@ services:
 > [!NOTE]
 > Since Shumai communicates with `embedding-server` over Docker's internal network, `embedding-server` does not need to expose any ports to the host machine.
 
+### Configure in Shumai
+
+Open **Team Settings → Integrations → Embedding Server**. Enter the URL as reached from Shumai, select **Test Connection**, and save. For Docker Compose, use the internal service address, such as `http://embedding-server:9379/v1`. Clear the field and save to remove the setting.
+
+`EMBEDDING_PROVIDER` takes precedence over automatic provider selection. When `GEMMA_EMBEDDING_OPENAI_BASE_URL` is set, that URL takes precedence and the field is read-only. The embedding server accepts unauthenticated requests. [Embedding server source](https://github.com/shumaiOne/embedding-server/blob/main/serve.py)
+
+Enable the **Embedding Agent** for semantic search. Enable the **Transcript Agent** for video transcription and internal comments on failed jobs. Both agents are available in **Team Settings → Agents**.
+
 ### Environment Variables
 
-| Variable                          | Required    | Description                                                                                                                   | Default                    |
-| :-------------------------------- | :---------- | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------- |
-| `EMBEDDING_PROVIDER`              | Yes         | Set to `gemma-embedding-2-openai` to use the local LiteRT-LM server.                                                          | `gemini-embedding-2`       |
-| `GEMMA_EMBEDDING_OPENAI_BASE_URL` | Yes         | HTTP base URL of the embedding server (e.g. `http://embedding-server:9379/v1`).                                               | `http://localhost:9379/v1` |
-| `ENABLE_EMBEDDING_AGENT`          | No          | Automatically provisions and enables the system embedding agent for all teams on startup.                                     | `false`                    |
-| `CONCURRENCY_AGENT`               | Recommended | Maximum concurrent AI tasks executed by workers. **Set to `1`** when running `embedding-server` to prevent high memory usage. | `5`                        |
+| Variable                          | Required      | Description                                                                                                                    | Default                                                                      |
+| :-------------------------------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------- |
+| `EMBEDDING_PROVIDER`              | For env setup | Set to `gemma-embedding-2-openai` to use the local LiteRT-LM server.                                                           | `gemini-embedding-2` when no integration URL is saved                        |
+| `GEMMA_EMBEDDING_OPENAI_BASE_URL` | No            | Overrides the saved embedding server URL and makes the integration read-only.                                                  | `http://localhost:9379/v1` when the local provider is selected without a URL |
+| `ENABLE_EMBEDDING_AGENT`          | No            | Automatically provisions and enables the system embedding agent for all teams on startup.                                      | `false`                                                                      |
+| `ENABLE_TRANSCRIPTION_AGENT`      | No            | Set to `true` to create or enable the Transcript Agent, or `false` to disable it. Either value makes it read-only in Settings. | Unset. Manage the agent in Settings.                                         |
+| `CONCURRENCY_AGENT`               | Recommended   | Maximum concurrent AI tasks executed by workers. **Set to `1`** when running `embedding-server` to prevent high memory usage.  | `5`                                                                          |
 
 ---
 
