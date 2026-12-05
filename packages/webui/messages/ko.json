@@ -1758,6 +1758,7 @@
   "transcript_language_auto": "자동 감지",
   "transcript_language_chinese_simplified": "중국어(간체)",
   "transcript_language_chinese_traditional": "중국어(번체)",
+  "transcript_search_languages": "언어 검색",
   "transcript_generating": "전사 중…",
   "transcript_no_speech": "음성이 감지되지 않았습니다.",
   "transcript_submit_failed": "전사 생성을 시작할 수 없습니다.",

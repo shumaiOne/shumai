@@ -1828,6 +1828,7 @@
   "transcript_language_auto": "自动检测",
   "transcript_language_chinese_simplified": "中文（简体）",
   "transcript_language_chinese_traditional": "中文（繁体）",
+  "transcript_search_languages": "搜索语言",
   "transcript_generating": "正在转录…",
   "transcript_no_speech": "未检测到语音。",
   "transcript_submit_failed": "无法启动转录生成。",
