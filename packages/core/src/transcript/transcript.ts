@@ -8,6 +8,7 @@ import {
   type WorkflowTask,
 } from '@shumai/db'
 import {
+  chineseTranscriptLanguageSchema,
   selectTranscriptVideoProxyKey,
   transcriptionErrors,
   transcriptVideoStatuses,
@@ -18,12 +19,21 @@ import {
   type TranscriptSegment,
 } from '@shumai/dtos'
 import { HTTPException } from 'hono/http-exception'
-import { isLocalTranscriptionEnabled, listLocalTranscriptionLanguages } from './local-transcription'
+import {
+  getTranscriptionProviderLanguage,
+  isLocalTranscriptionEnabled,
+  listLocalTranscriptionLanguages,
+} from './local-transcription'
 
 const type = WorkflowTaskType.ai_transcription
 
 const transcriptSelection = { id: true, language: true } as const
 const segmentSelection = { id: true, startMs: true, endMs: true, text: true } as const
+
+const chineseTranscriptLanguageNames = {
+  'zh-Hans': 'Chinese (Simplified)',
+  'zh-Hant': 'Chinese (Traditional)',
+}
 
 type Segment = { startMs: number; endMs: number; text: string }
 
@@ -46,7 +56,18 @@ export class TranscriptService {
 
   async listLanguages() {
     await this.requireEnabled()
-    return this.loadLanguages()
+    const { model, languages } = await this.loadLanguages()
+    return {
+      model,
+      languages: languages.flatMap((language) =>
+        language.code === 'zh'
+          ? chineseTranscriptLanguageSchema.options.map((code) => ({
+              code,
+              name: chineseTranscriptLanguageNames[code],
+            }))
+          : [language],
+      ),
+    }
   }
 
   private async loadLanguages(teamId?: string) {
@@ -111,7 +132,8 @@ export class TranscriptService {
     if (saved) return saved
 
     const { model, languages } = await this.loadLanguages(teamId)
-    if (language && !languages.some((entry) => entry.code === language)) {
+    const providerLanguage = getTranscriptionProviderLanguage(language)
+    if (providerLanguage && !languages.some((entry) => entry.code === providerLanguage)) {
       throw new HTTPException(400, { message: 'Unsupported transcription language' })
     }
 

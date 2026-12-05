@@ -1,4 +1,10 @@
+import { m } from '@/ui/paraglide/messages.js'
 import type { AssetInfo } from '@shumai/dtos'
+
+export function getChineseTranscriptLanguageName(code: string) {
+  if (code === 'zh-Hans') return m.transcript_language_chinese_simplified()
+  if (code === 'zh-Hant') return m.transcript_language_chinese_traditional()
+}
 
 export function getTranscriptVideo(item: AssetInfo) {
   const isVideo = item.proxyType ? item.proxyType === 'video' : item.mediaType?.startsWith('video/')

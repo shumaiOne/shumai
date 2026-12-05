@@ -1,4 +1,5 @@
 import { logger } from '@shumai/core/src/logger'
+import { getTranscriptionProviderLanguage } from '@shumai/core/src/transcript/local-transcription'
 import type { WorkflowTask } from '@shumai/db'
 import { ApplicationFailure, isDbosWorkflowCancelledError } from '@shumai/workflow-core'
 import { deleteS3ObjectActivity } from '../activities/ai'
@@ -24,8 +25,15 @@ export async function transcribeVideoWorkflow(task: WorkflowTask): Promise<void>
   const audioKey = `temp/transcripts/${taskId}.wav`
   try {
     await extractTranscriptAudioActivity({ assetId, taskId, audioKey, teamId })
-    const transcript = await transcribeAudioActivity({ taskId, audioKey, teamId, ...request })
-    if (request.language && transcript.language && request.language !== transcript.language) {
+    const providerLanguage = getTranscriptionProviderLanguage(request.language)
+    const transcript = await transcribeAudioActivity({
+      taskId,
+      audioKey,
+      teamId,
+      language: providerLanguage,
+      model: request.model,
+    })
+    if (providerLanguage && transcript.language && providerLanguage !== transcript.language) {
       throw ApplicationFailure.create({
         message: 'Transcription returned an unexpected language',
         nonRetryable: true,
@@ -35,7 +43,7 @@ export async function transcribeVideoWorkflow(task: WorkflowTask): Promise<void>
       taskId,
       assetId,
       model: request.model,
-      language: transcript.language,
+      language: transcript.language === null ? null : (request.language ?? transcript.language),
       segments: transcript.segments.map((segment) => ({
         startMs: Math.round(segment.start * 1000),
         endMs: Math.round(segment.end * 1000),

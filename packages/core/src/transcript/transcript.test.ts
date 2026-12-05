@@ -144,7 +144,14 @@ describe('TranscriptService', () => {
   })
 
   it('validates provider capability, language and asset eligibility before queuing', async () => {
-    await expect(transcriptService.listLanguages()).resolves.toMatchObject({ model })
+    await expect(transcriptService.listLanguages()).resolves.toEqual({
+      model,
+      languages: [
+        { code: 'en', name: 'English' },
+        { code: 'zh-Hans', name: 'Chinese (Simplified)' },
+        { code: 'zh-Hant', name: 'Chinese (Traditional)' },
+      ],
+    })
     await expect(transcriptService.generate(assetId, 'xx')).rejects.toMatchObject({ status: 400 })
     await prisma.asset.update({ where: { id: assetId }, data: { mediaType: 'image/png' } })
     await expect(transcriptService.generate(assetId, 'en')).rejects.toMatchObject({ status: 400 })
@@ -152,6 +159,20 @@ describe('TranscriptService', () => {
     vi.stubEnv('EMBEDDING_PROVIDER', 'gemini-embedding-2')
     await expect(transcriptService.listLanguages()).rejects.toMatchObject({ status: 503 })
     await expect(transcriptService.generate(assetId, null)).rejects.toMatchObject({ status: 503 })
+    expect(await prisma.workflowTask.count({ where: { assetId } })).toBe(0)
+  })
+
+  it('only offers Chinese scripts when the provider supports Chinese', async () => {
+    const list = { model, languages: [{ code: 'en', name: 'English' }] }
+    vi.mocked(fetch).mockImplementation(async () => Response.json(list))
+
+    await expect(transcriptService.listLanguages()).resolves.toEqual(list)
+    await expect(transcriptService.generate(assetId, 'zh-Hans')).rejects.toMatchObject({
+      status: 400,
+    })
+    await expect(transcriptService.generate(assetId, 'zh-Hant')).rejects.toMatchObject({
+      status: 400,
+    })
     expect(await prisma.workflowTask.count({ where: { assetId } })).toBe(0)
   })
 

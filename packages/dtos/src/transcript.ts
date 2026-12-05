@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-export const transcriptLanguageCodeSchema = z.string().regex(/^[a-z]{2,3}$/)
+export const transcriptionProviderLanguageCodeSchema = z.string().regex(/^[a-z]{2,3}$/)
+export const chineseTranscriptLanguageSchema = z.enum(['zh-Hans', 'zh-Hant'])
+export const transcriptLanguageCodeSchema = transcriptionProviderLanguageCodeSchema.or(
+  chineseTranscriptLanguageSchema,
+)
 
 export type SavedTranscriptLanguages = { languages: string[] }
 
@@ -23,11 +27,6 @@ export const generateTranscriptRequestSchema = z.object({
 
 export const updateTranscriptSegmentRequestSchema = z.strictObject({
   text: z.string().refine((text) => !text.includes('\0')),
-})
-
-export const transcriptLanguagesSchema = z.object({
-  model: z.string().min(1),
-  languages: z.array(z.object({ code: transcriptLanguageCodeSchema, name: z.string().min(1) })),
 })
 
 interface TranscriptVideoProxy {
