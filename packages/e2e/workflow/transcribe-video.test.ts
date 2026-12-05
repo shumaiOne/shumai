@@ -36,6 +36,9 @@ describe('Transcribe video workflow', () => {
   let provider: ReturnType<typeof Bun.serve>
   let responseStatus = 200
   let firstRequestBusy = false
+  let transcription:
+    | { language: string | null; segments: Array<{ start: number; end: number; text: string }> }
+    | undefined
   let uploads: Array<{
     language: FormDataEntryValue | null
     length: string | null
@@ -106,11 +109,12 @@ describe('Transcribe video workflow', () => {
         })
         if (firstRequestBusy && uploads.length === 1) return new Response(null, { status: 429 })
         if (responseStatus !== 200) return new Response(null, { status: responseStatus })
-        return Response.json({
-          language: form.get('language') ?? 'en',
-          text: 'Hello',
-          segments: [{ start: 1.012, end: 1.875, text: 'Hello' }],
-        })
+        return Response.json(
+          transcription ?? {
+            language: form.get('language') ?? 'en',
+            segments: [{ start: 1.012, end: 1.875, text: 'Hello' }],
+          },
+        )
       },
     })
     vi.stubEnv('S3_BUCKET', bucket)
@@ -128,6 +132,7 @@ describe('Transcribe video workflow', () => {
     uploads = []
     responseStatus = 200
     firstRequestBusy = false
+    transcription = undefined
   })
 
   afterAll(async () => {
@@ -291,6 +296,81 @@ describe('Transcribe video workflow', () => {
       expect(await s3Service.listObjects(bucket, 'temp/transcripts/')).toEqual([]),
     )
   }, 24_000)
+
+  it('saves both requested Chinese scripts alongside the original auto-detected transcript', async () => {
+    const mixed = '頭髮和头发，软件与軟體，Hello'
+    transcription = {
+      language: 'zh',
+      segments: [
+        { start: 1.012, end: 1.875, text: mixed },
+        { start: 1.875, end: 2, text: 'Bye' },
+      ],
+    }
+    const { task, assetId } = await submitVideo('audio.mp4', null)
+    await workflowService.executeWait(task, 20_000)
+
+    for (const [language, text] of [
+      ['zh-Hans', '头发和头发，软件与软体，Hello'],
+      ['zh-Hant', '頭髮和頭髮，軟件與軟體，Hello'],
+    ]) {
+      const { task } = await startTranscript(assetId, language)
+      expect(task.payload?.transcription?.language).toBe(language)
+      await workflowService.executeWait(task, 20_000)
+      const saved = await transcriptService.getSavedTranscript(assetId, language)
+      expect(saved).toMatchObject({
+        language,
+        segments: [
+          { startMs: 1012, endMs: 1875, text },
+          { startMs: 1875, endMs: 2000, text: 'Bye' },
+        ],
+      })
+      await expect(transcriptService.generate(assetId, language)).resolves.toEqual({
+        kind: 'existing',
+        transcriptId: saved.id,
+        language,
+      })
+    }
+
+    expect(uploads.map(({ language }) => language)).toEqual([null, 'zh', 'zh'])
+    const { languages } = await transcriptService.listSavedLanguages(assetId)
+    expect(languages.sort()).toEqual(['zh', 'zh-Hans', 'zh-Hant'])
+    const simplified = await transcriptService.getSavedTranscript(assetId, 'zh-Hans')
+    const traditional = await transcriptService.getSavedTranscript(assetId, 'zh-Hant')
+    await transcriptService.updateSegmentText(assetId, 'zh-Hans', simplified.segments[0].id, '你好')
+    await expect(transcriptService.getSavedTranscript(assetId, 'zh-Hant')).resolves.toEqual(
+      traditional,
+    )
+    await expect(transcriptService.getSavedTranscript(assetId, 'zh')).resolves.toMatchObject({
+      segments: [{ text: mixed }, { text: 'Bye' }],
+    })
+  }, 45_000)
+
+  it('reports no speech for a Chinese script request with no detected language', async () => {
+    transcription = { language: null, segments: [] }
+    const { task, assetId } = await submitVideo('audio.mp4', 'zh-Hans')
+    await workflowService.executeWait(task, 20_000)
+
+    expect(await transcriptService.getStatus(assetId)).toEqual({
+      taskId: task.id,
+      status: 'no_speech',
+    })
+    expect(await transcriptService.listSavedLanguages(assetId)).toEqual({ languages: [] })
+  }, 24_000)
+
+  it.each([
+    ['en', 'Transcription returned an unexpected language'],
+    ['zh-Hant', 'Invalid transcription response'],
+  ])(
+    'rejects a provider language of %s for a Chinese script request',
+    async (language, error) => {
+      transcription = { language, segments: [{ start: 1.012, end: 1.875, text: 'Hello' }] }
+      const { task, assetId } = await submitVideo('audio.mp4', 'zh-Hans')
+
+      await expect(workflowService.executeWait(task, 20_000)).rejects.toThrow(error)
+      expect(await transcriptService.listSavedLanguages(assetId)).toEqual({ languages: [] })
+    },
+    24_000,
+  )
 
   it('fails with a clear message when the video has no audio track', async () => {
     const { task, assetId } = await submitVideo('silent.mp4', null)

@@ -182,6 +182,30 @@ describe('Transcript API', () => {
     expect(transcriptService.generate).toHaveBeenCalledWith('file-id', 'en')
   })
 
+  it.each(['zh-Hans', 'zh-Hant'])(
+    'generates, reads and edits a %s transcript',
+    async (language) => {
+      vi.spyOn(authzService, 'hasPermission').mockResolvedValue(undefined)
+      const segment = { id: 'segment-id', startMs: 0, endMs: 1400, text: '你好' }
+      const generate = vi
+        .spyOn(transcriptService, 'generate')
+        .mockResolvedValue({ kind: 'queued', taskId: 'task-id' })
+      const get = vi.spyOn(transcriptService, 'getSavedTranscript').mockResolvedValue({
+        id: 'transcript-id',
+        language,
+        segments: [segment],
+      })
+      const update = vi.spyOn(transcriptService, 'updateSegmentText').mockResolvedValue(segment)
+
+      expect((await submit({ language })).status).toBe(202)
+      expect((await app.request(`/files/file-id/transcripts/${language}`)).status).toBe(200)
+      expect((await edit({ text: segment.text }, language)).status).toBe(200)
+      expect(generate).toHaveBeenCalledWith('file-id', language)
+      expect(get).toHaveBeenCalledWith('file-id', language)
+      expect(update).toHaveBeenCalledWith('file-id', language, 'segment-id', segment.text)
+    },
+  )
+
   it('rejects invalid language codes and denies reads and writes without edit permission', async () => {
     vi.spyOn(authzService, 'hasPermission').mockRejectedValue(new HTTPException(403))
     const generate = vi.spyOn(transcriptService, 'generate')

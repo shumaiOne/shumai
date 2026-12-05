@@ -14,6 +14,7 @@ import { transcriptService } from '@shumai/core/src/transcript/transcript'
 import { selectPrimaryAudioStream } from '@shumai/core/src/transcode/transcode'
 import { prisma } from '@shumai/db'
 import {
+  chineseTranscriptLanguageSchema,
   selectTranscriptVideoProxyKey,
   transcriptionErrors,
   transcriptVideoStatuses,
@@ -180,7 +181,17 @@ export const transcribeAudioActivity = defineStep(async function transcribeAudio
 export const saveTranscriptActivity = defineStep(async function saveTranscriptActivity(
   params: Parameters<typeof transcriptService.saveResult>[0],
 ): Promise<void> {
-  if (!(await transcriptService.saveResult(params))) {
+  let { segments } = params
+  const script = chineseTranscriptLanguageSchema.safeParse(params.language)
+  if (script.success) {
+    const { Converter } = await import('opencc-js')
+    const convert =
+      script.data === 'zh-Hans'
+        ? Converter({ from: 't', to: 'cn' })
+        : Converter({ from: 'cn', to: 't' })
+    segments = segments.map((segment) => ({ ...segment, text: convert(segment.text) }))
+  }
+  if (!(await transcriptService.saveResult({ ...params, segments }))) {
     throw ApplicationFailure.create({ message: 'Video is no longer available', nonRetryable: true })
   }
 })

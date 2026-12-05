@@ -17,6 +17,7 @@
     "@shumai/workflow-core": "workspace:*",
     "adm-zip": "0.6.0",
     "jittered-fractional-indexing": "1.0.1",
+    "opencc-js": "1.4.2",
     "sharp": "0.35.4",
     "typebox": "1.3.22",
     "ulid": "3.0.2",
