@@ -22,6 +22,8 @@
 
 ![Shumai App Screenshot](docs/screenshot.webp)
 
+> If you try Shumai and find it useful, don't forget to give us a ⭐ — it really means a lot!
+
 ## Features
 
 Shumai is an open-source Frame.io alternative built for creative teams to collaborate and share media with ease:
