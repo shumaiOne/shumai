@@ -18,6 +18,7 @@ import {
   getStatusBadgeColor,
   getPriorityLabel,
   getPriorityBadgeColor,
+  canChangeTaskStatus,
 } from './kanban-types'
 import { KanbanCard } from './kanban-card'
 import { KanbanHeader } from './kanban-header'
@@ -145,6 +146,24 @@ describe('Kanban UI Unit & Component Tests', () => {
 
       expect(getStatusColor(KanbanTaskStatus.READY).badge).toBeDefined()
       expect(getStatusBadgeColor(KanbanTaskStatus.BLOCKED)).toContain('red')
+    })
+
+    it('allows status changes for owners, editors, reporters, creators and assignees only', () => {
+      const task = {
+        creator: { id: 'creator-1', name: 'Creator' },
+        reporter: { id: 'reporter-1', name: 'Reporter' },
+        assignee: { id: 'assignee-1', name: 'Assignee' },
+      }
+      expect(canChangeTaskStatus(task, 'other', 'owner')).toBe(true)
+      expect(canChangeTaskStatus(task, 'other', 'Editor')).toBe(true)
+      expect(canChangeTaskStatus(task, 'creator-1', 'viewer')).toBe(true)
+      expect(canChangeTaskStatus(task, 'reporter-1', 'viewer')).toBe(true)
+      expect(canChangeTaskStatus(task, 'assignee-1', 'viewer')).toBe(true)
+      expect(canChangeTaskStatus(task, 'other', 'viewer')).toBe(false)
+      // An unknown user never matches a missing reporter or assignee
+      expect(
+        canChangeTaskStatus({ ...task, reporter: null, assignee: null }, undefined, undefined),
+      ).toBe(false)
     })
 
     it('maps priority to labels and colors', () => {

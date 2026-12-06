@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { DragDropProvider, KeyboardSensor, PointerSensor, type DragEndEvent } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
-import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
 import { toast } from 'sonner'
 import { m } from '@/ui/paraglide/messages.js'
@@ -16,9 +16,10 @@ import {
   AlertDialogTitle,
 } from '@/ui/components/ui/alert-dialog'
 import { Loader2 } from 'lucide-react'
-import { KanbanTaskStatus, type KanbanTaskInfo, type ListKanbanTasksResponse } from '@shumai/dtos'
-import { KANBAN_STATUS_COLUMNS } from './kanban-types'
+import { KanbanTaskStatus, type KanbanTaskInfo } from '@shumai/dtos'
+import { KANBAN_STATUS_COLUMNS, canChangeTaskStatus } from './kanban-types'
 import { KanbanColumn } from './kanban-column'
+import { useMoveKanbanTask } from './use-move-kanban-task'
 
 interface KanbanBoardProps {
   teamId: string
@@ -64,169 +65,7 @@ export function KanbanBoard({
     },
   })
 
-  // Unified Update Mutation with Optimistic Updates
-  const { mutate: updateTask } = useMutation({
-    mutationFn: async ({
-      taskId,
-      fromStatus,
-      status,
-      reason,
-      beforeIndex,
-      afterIndex,
-    }: {
-      taskId: string
-      fromStatus?: KanbanTaskStatus
-      status: KanbanTaskStatus
-      reason?: string
-      beforeIndex?: string
-      afterIndex?: string
-      targetTaskId?: string
-      position?: 'before' | 'after'
-    }) => {
-      const res = await client.api.teams[':teamId'].kanban.tasks[':taskId'].$patch({
-        param: { teamId, taskId },
-        json: { fromStatus, status, reason, beforeIndex, afterIndex },
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ message: m.error() }))
-        throw new Error((err as { message?: string }).message || m.error())
-      }
-      return await res.json()
-    },
-    onMutate: async ({ taskId, status, targetTaskId, position }) => {
-      // Cancel any outgoing refetches so they don't overwrite optimistic update
-      await queryClient.cancelQueries({ queryKey: ['teams', teamId, 'kanban', 'tasks'] })
-
-      // Snapshot previous state
-      const previousQueries = queryClient.getQueriesData({
-        queryKey: ['teams', teamId, 'kanban', 'tasks'],
-      })
-
-      let movedTask: KanbanTaskInfo | null = null
-
-      // Helper to check if a query is a Kanban column infinite query
-      const isColumnQuery = (queryKey: readonly unknown[]) => {
-        return (
-          queryKey[0] === 'teams' &&
-          queryKey[1] === teamId &&
-          queryKey[2] === 'kanban' &&
-          queryKey[3] === 'tasks' &&
-          typeof queryKey[4] === 'object' &&
-          queryKey[4] !== null &&
-          'status' in queryKey[4]
-        )
-      }
-
-      // 1. Remove task from current column in cache and save it
-      queryClient.setQueriesData<InfiniteData<ListKanbanTasksResponse>>(
-        {
-          predicate: (query) => isColumnQuery(query.queryKey),
-        },
-        (oldData) => {
-          if (!oldData || !Array.isArray(oldData.pages)) return oldData
-
-          let found = false
-          const newPages = oldData.pages.map((page) => {
-            if (!page || !Array.isArray(page.data)) return page
-            const task = page.data.find((t) => t.id === taskId)
-            if (task) {
-              movedTask = { ...task, status }
-              found = true
-              return {
-                ...page,
-                data: page.data.filter((t) => t.id !== taskId),
-                pageInfo: {
-                  ...page.pageInfo,
-                  total: Math.max(0, (page.pageInfo?.total ?? page.data.length) - 1),
-                },
-              }
-            }
-            return page
-          })
-
-          return found ? { ...oldData, pages: newPages } : oldData
-        },
-      )
-
-      // 2. Insert task into destination column cache at target position
-      if (movedTask) {
-        const taskToAdd = movedTask
-        queryClient.setQueriesData<InfiniteData<ListKanbanTasksResponse>>(
-          {
-            predicate: (query) => {
-              if (!isColumnQuery(query.queryKey)) return false
-              const filter = query.queryKey[4] as { status?: KanbanTaskStatus } | undefined
-              return filter?.status === status
-            },
-          },
-          (oldData) => {
-            if (!oldData || !Array.isArray(oldData.pages)) return oldData
-
-            const allItems = oldData.pages
-              .flatMap((page) => page?.data ?? [])
-              .filter((t) => t.id !== taskId)
-
-            let insertIndex = allItems.length
-            if (targetTaskId) {
-              const idx = allItems.findIndex((t) => t.id === targetTaskId)
-              if (idx !== -1) {
-                insertIndex = position === 'before' ? idx : idx + 1
-              }
-            }
-
-            allItems.splice(insertIndex, 0, taskToAdd)
-
-            let pointer = 0
-            const newPages = oldData.pages.map((page, pageIdx) => {
-              const pageSize = page?.data ? page.data.length : 0
-              const takeSize =
-                pageIdx === 0 && pageSize === 0
-                  ? 1
-                  : pageIdx === oldData.pages.length - 1
-                    ? allItems.length - pointer
-                    : pageSize
-              const pageData = allItems.slice(pointer, pointer + takeSize)
-              pointer += takeSize
-              return {
-                ...page,
-                data: pageData,
-                pageInfo: {
-                  ...page?.pageInfo,
-                  total: (page?.pageInfo?.total ?? 0) + 1,
-                },
-              }
-            })
-
-            if (pointer < allItems.length && newPages.length > 0) {
-              const lastPageIndex = newPages.length - 1
-              newPages[lastPageIndex] = {
-                ...newPages[lastPageIndex],
-                data: [...(newPages[lastPageIndex]?.data ?? []), ...allItems.slice(pointer)],
-              }
-            }
-
-            return {
-              ...oldData,
-              pages: newPages,
-            }
-          },
-        )
-      }
-
-      return { previousQueries }
-    },
-    onError: (err, _variables, context) => {
-      if (context?.previousQueries) {
-        for (const [queryKey, data] of context.previousQueries) {
-          queryClient.setQueryData(queryKey, data)
-        }
-      }
-      toast.error(err.message)
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['teams', teamId, 'kanban', 'tasks'] })
-    },
-  })
+  const { mutate: updateTask } = useMoveKanbanTask(teamId)
 
   const handleDragEnd = (event: DragEndEvent) => {
     if (event.canceled) return
@@ -238,11 +77,7 @@ export function KanbanBoard({
     const task = sourceData.task
 
     // Check status change permission
-    const isOwner = currentUserRole?.toLowerCase() === 'owner'
-    const isEditor = currentUserRole?.toLowerCase() === 'editor'
-    const isReporter = task.reporter?.id === currentUserId || task.creator?.id === currentUserId
-    const isAssignee = task.assignee?.id === currentUserId
-    if (!isOwner && !isEditor && !isReporter && !isAssignee) {
+    if (!canChangeTaskStatus(task, currentUserId, currentUserRole)) {
       toast.error(m.cannot_change_task_status_permission())
       return
     }
