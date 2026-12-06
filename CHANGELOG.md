@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+### Fixed
+
+### Changed
+
+## [0.7.3] - 2026-12-06
+
+### Added
+
 - **sessions**: See total tokens and estimated cost in the session logs footer, with a breakdown of input, output, and cached tokens.
 - **projects**: Middle-click or Command/Ctrl-click a project to open it in a new tab. Use **Open in new tab** in a file or folder's context menu to keep your current view open.
 - **video**: Introduce video transcription to generate timestamped transcripts directly in Shumai. Start transcription from a video's menu or the video player with automatic language detection or a searchable language picker, then follow playback, jump to any segment, search transcript text, or edit segments inline.
