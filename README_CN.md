@@ -38,6 +38,7 @@ Shumai 是一个专为广告，短剧，漫剧等各类创意团队打造的开�
 * **3D 素材预览**：通过集成 [turntable-renderer](https://docs.shumai.one/using-shumai/3d-asset-support) 支持给 GLB、FBX、OBJ、STL、USD 和 DAE 等 3D 模型生成高质量的交互式转盘预览。
 * **Office 与文档在线预览**：通过集成 [Gotenberg](https://docs.shumai.one/using-shumai/gotenberg)，自动将 Word、PPT、Excel、Markdown、HTML 和 CSV 高质量转换为 PDF，直接在浏览器里丝滑预览。
 * **语义搜索**：支持按画面内容或概念含义搜索素材，详见[相关文档](https://docs.shumai.one/using-shumai/semantic-search)。
+* **视频转录**：支持在本地离线生成带时间戳的视频转录（自动识别语言或搜索选择语言），并在播放器中跟随播放、点击跳转、搜索关键词及在线编辑文本。详见[相关文档](https://docs.shumai.one/zh/using-shumai/transcription)。
 * **非编剪辑导出与 Premiere 插件（测试版）**：支持将时间戳审阅评论导出至常用非编软件（Premiere Pro XML、DaVinci Resolve EDL、Final Cut Pro、Avid Media Composer），或使用实验性的 Premiere Pro 原生 UXP 插件导入媒体素材并将评论自动同步为时间轴标记。详见[相关文档](https://docs.shumai.one/using-shumai/nle-and-premiere)。
 * **内置 MCP 服务端与 CLI 工具**：支持通过 `/mcp` 将外部 AI Agent 接入 Shumai，或使用 `shumai-cli` 在终端中管理项目、素材、评论与元数据。
 
@@ -52,10 +53,6 @@ Shumai 不仅仅只满足于「阅流」和「分秒帧」的开源替代。随�
 * **沙箱隔离执行**：Agent 生成的脚本会在隔离环境里运行，更安全。
 * **AI 自动打标与补全元数据**：新素材上传后，AI 可根据画面内容自动识别并填写自定义元数据字段，省去手动归档打标的麻烦。
 * **资源配额**：支持按成员、角色或全团队对 AI Token、成本和工具调用设置使用上限与实时用量监控。
-
-下面是一个简短的 demo 视频，展示了 Shumai Agent 能做什么：
-
-https://github.com/user-attachments/assets/1186067a-72c0-41b9-836f-987438f2332a
 
 Shumai 也将项目管理融入了创意工作流程。 内置的看板可以帮助团队整理任务以及跟踪进度。
 
@@ -113,7 +110,7 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.yaml
      ```
 
-   * **集成语义搜索版（建议内存：4 GB+）**：新增基于 `shumaiOne/embedding-server` (`EmbeddingGemma 2 740M`) 的本地多模态语义搜索能力。
+   * **集成语义搜索版（建议内存：4 GB+）**：新增基于 `shumaiOne/embedding-server` (`EmbeddingGemma 2 740M`) 的本地多模态语义搜索与视频转录能力。
      ```bash
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.embedding.yaml
      ```
