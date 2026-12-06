@@ -102,7 +102,10 @@ export function MobileFileDetail({
   const { canEdit } = usePermissions(projectId)
   const { members } = useMemberStore()
   const mediaControllerRef = useRef<MediaController | null>(null)
-  const transcript = useVideoTranscript(!isPublic && file.id === activeFileId ? file : undefined)
+  const transcript = useVideoTranscript(!isPublic && file.id === activeFileId ? file : undefined, {
+    canEdit: canEdit && !isPublic,
+    projectId,
+  })
 
   const [sheetHeightPercent, setSheetHeightPercent] = useState(50)
   const [annotations, setAnnotations] = useState<Annotation[]>([])

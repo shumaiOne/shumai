@@ -450,3 +450,141 @@ test('uses the displayed video version and hides the toggle for versions without
   await expect(panel).toBeHidden()
   await expect(toggle).toBeHidden()
 })
+
+test('generates a transcript from the empty panel, polls status, and renders when complete', async ({
+  file,
+  browser,
+  prisma,
+}) => {
+  const { page, context, teamId, projectId, fileId, fileName } = file
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect
+    .poll(() =>
+      prisma.asset.findUnique({
+        where: { id: fileId },
+        select: { status: true, media: true },
+      }),
+    )
+    .toMatchObject({ status: 'processed', media: { proxyType: 'video' } })
+
+  let statusRequests = 0
+  let activeTaskId: string | undefined
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === `/api/files/${fileId}/transcription-status`) {
+      statusRequests++
+    }
+  })
+
+  await page.route('**/api/signup-info', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ json: { ...(await response.json()), transcriptionEnabled: true } })
+  })
+  await page.route('**/api/transcription/languages', (route) =>
+    route.fulfill({
+      json: {
+        model: 'whisper-tiny',
+        languages: [{ code: 'en', name: 'English' }],
+      },
+    }),
+  )
+  await page.route(`**/api/files/${fileId}/transcripts`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    const task = await prisma.workflowTask.create({
+      data: { projectId, assetId: fileId, type: 'ai_transcription', status: 'processing' },
+    })
+    activeTaskId = task.id
+    await route.fulfill({ status: 202, json: { kind: 'queued', taskId: task.id } })
+  })
+
+  const url = `/projects/${projectId}/files/${fileId}`
+
+  // Read-only reviewers should still not see the toggle when no transcript exists.
+  const reviewer = await seedProjectMember(
+    prisma,
+    teamId,
+    projectId,
+    'reviewer',
+    'project',
+    browser,
+    context,
+  )
+  const reviewerContext = reviewer.context!
+  try {
+    const reviewerPage = await reviewerContext.newPage()
+    await reviewerPage.route('**/api/signup-info', async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ json: { ...(await response.json()), transcriptionEnabled: true } })
+    })
+    const [reviewerLanguages] = await Promise.all([
+      reviewerPage.waitForResponse(`**/api/files/${fileId}/transcripts`),
+      reviewerPage.goto(url),
+    ])
+    expect(await reviewerLanguages.json()).toEqual({ languages: [] })
+    await expect(reviewerPage.getByRole('button', { name: 'Show transcript' })).toBeHidden()
+  } finally {
+    await reviewerContext.close()
+  }
+
+  await page.goto(url)
+  const toggle = page.getByRole('button', { name: 'Show transcript' })
+  await expect(toggle).toBeVisible()
+  await toggle.click()
+
+  const panel = page.getByRole('complementary', { name: 'Transcript' })
+  await expect(panel.getByText('No transcript yet')).toBeVisible()
+  await expect(panel.getByRole('combobox', { name: 'Language' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Search transcript' })).toHaveCount(0)
+
+  const generateButton = panel.getByRole('button', { name: 'Generate Transcripts' })
+  await generateButton.click()
+
+  const dialog = page.getByRole('dialog', { name: 'Generate Transcripts' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText(fileName)).toBeVisible()
+  const submit = dialog.getByRole('button', { name: 'Generate', exact: true })
+  await expect(submit).toBeEnabled()
+  await submit.click()
+
+  await expect(dialog).toBeHidden()
+  await expect(panel.getByRole('status')).toContainText('Transcribing…')
+  await expect(generateButton).toHaveCount(0)
+  const requestsBeforePoll = statusRequests
+  await expect.poll(() => statusRequests).toBeGreaterThan(requestsBeforePoll)
+
+  // Failed jobs return to the default empty state.
+  await prisma.workflowTask.update({
+    where: { id: activeTaskId! },
+    data: { status: 'failed', output: { error: 'The video does not contain an audio track' } },
+  })
+  await expect(panel.getByText('No transcript yet')).toBeVisible()
+  await expect(generateButton).toBeVisible()
+
+  // Start again and complete with a saved transcript; panel should transition seamlessly.
+  await generateButton.click()
+  await expect(dialog).toBeVisible()
+  await submit.click()
+  await expect(dialog).toBeHidden()
+  await expect(panel.getByRole('status')).toContainText('Transcribing…')
+
+  await prisma.assetTranscript.create({
+    data: {
+      assetId: fileId,
+      language: 'en',
+      model: 'whisper-tiny',
+      workflowTaskId: activeTaskId!,
+      segments: {
+        create: { position: 0, startMs: 0, endMs: 900, text: 'Generated from detail panel.' },
+      },
+    },
+  })
+  await prisma.workflowTask.update({
+    where: { id: activeTaskId! },
+    data: { status: 'completed' },
+  })
+
+  await expect(panel.getByText('Generated from detail panel.')).toBeVisible()
+  await expect(panel.getByRole('combobox', { name: 'Language' })).toBeVisible()
+})

@@ -216,6 +216,7 @@ function FileViewPage() {
   const fileData = versionData || stackData
   const transcript = useVideoTranscript(
     !isMobile && !isCompareMode && fileData?.id === activeFileId ? fileData : undefined,
+    { canEdit, projectId },
   )
   const versionsDataList = versionAssetId ? versionsList : stackData?.versionStack?.versions
 
