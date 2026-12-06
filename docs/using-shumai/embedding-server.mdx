@@ -1,9 +1,9 @@
 ---
 title: Embedding Server Setup (EmbeddingGemma 2)
-description: Run local, offline multimodal vector embeddings for semantic search using shumaiOne/embedding-server.
+description: Run local, offline multimodal vector embeddings for semantic search and video transcription using shumaiOne/embedding-server.
 ---
 
-Shumai supports local, self-hosted multimodal vector embeddings for semantic search through [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) — a standalone Docker service powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
+Shumai supports local, self-hosted multimodal vector embeddings for semantic search and local [Video Transcription](/using-shumai/transcription) (`v0.1.3+`) through [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) — a standalone Docker service powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
 
 The embedding server provides a unified 768-dimensional vector space across text, images, and video frames with an OpenAI-compatible HTTP API (`/v1/embeddings`). Because the model weights are pre-baked directly into the Docker image, the server operates completely offline and air-gapped without requiring external network access or third-party cloud API keys.
 
@@ -118,7 +118,7 @@ Open **Team Settings → Integrations → Embedding Server**. Enter the URL as r
 
 `EMBEDDING_PROVIDER` takes precedence over automatic provider selection. When `GEMMA_EMBEDDING_OPENAI_BASE_URL` is set, that URL takes precedence and the field is read-only. The embedding server accepts unauthenticated requests. [Embedding server source](https://github.com/shumaiOne/embedding-server/blob/main/serve.py)
 
-Enable the **Embedding Agent** for semantic search. Enable the **Transcript Agent** for video transcription and internal comments on failed jobs. Both agents are available in **Team Settings → Agents**.
+Enable the **Embedding Agent** for semantic search. Enable the **Transcript Agent** for [video transcription](/using-shumai/transcription) and internal comments on failed jobs. Both agents are available in **Team Settings → Agents**.
 
 ### Environment Variables
 

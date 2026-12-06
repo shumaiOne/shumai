@@ -1,9 +1,9 @@
 ---
 title: 向量模型服务部署 (EmbeddingGemma 2)
-description: 使用 shumaiOne/embedding-server 本地离线运行多模态向量嵌入，赋能语义搜索。
+description: 使用 shumaiOne/embedding-server 本地离线运行多模态向量嵌入与视频转录。
 ---
 
-Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) 在本地私有化部署多模态向量模型服务以赋能语义搜索。该独立 Docker 服务由 Google AI Edge 的 **LiteRT-LM** 与 **EmbeddingGemma 2 740M** 强力驱动。
+Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) 在本地私有化部署多模态向量模型服务以赋能语义搜索，同时支持本地离线[视频转录](/zh/using-shumai/transcription)（需 `v0.1.3` 及以上版本）。该独立 Docker 服务由 Google AI Edge 的 **LiteRT-LM** 与 **EmbeddingGemma 2 740M** 强力驱动。
 
 该向量模型服务为文本、图片与视频关键帧提供了统一的 768 维向量空间，并对外暴露兼容 OpenAI 标准的 HTTP API 接口（`/v1/embeddings`）。由于模型权重已预先打包至 Docker 镜像内，该服务完全支持离线和物理隔离（Air-gapped）环境运行，无需访问外网或依赖第三方云厂商 API 密钥。
 
@@ -118,7 +118,7 @@ services:
 
 已设置的 `EMBEDDING_PROVIDER` 优先于自动选择。设置 `GEMMA_EMBEDDING_OPENAI_BASE_URL` 后，环境变量中的地址优先生效，集成页面的地址字段为只读。向量模型服务接受未经身份验证的请求。[向量模型服务源码](https://github.com/shumaiOne/embedding-server/blob/main/serve.py)
 
-在 **团队设置 → 智能体** 中启用 **嵌入智能体** 后可使用语义搜索。启用 **转录智能体** 后可生成视频转录，转录失败时会在视频中发布内部评论。
+在 **团队设置 → 智能体** 中启用 **嵌入智能体** 后可使用语义搜索。启用 **转录智能体** 后可生成[视频转录](/zh/using-shumai/transcription)，转录失败时会在视频中发布内部评论。
 
 ### 环境变量
 

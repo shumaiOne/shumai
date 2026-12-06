@@ -10,16 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **sessions**: See total tokens and estimated cost in the session logs footer, with a breakdown of input, output, and cached tokens.
 - **projects**: Middle-click or Command/Ctrl-click a project to open it in a new tab. Use **Open in new tab** in a file or folder's context menu to keep your current view open.
-- **video**: Update your local embedding server to v0.1.3 to generate video transcripts. Choose a language or detect it automatically, then open the transcript in the video player to switch languages, follow playback, search the text, jump to a segment, or edit its text.
-- **video**: Search for languages when generating video transcripts. You can save and edit Simplified and Traditional Chinese versions on the same video.
-- **video**: Open the transcript panel directly from the video player even when a video does not have a transcript yet (when transcription is enabled and you have edit permission), start transcript generation from the panel, and see live generating status until the transcript appears.
-- **integrations**: Set and test an embedding server URL under **Team Settings → Integrations**. A URL set through environment variables appears read-only. Once the server is configured, enable the Transcript Agent to generate video transcripts and receive an internal comment if a job fails. The updated embedding and full Docker Compose files create and enable the agent automatically with a distinct avatar.
+- **video**: Introduce video transcription to generate timestamped transcripts directly in Shumai. Start transcription from a video's menu or the video player with automatic language detection or a searchable language picker, then follow playback, jump to any segment, search transcript text, or edit segments inline.
 
-  For an existing deployment, create and enable the Transcript Agent under **Team Settings → Agents**, or add this line to the Shumai service’s `environment` block in your Compose file.
+  Video transcription runs locally on the same Embedding Server used for semantic search (which can also be configured and tested under **Team Settings → Integrations**):
+  - **New deployments**: Already enabled out of the box when using the Embedding (`docker-compose.embedding.yaml`) or Full (`docker-compose.full.yaml`) Docker Compose templates.
+  - **Existing deployments**: Update to the latest `shumaione/embedding-server` image (`v0.1.3` or newer) and enable the Transcript Agent by adding `ENABLE_TRANSCRIPTION_AGENT: 'true'` to your Shumai environment configuration (or by creating and enabling the Transcript Agent under **Team Settings → Agents**).
 
-  ```yaml
-  ENABLE_TRANSCRIPTION_AGENT: 'true'
-  ```
+  See the [Video Transcription guide](https://docs.shumai.one/using-shumai/transcription) for setup and usage details.
 
 ### Fixed
 
