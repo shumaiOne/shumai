@@ -1847,5 +1847,7 @@
   "transcript_sync_to_playback": "Sync to playback",
   "transcript_load_failed": "Could not load this transcript.",
   "transcript_edit_segment": "Edit segment text",
-  "transcript_save_failed": "Could not save this segment."
+  "transcript_save_failed": "Could not save this segment.",
+  "transcript_empty_title": "No transcript yet",
+  "transcript_empty_description": "Generate a transcript to read, search, and jump through this video."
 }
