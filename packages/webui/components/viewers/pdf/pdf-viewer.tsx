@@ -13,6 +13,7 @@ import { usePanZoomGestures } from '../use-pan-zoom'
 
 import pdfworker from '@/ui/public/pdf.worker.min.mjs' with { type: 'file' }
 import './text-layer.css'
+import { startFileDownload } from '@/ui/lib/download'
 
 /**
  * Cap on the page render canvas area (in device pixels) to bound memory usage
@@ -390,12 +391,7 @@ export const PdfViewer = React.forwardRef<MediaController, FileViewerProps>(
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = file.name || 'document.pdf'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url, file.name || 'document.pdf')
       } catch {
         // fail silently
       }

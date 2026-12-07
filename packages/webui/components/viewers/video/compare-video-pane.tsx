@@ -13,6 +13,7 @@ import { calculateFrameCenterTime, resolveTotalFrames } from './utils'
 import { clampFrame as clampFrameUtil } from '../../compare/compare-utils'
 import type { ComparePaneHandle, DisplayTranscode, PaneReportedState } from '../../compare/types'
 import { getVideoResolutionLabel } from '@/ui/lib/media'
+import { startFileDownload } from '@/ui/lib/download'
 
 interface CompareVideoPaneProps {
   file: AssetInfo
@@ -459,12 +460,7 @@ export const CompareVideoPane = forwardRef<ComparePaneHandle, CompareVideoPanePr
               })
           if (!res.ok) return
           const { url } = await res.json()
-          const link = document.createElement('a')
-          link.href = url
-          link.download = ''
-          document.body.appendChild(link)
-          link.click()
-          document.body.removeChild(link)
+          startFileDownload(url)
         } catch {
           // silently fail
         }

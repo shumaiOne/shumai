@@ -18,6 +18,7 @@ import { getVideoResolutionLabel } from '@/ui/lib/media'
 import { FileViewerProps, MediaController } from '../types'
 import { centeredPan, fitScale, zoomAtPoint } from '../pan-zoom'
 import { usePanZoomGestures } from '../use-pan-zoom'
+import { startFileDownload } from '@/ui/lib/download'
 
 const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
   (
@@ -945,12 +946,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url)
       } catch {
         // silently fail
       }

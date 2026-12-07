@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import React from 'react'
 import { getVideoResolutionLabel } from '@/ui/lib/media'
+import { startFileDownload } from '@/ui/lib/download'
 
 export interface MobileFileHeaderProps {
   fileName: string
@@ -120,12 +121,7 @@ export function MobileFileHeader({
             })
       if (!res.ok) return
       const { url } = await res.json()
-      const link = document.createElement('a')
-      link.href = url
-      link.download = ''
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      startFileDownload(url)
     } catch {
       // silently fail
     }
