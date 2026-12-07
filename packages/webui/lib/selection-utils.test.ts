@@ -3,6 +3,7 @@ import {
   computeNextItemSelection,
   getSelectedRangeIds,
   handleCardClick,
+  resolveTapAction,
   type ItemSelectionState,
 } from './selection-utils'
 import type { AssetInfo } from '@shumai/dtos'
@@ -262,5 +263,42 @@ describe('handleCardClick', () => {
 
     expect(onSelect).not.toHaveBeenCalled()
     expect(onDoubleClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('resolveTapAction', () => {
+  const plain = { metaKey: false, ctrlKey: false, shiftKey: false }
+
+  it('opens the item on a touch tap when nothing is selected', () => {
+    expect(resolveTapAction({ event: plain, selectedCount: 0, isTouch: true })).toBe('open')
+  })
+
+  it('toggles the item on a touch tap while other items are selected', () => {
+    expect(resolveTapAction({ event: plain, selectedCount: 2, isTouch: true })).toBe('toggle')
+  })
+
+  it('keeps the tick circle selecting on touch', () => {
+    expect(
+      resolveTapAction({
+        event: plain,
+        meta: { isCheckbox: true },
+        selectedCount: 0,
+        isTouch: true,
+      }),
+    ).toBe('select')
+  })
+
+  it('keeps click-to-select without touch', () => {
+    expect(resolveTapAction({ event: plain, selectedCount: 0, isTouch: false })).toBe('select')
+  })
+
+  it('keeps modifier clicks selecting', () => {
+    expect(
+      resolveTapAction({
+        event: { ...plain, shiftKey: true },
+        selectedCount: 0,
+        isTouch: true,
+      }),
+    ).toBe('select')
   })
 })

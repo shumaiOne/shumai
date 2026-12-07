@@ -134,14 +134,14 @@ export function MobileFileHeader({
   const hasVideoTranscodes = (downloadInfo?.videoTranscodes?.length ?? 0) > 0
 
   return (
-    <header className="flex h-12 w-full items-center justify-between border-b border-border bg-card px-2 py-1.5 shrink-0 select-none z-30">
+    <header className="flex h-12 pointer-coarse:h-13 w-full items-center justify-between border-b border-border bg-card px-2 py-1.5 shrink-0 select-none z-30">
       {/* Left: Back Button */}
       <div className="flex items-center">
         <Button
           variant="ghost"
           size="icon"
           onClick={onBack}
-          className="h-8 w-8 text-foreground hover:bg-accent cursor-pointer"
+          className="size-8 pointer-coarse:size-11 text-foreground hover:bg-accent cursor-pointer"
           aria-label={m.previous_page()}
         >
           <ChevronLeft className="h-5 w-5" />
@@ -253,7 +253,7 @@ export function MobileFileHeader({
               size="icon"
               disabled={!hasPrevFile}
               onClick={onPrevFile}
-              className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+              className="size-5 pointer-coarse:size-11 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
               title={m.previous_file()}
               aria-label={m.previous_file()}
             >
@@ -264,7 +264,7 @@ export function MobileFileHeader({
               size="icon"
               disabled={!hasNextFile}
               onClick={onNextFile}
-              className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
+              className="size-5 pointer-coarse:size-11 p-0 text-muted-foreground hover:text-foreground disabled:opacity-30 cursor-pointer"
               title={m.next_file()}
               aria-label={m.next_file()}
             >
@@ -281,7 +281,7 @@ export function MobileFileHeader({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-foreground hover:bg-accent cursor-pointer"
+              className="size-8 pointer-coarse:size-11 text-foreground hover:bg-accent cursor-pointer"
               aria-label={m.more_options()}
             >
               <MoreVertical className="h-4 w-4" />

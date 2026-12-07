@@ -75,7 +75,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
         'transition-all duration-300 ease-in-out z-20 text-foreground',
         overlay
           ? 'absolute bottom-0 left-0 right-0 px-3 py-3 bg-card/90 backdrop-blur-md border-t border-border'
-          : 'relative w-full bg-card border-t border-border px-3 py-2.5 z-10 transition-colors duration-200',
+          : 'relative w-full bg-card border-t border-border px-3 pt-2.5 pb-1 z-10 transition-colors duration-200',
         isControlsVisible
           ? 'opacity-100 translate-y-0'
           : 'opacity-0 translate-y-4 pointer-events-none',
@@ -90,7 +90,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
         )}
       >
         {/* Progress Bar */}
-        <div className="mb-2 px-0.5">
+        <div className="mb-1 px-0.5">
           <ProgressBar
             totalFrames={totalFrames}
             currentFrame={currentFrame}
@@ -106,13 +106,62 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
           />
         </div>
 
+        {/* Time readout on its own row, so long formats (frames, timecode) are never cut off */}
+        <div className="flex min-h-11 items-center text-xs font-medium tabular-nums">
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="inline-flex min-h-11 items-center gap-1 rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer focus:outline-none"
+                aria-label={m.change_time_format()}
+              >
+                <span className="font-mono whitespace-nowrap" data-testid="time-readout">
+                  {displayString}
+                </span>
+                <ChevronDown className="h-3 w-3 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-40 z-30">
+              <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                {m.format()}
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => setVideoTimeDisplayMode('standard')}
+                className="flex items-center justify-between cursor-pointer text-xs"
+              >
+                <span>{m.standard_time()}</span>
+                {videoTimeDisplayMode === 'standard' && (
+                  <Check className="h-3.5 w-3.5 text-primary" />
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setVideoTimeDisplayMode('frames')}
+                className="flex items-center justify-between cursor-pointer text-xs"
+              >
+                <span>{m.frames()}</span>
+                {videoTimeDisplayMode === 'frames' && (
+                  <Check className="h-3.5 w-3.5 text-primary" />
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => setVideoTimeDisplayMode('timecode')}
+                className="flex items-center justify-between cursor-pointer text-xs"
+              >
+                <span>{m.timecode()}</span>
+                {videoTimeDisplayMode === 'timecode' && (
+                  <Check className="h-3.5 w-3.5 text-primary" />
+                )}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
         {/* Control Row */}
         <div className="flex items-center justify-between text-foreground gap-1 select-none">
-          {/* Left Side: Play, Mute, Time */}
-          <div className="flex items-center gap-2 min-w-0">
+          {/* Left Side: Play, Mute */}
+          <div className="flex items-center min-w-0">
             <button
               onClick={togglePlay}
-              className="p-1 hover:text-primary transition-colors cursor-pointer shrink-0"
+              className="inline-flex size-11 items-center justify-center hover:text-primary transition-colors cursor-pointer shrink-0"
               data-testid="play-toggle"
               data-playing={state.isPlaying}
               aria-label={state.isPlaying ? 'Pause' : 'Play'}
@@ -126,7 +175,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
 
             <button
               onClick={toggleMute}
-              className="p-1 hover:text-primary transition-colors cursor-pointer shrink-0"
+              className="inline-flex size-11 items-center justify-center hover:text-primary transition-colors cursor-pointer shrink-0"
               aria-label={state.isMuted ? 'Unmute' : 'Mute'}
             >
               {state.isMuted || state.volume === 0 ? (
@@ -135,68 +184,20 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
                 <Volume2 className="w-5 h-5" />
               )}
             </button>
-
-            <div className="flex items-center gap-0.5 text-xs font-medium tabular-nums min-w-0">
-              <span
-                className="text-muted-foreground font-mono truncate text-[11px] sm:text-xs"
-                data-testid="time-readout"
-              >
-                {displayString}
-              </span>
-              <DropdownMenu modal={false}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="h-5 w-5 inline-flex items-center justify-center rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer focus:outline-none shrink-0"
-                    aria-label={m.change_time_format()}
-                  >
-                    <ChevronDown className="h-3 w-3" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-40 z-30">
-                  <DropdownMenuLabel className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
-                    {m.format()}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() => setVideoTimeDisplayMode('standard')}
-                    className="flex items-center justify-between cursor-pointer text-xs"
-                  >
-                    <span>{m.standard_time()}</span>
-                    {videoTimeDisplayMode === 'standard' && (
-                      <Check className="h-3.5 w-3.5 text-primary" />
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setVideoTimeDisplayMode('frames')}
-                    className="flex items-center justify-between cursor-pointer text-xs"
-                  >
-                    <span>{m.frames()}</span>
-                    {videoTimeDisplayMode === 'frames' && (
-                      <Check className="h-3.5 w-3.5 text-primary" />
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setVideoTimeDisplayMode('timecode')}
-                    className="flex items-center justify-between cursor-pointer text-xs"
-                  >
-                    <span>{m.timecode()}</span>
-                    {videoTimeDisplayMode === 'timecode' && (
-                      <Check className="h-3.5 w-3.5 text-primary" />
-                    )}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
           </div>
 
           {/* Right Side: Settings (Quality + Speed) & Fullscreen */}
           <div className="flex items-center gap-1 shrink-0">
             {transcriptToggle && !isAudio && !state.isFullScreen && (
-              <TranscriptToggleButton {...transcriptToggle} className="p-1" />
+              <TranscriptToggleButton
+                {...transcriptToggle}
+                className="inline-flex size-11 items-center justify-center"
+              />
             )}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <button
-                  className="flex items-center gap-1 rounded border border-border px-1.5 py-1 text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
+                  className="relative flex items-center gap-1 rounded border border-border px-1.5 py-1 text-xs font-semibold hover:bg-muted transition-colors cursor-pointer before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
                   title={m.settings()}
                   aria-label={m.settings()}
                 >
@@ -318,7 +319,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
             {/* Fullscreen */}
             <button
               onClick={toggleFullScreen}
-              className="p-1 hover:text-primary transition-colors cursor-pointer shrink-0"
+              className="inline-flex size-11 items-center justify-center hover:text-primary transition-colors cursor-pointer shrink-0"
               title={m.fullscreen()}
               aria-label={m.fullscreen()}
             >

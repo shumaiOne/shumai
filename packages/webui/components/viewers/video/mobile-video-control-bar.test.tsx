@@ -87,6 +87,9 @@ describe('MobileVideoControlBar', () => {
 
     const timeReadout = screen.getByTestId('time-readout')
     expect(timeReadout).toBeDefined()
+    // Long formats (frames, timecode) must stay readable on phones, never cut off.
+    expect(timeReadout.className).not.toContain('truncate')
+    expect(timeReadout.className).toContain('whitespace-nowrap')
 
     const fsBtn = screen.getByTitle(/Fullscreen/i)
     expect(fsBtn).toBeDefined()

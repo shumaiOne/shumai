@@ -280,7 +280,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   return (
     <div
       ref={containerRef}
-      className="group relative h-1.5 w-full cursor-pointer touch-none rounded-full bg-muted transition-colors duration-200"
+      className="group relative h-1.5 w-full cursor-pointer touch-none rounded-full bg-muted transition-colors duration-200 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']"
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onMouseDown={handleMouseDown}

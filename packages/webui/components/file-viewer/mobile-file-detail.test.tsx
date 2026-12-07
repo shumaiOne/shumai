@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MobileFileDetail } from './mobile-file-detail'
+import { getInitialSheetHeightPercent, MobileFileDetail } from './mobile-file-detail'
 import type { AssetInfo } from '@shumai/dtos'
 
 vi.mock('react-intersection-observer', () => ({
@@ -181,5 +181,19 @@ describe('MobileFileDetail', () => {
     )
 
     expect(screen.getByText('v2')).toBeDefined()
+  })
+})
+
+describe('getInitialSheetHeightPercent', () => {
+  const withTranscode = (width: number, height: number) =>
+    ({ media: { videoTranscodes: [{ width, height }] } }) as unknown as AssetInfo
+
+  it('starts the comments sheet lower for upright videos', () => {
+    expect(getInitialSheetHeightPercent(withTranscode(1080, 1920))).toBe(35)
+  })
+
+  it('keeps the half-and-half split for wide videos and other files', () => {
+    expect(getInitialSheetHeightPercent(withTranscode(1920, 1080))).toBe(50)
+    expect(getInitialSheetHeightPercent({ media: undefined } as unknown as AssetInfo)).toBe(50)
   })
 })

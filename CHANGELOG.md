@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **webui**: On phones and tablets, tapping a file or folder now opens it, like other mobile file apps; the tick circle still selects, and once something is ticked a tap adds it to or removes it from the selection
+- **webui**: On touch devices, the buttons in the mobile file header and the comment composer are large enough to hit reliably
+- **webui**: On phones, the video time stays fully readable in every time format (frames and timecode were cut off), and the player buttons and seek bar are easier to hit with a finger
+- **webui**: On phones, the comments panel starts lower for upright videos so more of the video is visible
+- **comments**: Fix comments breaking words in the middle at the end of a line; words now wrap whole
+
 ### Changed
 
 ## [0.7.3] - 2026-12-06
