@@ -3,7 +3,7 @@ title: 向量模型服务部署 (EmbeddingGemma 2)
 description: 使用 shumaiOne/embedding-server 本地离线运行多模态向量嵌入与视频转录。
 ---
 
-Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) 在本地私有化部署多模态向量模型服务以赋能语义搜索，同时支持本地离线[视频转录](/zh/using-shumai/transcription)（需 `v0.1.3` 及以上版本）。该独立 Docker 服务由 Google AI Edge 的 **LiteRT-LM** 与 **EmbeddingGemma 2 740M** 强力驱动。
+Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) 在本地私有化部署多模态向量模型服务以赋能语义搜索，同时支持本地离线[视频转录](/zh/using-shumai/transcription)（需 `v0.1.3` 及以上版本，当前使用 `whisper-small` 模型）。该独立 Docker 服务由 Google AI Edge 的 **LiteRT-LM** 与 **EmbeddingGemma 2 740M** 强力驱动。
 
 该向量模型服务为文本、图片与视频关键帧提供了统一的 768 维向量空间，并对外暴露兼容 OpenAI 标准的 HTTP API 接口（`/v1/embeddings`）。由于模型权重已预先打包至 Docker 镜像内，该服务完全支持离线和物理隔离（Air-gapped）环境运行，无需访问外网或依赖第三方云厂商 API 密钥。
 
@@ -13,7 +13,8 @@ Shumai 支持通过 [shumaiOne/embedding-server](https://github.com/shumaiOne/em
 
 | 属性           | 参数                                                     |
 | :------------- | :------------------------------------------------------- |
-| **模型**       | `EmbeddingGemma 2 740M` (`google/embeddinggemma-2-740m`) |
+| **向量模型**   | `EmbeddingGemma 2 740M` (`google/embeddinggemma-2-740m`) |
+| **转录模型**   | `whisper-small`（当前使用）                              |
 | **运行环境**   | Google AI Edge LiteRT-LM (Python 3.14 Debian slim)       |
 | **向量维度**   | 768 维（多模态：文本、图片及视频）                       |
 | **上下文窗口** | 2,048 tokens                                             |

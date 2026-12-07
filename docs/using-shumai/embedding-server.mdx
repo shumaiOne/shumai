@@ -3,7 +3,7 @@ title: Embedding Server Setup (EmbeddingGemma 2)
 description: Run local, offline multimodal vector embeddings for semantic search and video transcription using shumaiOne/embedding-server.
 ---
 
-Shumai supports local, self-hosted multimodal vector embeddings for semantic search and local [Video Transcription](/using-shumai/transcription) (`v0.1.3+`) through [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) — a standalone Docker service powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
+Shumai supports local, self-hosted multimodal vector embeddings for semantic search and local [Video Transcription](/using-shumai/transcription) (`v0.1.3+`, currently powered by `whisper-small`) through [shumaiOne/embedding-server](https://github.com/shumaiOne/embedding-server) — a standalone Docker service powered by Google AI Edge's **LiteRT-LM** and **EmbeddingGemma 2 740M**.
 
 The embedding server provides a unified 768-dimensional vector space across text, images, and video frames with an OpenAI-compatible HTTP API (`/v1/embeddings`). Because the model weights are pre-baked directly into the Docker image, the server operates completely offline and air-gapped without requiring external network access or third-party cloud API keys.
 
@@ -13,7 +13,8 @@ The embedding server provides a unified 768-dimensional vector space across text
 
 | Property                  | Value                                                    |
 | :------------------------ | :------------------------------------------------------- |
-| **Model**                 | `EmbeddingGemma 2 740M` (`google/embeddinggemma-2-740m`) |
+| **Embedding Model**       | `EmbeddingGemma 2 740M` (`google/embeddinggemma-2-740m`) |
+| **Transcription Model**   | `whisper-small` (current)                                |
 | **Runtime**               | Google AI Edge LiteRT-LM (Python 3.14 Debian slim)       |
 | **Vector Dimensionality** | 768 dimensions (multimodal: text, image, and video)      |
 | **Context Window**        | 2,048 tokens                                             |

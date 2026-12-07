@@ -40,7 +40,7 @@ Shumai 是一个专为广告，短剧，漫剧等各类创意团队打造的开�
 * **3D 素材预览**：通过集成 [turntable-renderer](https://docs.shumai.one/using-shumai/3d-asset-support) 支持给 GLB、FBX、OBJ、STL、USD 和 DAE 等 3D 模型生成高质量的交互式转盘预览。
 * **Office 与文档在线预览**：通过集成 [Gotenberg](https://docs.shumai.one/using-shumai/gotenberg)，自动将 Word、PPT、Excel、Markdown、HTML 和 CSV 高质量转换为 PDF，直接在浏览器里丝滑预览。
 * **语义搜索**：支持按画面内容或概念含义搜索素材，详见[相关文档](https://docs.shumai.one/using-shumai/semantic-search)。
-* **视频转录**：支持在本地离线生成带时间戳的视频转录（自动识别语言或搜索选择语言），并在播放器中跟随播放、点击跳转、搜索关键词及在线编辑文本。详见[相关文档](https://docs.shumai.one/zh/using-shumai/transcription)。
+* **视频转录**：支持在本地离线生成带时间戳的视频转录（当前使用 `whisper-small` 模型，支持自动识别语言或搜索选择语言），并在播放器中跟随播放、点击跳转、搜索关键词及在线编辑文本。详见[相关文档](https://docs.shumai.one/zh/using-shumai/transcription)。
 * **非编剪辑导出与 Premiere 插件（测试版）**：支持将时间戳审阅评论导出至常用非编软件（Premiere Pro XML、DaVinci Resolve EDL、Final Cut Pro、Avid Media Composer），或使用实验性的 Premiere Pro 原生 UXP 插件导入媒体素材并将评论自动同步为时间轴标记。详见[相关文档](https://docs.shumai.one/using-shumai/nle-and-premiere)。
 * **内置 MCP 服务端与 CLI 工具**：支持通过 `/mcp` 将外部 AI Agent 接入 Shumai，或使用 `shumai-cli` 在终端中管理项目、素材、评论与元数据。
 
@@ -112,7 +112,7 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.yaml
      ```
 
-   * **集成语义搜索版（建议内存：4 GB+）**：新增基于 `shumaiOne/embedding-server` (`EmbeddingGemma 2 740M`) 的本地多模态语义搜索与视频转录能力。
+   * **集成语义搜索版（建议内存：4 GB+）**：新增基于 `shumaiOne/embedding-server`（向量模型 `EmbeddingGemma 2 740M`，语音转录当前使用 `whisper-small`）的本地多模态语义搜索与视频转录能力。
      ```bash
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.embedding.yaml
      ```

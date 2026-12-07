@@ -41,7 +41,7 @@ Shumai is an open-source Frame.io alternative built for creative teams to collab
 * **3D Asset Turntable Previews**: Generate interactive 3D model turntable previews and videos for formats like GLB, FBX, OBJ, STL, USD, and DAE using [turntable-renderer](https://docs.shumai.one/using-shumai/3d-asset-support).
 * **Office & Document PDF Proxying via Gotenberg**: Convert Word, PowerPoint, Excel, Markdown, HTML, and CSV documents to high-quality PDF proxies for in-browser previewing using [Gotenberg](https://docs.shumai.one/using-shumai/gotenberg).
 * **Semantic Search**: Find assets by visual or conceptual meaning using vector embeddings. See [documentation](https://docs.shumai.one/using-shumai/semantic-search).
-* **Video Transcription**: Generate timestamped video transcripts locally with automatic language detection or language selection, follow playback, click to seek, search text, and edit segments inline. See [documentation](https://docs.shumai.one/using-shumai/transcription).
+* **Video Transcription**: Generate timestamped video transcripts locally (currently powered by `whisper-small`) with automatic language detection or language selection, follow playback, click to seek, search text, and edit segments inline. See [documentation](https://docs.shumai.one/using-shumai/transcription).
 * **NLE Export & Premiere Pro Plugin (Experimental)**: Export timestamped review comments to your favorite non-linear editor (Premiere Pro XML, DaVinci Resolve EDL, Final Cut Pro, Avid Media Composer) or use the experimental Premiere Pro UXP plugin to import media assets and auto-sync comments directly to sequence timeline markers. See [documentation](https://docs.shumai.one/using-shumai/nle-and-premiere).
 * **Built-in MCP Server & CLI**: Connect external AI agents to Shumai via `/mcp` or manage projects, assets, comments, and metadata from the terminal with `shumai-cli`.
 
@@ -93,7 +93,7 @@ Docker Compose is the fastest way to get Shumai running. You do not need to clon
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.yaml
      ```
 
-   * **With Embedding Server (Suggested RAM: 4 GB+)**: Adds local multimodal semantic search and video transcription powered by `shumaiOne/embedding-server` (`EmbeddingGemma 2 740M`).
+   * **With Embedding Server (Suggested RAM: 4 GB+)**: Adds local multimodal semantic search and video transcription powered by `shumaiOne/embedding-server` (`EmbeddingGemma 2 740M` for embeddings, currently `whisper-small` for transcription).
      ```bash
      curl -o docker-compose.yaml https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.embedding.yaml
      ```
