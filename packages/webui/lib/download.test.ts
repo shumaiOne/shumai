@@ -57,12 +57,9 @@ describe('download', () => {
 
     startFileDownload('https://example.test/file.pdf?signed', 'doc.pdf')
 
-    expect(open).toHaveBeenCalledWith(
-      'https://example.test/file.pdf?signed',
-      '_blank',
-      'noopener,noreferrer',
-    )
+    expect(open).toHaveBeenCalledWith('https://example.test/file.pdf?signed', '_blank')
     expect(click).not.toHaveBeenCalled()
+    expect(toast.info).not.toHaveBeenCalled()
   })
 
   it('offers to open the file when the window is blocked', () => {

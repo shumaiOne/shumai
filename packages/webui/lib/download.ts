@@ -50,12 +50,14 @@ export function startFileDownload(url: string, filename?: string): void {
 }
 
 function openInNewWindow(url: string): boolean {
-  const opened = window.open(url, '_blank', 'noopener,noreferrer')
+  // No 'noopener' feature here: with it, window.open always returns null, so an opened window
+  // could not be told apart from a blocked one. The opener link is cut by hand instead.
+  const opened = window.open(url, '_blank')
   if (!opened) return false
   try {
     opened.opener = null
   } catch {
-    // Cross-origin window: the browser already applied noopener.
+    // Some browsers do not allow writing opener on a cross-origin window; nothing else to do.
   }
   return true
 }
