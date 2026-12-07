@@ -108,4 +108,27 @@ describe('DualSidebar component', () => {
 
     expect(useDualSidebarStore.getState().isMobileMenuOpen).toBe(false)
   })
+
+  it('closes mobile menu when an item without a panel is clicked, even on the current page', () => {
+    useDualSidebarStore.setState({ isMobileMenuOpen: true })
+    const onHome = vi.fn()
+
+    render(
+      <DualSidebar
+        defaultMobileContent={{
+          label: 'Project Folders',
+          children: <div>Folder Tree Content</div>,
+        }}
+      >
+        <DualSidebarItem icon={<span>HomeIcon</span>} label="Home" onItemClick={onHome} active />
+      </DualSidebar>,
+    )
+
+    act(() => {
+      fireEvent.click(screen.getByLabelText('Home'))
+    })
+
+    expect(onHome).toHaveBeenCalledTimes(1)
+    expect(useDualSidebarStore.getState().isMobileMenuOpen).toBe(false)
+  })
 })

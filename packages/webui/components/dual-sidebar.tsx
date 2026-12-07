@@ -68,7 +68,9 @@ export const DualSidebar: React.FC<DualSidebarProps> = ({
     const item = sidebarItems[index]
 
     if (!item.props.children) {
-      setActiveItem(null)
+      // Close the mobile drawer even when the item points at the current page,
+      // because the route-change effect below will not fire in that case.
+      closeMobileMenu()
       item.props.onItemClick?.()
       return
     }
