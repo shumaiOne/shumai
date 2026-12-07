@@ -13,6 +13,7 @@ import {
   UNASSIGNED_GOAL_ID,
 } from '@shumai/dtos'
 import {
+  KANBAN_STATUS_COLUMNS,
   getStatusLabel,
   getStatusColor,
   getStatusBadgeColor,
@@ -22,7 +23,7 @@ import {
 import { KanbanCard } from './kanban-card'
 import { KanbanHeader } from './kanban-header'
 import { KanbanColumn } from './kanban-column'
-import { KanbanBoard } from './kanban-board'
+import { KanbanBoard, getPointerActivationConstraints } from './kanban-board'
 import { KanbanGoalSidebar } from './kanban-goal-sidebar'
 import { KanbanCreateGoalDialog } from './kanban-create-goal-dialog'
 import { KanbanCreateTaskDialog } from './kanban-create-task-dialog'
@@ -71,7 +72,14 @@ vi.mock('@tanstack/react-router', () => ({
 // Mock @dnd-kit/dom
 vi.mock('@dnd-kit/dom', () => ({
   PointerActivationConstraints: {
-    Distance: vi.fn(),
+    Distance: vi.fn(function (this: Record<string, unknown>, options: unknown) {
+      this.kind = 'distance'
+      this.options = options
+    }),
+    Delay: vi.fn(function (this: Record<string, unknown>, options: unknown) {
+      this.kind = 'delay'
+      this.options = options
+    }),
   },
 }))
 
@@ -1006,6 +1014,87 @@ describe('Kanban UI Unit & Component Tests', () => {
       // When isLast is true, expands drop area with -bottom-6
       rerender(<KanbanCard task={mockTask} onClick={vi.fn()} isLast={true} />)
       expect(container.querySelector('.-bottom-6')).toBeDefined()
+    })
+  })
+
+  describe('Kanban board on small screens', () => {
+    it('delays touch drags so horizontal swipes scroll the board, and keeps the distance rule for a mouse', () => {
+      const [touchConstraint] = getPointerActivationConstraints({
+        pointerType: 'touch',
+      }) as unknown as Record<string, unknown>[]
+      const [mouseConstraint] = getPointerActivationConstraints({
+        pointerType: 'mouse',
+      }) as unknown as Record<string, unknown>[]
+
+      expect(touchConstraint.kind).toBe('delay')
+      expect(touchConstraint.options).toEqual({ value: 250, tolerance: 5 })
+      expect(mouseConstraint.kind).toBe('distance')
+      expect(mouseConstraint.options).toEqual({ value: 8 })
+    })
+
+    it('renders a status chip per column with its task count and scrolls that column into view', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(client.api.teams[':teamId'].kanban.tasks.$get as any) = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [], pageInfo: { total: 4, hasNextPage: false } }),
+      })
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+
+      render(
+        <KanbanBoard
+          teamId="team-1"
+          selectedGoalId={null}
+          scope="team"
+          onTaskClick={vi.fn()}
+          onCreateTaskInColumn={vi.fn()}
+        />,
+        { wrapper: createWrapper() },
+      )
+
+      const chips = screen.getByRole('toolbar')
+      expect(chips.querySelectorAll('button')).toHaveLength(KANBAN_STATUS_COLUMNS.length)
+
+      await waitFor(() => {
+        expect(chips.textContent).toContain('4')
+      })
+
+      fireEvent.click(chips.querySelectorAll('button')[2])
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      })
+    })
+
+    it('starts the goals sidebar collapsed on phone widths', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ;(client.api.teams[':teamId'].kanban.goals.$get as any) = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [] }),
+      })
+      const matchMedia = vi.fn().mockReturnValue({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+      vi.stubGlobal('matchMedia', matchMedia)
+
+      render(
+        <KanbanGoalSidebar
+          teamId="team-1"
+          selectedGoalId={null}
+          onSelectGoal={vi.fn()}
+          isOwnerOrEditor={true}
+        />,
+        { wrapper: createWrapper() },
+      )
+
+      expect(matchMedia).toHaveBeenCalledWith('(max-width: 767px)')
+      await waitFor(() => {
+        expect(screen.queryByText(/All Tasks|所有任务/i)).toBeNull()
+      })
+      vi.unstubAllGlobals()
     })
   })
 })

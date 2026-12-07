@@ -1484,6 +1484,7 @@
   "quota_tool_hint": "选择特定的智能体工具以配置其配额限制",
   "kanban": "看板",
   "kanban_board": "看板",
+  "kanban_status_columns": "状态列",
   "goals": "目标",
   "all_tasks": "所有任务",
   "team_tasks": "团队任务",

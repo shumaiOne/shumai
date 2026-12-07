@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **kanban**: Use the task board comfortably on a phone. Columns now fill the screen one at a time and snap into place as you swipe, a row of status chips shows each column's task count and jumps straight to it, dragging a card starts after a short hold so swiping scrolls instead of moving cards, and the goals sidebar starts collapsed.
+
 ### Fixed
 
 ### Changed

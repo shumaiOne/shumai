@@ -53,7 +53,11 @@ export function KanbanGoalSidebar({
   const [isCreateGoalOpen, setIsCreateGoalOpen] = useState(false)
   const [goalToEdit, setGoalToEdit] = useState<KanbanGoalInfo | null>(null)
   const [goalToDelete, setGoalToDelete] = useState<KanbanGoalInfo | null>(null)
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  // Start collapsed on phones so the board gets the full width.
+  const [isCollapsed, setIsCollapsed] = useState(
+    () =>
+      typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches === true,
+  )
 
   const { data: goalsData, isLoading } = useQuery({
     queryKey: ['teams', teamId, 'kanban', 'goals'],
