@@ -28,6 +28,7 @@ import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { m } from '@/ui/paraglide/messages.js'
 import { getViewerForFile } from '@/ui/components/viewers/registry'
+import { startFileDownload } from '@/ui/lib/download'
 
 interface FileViewerRightSidebarProps {
   teamId: string
@@ -125,12 +126,7 @@ export function FileViewerRightSidebar({
 
       const blob = await res.blob()
       const downloadUrl = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = downloadUrl
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      startFileDownload(downloadUrl, filename)
       window.URL.revokeObjectURL(downloadUrl)
     } catch (error) {
       console.error('Failed to export comments:', error)

@@ -8,6 +8,7 @@ import type { Annotation } from '@/ui/types'
 import type { AssetInfo } from '@shumai/dtos'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { ComparePaneHandle, PaneReportedState } from '../../compare/types'
+import { startFileDownload } from '@/ui/lib/download'
 
 interface CompareImagePaneProps {
   file: AssetInfo
@@ -125,12 +126,7 @@ export const CompareImagePane = forwardRef<ComparePaneHandle, CompareImagePanePr
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url)
       } catch {
         // silently fail
       }

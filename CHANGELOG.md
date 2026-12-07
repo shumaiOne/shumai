@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **webui**: Fix downloads from the file viewer taking over the window when Shumai is installed as an app on a phone, leaving no way back; the file now opens in a separate window
+
 ### Changed
 
 ## [0.7.3] - 2026-12-06

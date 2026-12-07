@@ -16,6 +16,7 @@ import {
   TOTAL_FRAMES,
   FRAME_DURATION,
 } from './utils'
+import { startFileDownload } from '@/ui/lib/download'
 
 export const ModelViewer = React.forwardRef<MediaController, FileViewerProps>(
   (
@@ -72,12 +73,7 @@ export const ModelViewer = React.forwardRef<MediaController, FileViewerProps>(
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = data.name || 'model.glb'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url, data.name || 'model.glb')
       } catch {
         // fail silently
       }

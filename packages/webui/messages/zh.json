@@ -1849,5 +1849,7 @@
   "transcript_edit_segment": "编辑片段文本",
   "transcript_save_failed": "无法保存此片段。",
   "transcript_empty_title": "暂无转录",
-  "transcript_empty_description": "生成转录后，即可阅读、搜索并跳转到视频对应位置。"
+  "transcript_empty_description": "生成转录后，即可阅读、搜索并跳转到视频对应位置。",
+  "open_file": "打开文件",
+  "download_opens_in_new_window": "该文件将在单独的窗口中打开。关闭该窗口即可返回。"
 }

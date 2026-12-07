@@ -53,6 +53,7 @@ import { ManageVersionsDialog } from './manage-versions-dialog'
 import { AssetLinkedTasksDialog } from './kanban/asset-linked-tasks-dialog'
 import { getVideoResolutionLabel } from '@/ui/lib/media'
 import { useArchiveConfig } from '@/ui/hooks/use-archive-config'
+import { startFileDownload } from '@/ui/lib/download'
 
 interface BreadcrumbNavProps {
   teamId: string
@@ -213,12 +214,7 @@ export function BreadcrumbNav({
           })
       if (!res.ok) return
       const { url } = await res.json()
-      const link = document.createElement('a')
-      link.href = url
-      link.download = ''
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      startFileDownload(url)
     } catch {
       // silently fail
     }

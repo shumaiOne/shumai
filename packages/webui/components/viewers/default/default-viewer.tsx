@@ -4,6 +4,7 @@ import { m } from '@/ui/paraglide/messages.js'
 import { Download, AlertCircle } from 'lucide-react'
 import React, { useImperativeHandle } from 'react'
 import { FileViewerProps, MediaController } from '../types'
+import { startFileDownload } from '@/ui/lib/download'
 
 export const DefaultViewer = React.forwardRef<MediaController, FileViewerProps>(
   ({ file, shareId, children, allowDownload = true }, ref) => {
@@ -25,12 +26,7 @@ export const DefaultViewer = React.forwardRef<MediaController, FileViewerProps>(
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url)
       } catch {
         // silently fail
       }

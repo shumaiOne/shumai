@@ -10,6 +10,7 @@ import { useAnnotationStore } from '@/ui/stores/annotation-store'
 import { FileViewerProps, MediaController } from '../types'
 import { centeredPan, fitScale, isZoomed, zoomAtPoint } from '../pan-zoom'
 import { usePanZoomGestures } from '../use-pan-zoom'
+import { startFileDownload } from '@/ui/lib/download'
 
 export const ImageViewer = React.forwardRef<MediaController, FileViewerProps>(
   ({ file, annotations, shareId, children, allowDownload }, ref) => {
@@ -113,12 +114,7 @@ export const ImageViewer = React.forwardRef<MediaController, FileViewerProps>(
             })
         if (!res.ok) return
         const { url } = await res.json()
-        const link = document.createElement('a')
-        link.href = url
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        startFileDownload(url)
       } catch {
         // silently fail
       }

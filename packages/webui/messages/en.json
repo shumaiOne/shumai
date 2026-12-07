@@ -1849,5 +1849,7 @@
   "transcript_edit_segment": "Edit segment text",
   "transcript_save_failed": "Could not save this segment.",
   "transcript_empty_title": "No transcript yet",
-  "transcript_empty_description": "Generate a transcript to read, search, and jump through this video."
+  "transcript_empty_description": "Generate a transcript to read, search, and jump through this video.",
+  "open_file": "Open file",
+  "download_opens_in_new_window": "The file opens in a separate window. Close that window to come back here."
 }

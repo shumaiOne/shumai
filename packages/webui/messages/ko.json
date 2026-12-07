@@ -1779,5 +1779,7 @@
   "transcript_edit_segment": "구간 텍스트 편집",
   "transcript_save_failed": "이 구간을 저장할 수 없습니다.",
   "transcript_empty_title": "아직 전사가 없습니다",
-  "transcript_empty_description": "전사를 생성하여 동영상 내용을 읽고 검색하며 원하는 위치로 이동하세요."
+  "transcript_empty_description": "전사를 생성하여 동영상 내용을 읽고 검색하며 원하는 위치로 이동하세요.",
+  "open_file": "파일 열기",
+  "download_opens_in_new_window": "파일이 별도의 창에서 열립니다. 해당 창을 닫으면 돌아올 수 있습니다."
 }
