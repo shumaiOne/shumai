@@ -576,7 +576,7 @@ export const MessageCard: React.FC<MessageCardProps> = ({
                   <Markdown>{preprocessMarkdown(message.message!)}</Markdown>
                 </div>
               ) : (
-                <div className="text-sm leading-[1.8] whitespace-pre-wrap break-words text-wrap break-all">
+                <div className="text-sm leading-[1.8] whitespace-pre-wrap text-wrap wrap-anywhere">
                   {renderFormattedMessage(message.message!)}
                 </div>
               )}

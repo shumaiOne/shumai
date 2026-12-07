@@ -5,6 +5,7 @@ import { usePermissions } from '@/ui/hooks/use-permissions'
 import { useServerFeatures } from '@/ui/hooks/use-server-features'
 import { useTranscriptionJobs } from '@/ui/hooks/use-transcription-jobs'
 import { getTranscriptVideo } from '@/ui/lib/transcript'
+import { isCoarsePointer, resolveTapAction } from '@/ui/lib/selection-utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { useUploadStore } from '@/ui/stores/upload'
 import { uploadFilesWithUppy } from '@/ui/lib/uploader'
@@ -140,6 +141,26 @@ export function MobileFileBrowser({
   )
   const fileInputRef = useRef<HTMLInputElement>(null)
   const folderInputRef = useRef<HTMLInputElement>(null)
+
+  const handleCardSelect = (
+    item: AssetInfo,
+    event: React.MouseEvent,
+    meta?: { isCheckbox?: boolean },
+  ) => {
+    const action = resolveTapAction({
+      event,
+      meta,
+      selectedCount: selectedIds.size,
+      isTouch: isCoarsePointer(),
+    })
+    if (action === 'open') {
+      onItemDoubleClick(item)
+    } else if (action === 'toggle') {
+      onItemSelect(item, event, { isCheckbox: true })
+    } else {
+      onItemSelect(item, event, meta)
+    }
+  }
 
   const [foldersExpanded, setFoldersExpanded] = useState(true)
   const [filesExpanded, setFilesExpanded] = useState(true)
@@ -520,7 +541,7 @@ export function MobileFileBrowser({
                         isSelected={selectedItem?.id === folder.id}
                         isChecked={selectedIds.has(folder.id!)}
                         isEditing={editingItemId === folder.id}
-                        onSelect={onItemSelect}
+                        onSelect={handleCardSelect}
                         onDoubleClick={onItemDoubleClick}
                         onContextMenu={() => {}}
                         onDragStart={() => {}}
@@ -587,7 +608,7 @@ export function MobileFileBrowser({
                         isSelected={selectedItem?.id === file.id}
                         isChecked={selectedIds.has(file.id!)}
                         isEditing={editingItemId === file.id}
-                        onSelect={onItemSelect}
+                        onSelect={handleCardSelect}
                         onDoubleClick={onItemDoubleClick}
                         onContextMenu={() => {}}
                         onDragStart={() => {}}
