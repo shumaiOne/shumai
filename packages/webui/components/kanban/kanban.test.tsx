@@ -567,7 +567,7 @@ describe('Kanban UI Unit & Component Tests', () => {
         </QueryClientProvider>,
       )
 
-      expect(screen.getByText(/To Do|待办/i)).toBeDefined()
+      expect(screen.getByRole('heading', { name: /To Do|待办/i })).toBeDefined()
     })
 
     it('renders reorder drop zones for drag-and-drop ordering', () => {
@@ -638,7 +638,7 @@ describe('Kanban UI Unit & Component Tests', () => {
           />
         </QueryClientProvider>,
       )
-      expect(screen.getByText(/To Do|待办/i)).toBeDefined()
+      expect(screen.getByRole('heading', { name: /To Do|待办/i })).toBeDefined()
     })
   })
 
