@@ -1426,6 +1426,7 @@
   "quota_tool_hint": "할당량 한도를 설정할 에이전트 도구를 선택하세요",
   "kanban": "칸반",
   "kanban_board": "칸반 보드",
+  "kanban_status_columns": "상태 열",
   "goals": "목표",
   "all_tasks": "모든 작업",
   "team_tasks": "팀 작업",

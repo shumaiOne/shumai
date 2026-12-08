@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DragDropProvider, KeyboardSensor, PointerSensor, type DragEndEvent } from '@dnd-kit/react'
 import { PointerActivationConstraints } from '@dnd-kit/dom'
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
@@ -17,8 +17,20 @@ import {
 } from '@/ui/components/ui/alert-dialog'
 import { Loader2 } from 'lucide-react'
 import { KanbanTaskStatus, type KanbanTaskInfo, type ListKanbanTasksResponse } from '@shumai/dtos'
-import { KANBAN_STATUS_COLUMNS } from './kanban-types'
+import { KANBAN_STATUS_COLUMNS, getStatusLabel } from './kanban-types'
 import { KanbanColumn } from './kanban-column'
+import { cn } from '@/ui/lib/utils'
+
+/**
+ * Touch drags start only after a short hold, so a horizontal swipe scrolls the board
+ * instead of picking up a card. Mouse and pen keep the 8 px distance threshold.
+ */
+export function getPointerActivationConstraints(event: Pick<PointerEvent, 'pointerType'>) {
+  if (event.pointerType === 'touch') {
+    return [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
+  }
+  return [new PointerActivationConstraints.Distance({ value: 8 })]
+}
 
 interface KanbanBoardProps {
   teamId: string
@@ -305,21 +317,99 @@ export function KanbanBoard({
     }
   }
 
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [columnTotals, setColumnTotals] = useState<Partial<Record<KanbanTaskStatus, number>>>({})
+  const [activeStatus, setActiveStatus] = useState<KanbanTaskStatus>(KANBAN_STATUS_COLUMNS[0])
+
+  const handleTotalChange = useCallback((status: KanbanTaskStatus, total: number) => {
+    setColumnTotals((prev) => (prev[status] === total ? prev : { ...prev, [status]: total }))
+  }, [])
+
+  const getColumnElements = () =>
+    Array.from(scrollRef.current?.querySelectorAll<HTMLElement>('[data-kanban-column]') ?? [])
+
+  const scrollToColumn = (status: KanbanTaskStatus) => {
+    const column = getColumnElements().find((el) => el.dataset.kanbanColumn === status)
+    column?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+  }
+
+  const scrollFrameRef = useRef<number | null>(null)
+  const handleBoardScroll = () => {
+    if (scrollFrameRef.current !== null) return
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      scrollFrameRef.current = null
+      const board = scrollRef.current
+      if (!board) return
+      const center = board.scrollLeft + board.clientWidth / 2
+      let closest: HTMLElement | undefined
+      for (const el of getColumnElements()) {
+        const distance = Math.abs(el.offsetLeft + el.offsetWidth / 2 - center)
+        if (
+          !closest ||
+          distance < Math.abs(closest.offsetLeft + closest.offsetWidth / 2 - center)
+        ) {
+          closest = el
+        }
+      }
+      if (closest) setActiveStatus(closest.dataset.kanbanColumn as KanbanTaskStatus)
+    })
+  }
+
+  useEffect(
+    () => () => {
+      if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current)
+    },
+    [],
+  )
+
   return (
     <DragDropProvider
       sensors={[
         PointerSensor.configure({
-          activationConstraints: [new PointerActivationConstraints.Distance({ value: 8 })],
+          activationConstraints: getPointerActivationConstraints,
         }),
         KeyboardSensor,
       ]}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden p-4 bg-background/50">
-        <div className="flex gap-4 h-full min-w-max pb-2">
+      {/* Phones: one column at a time; chips jump to a column and show its count */}
+      <div
+        role="toolbar"
+        aria-label={m.kanban_status_columns()}
+        className="md:hidden flex shrink-0 gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]"
+      >
+        {KANBAN_STATUS_COLUMNS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-current={activeStatus === status}
+            onClick={() => scrollToColumn(status)}
+            className={cn(
+              'flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border bg-card px-3.5 text-sm font-semibold transition-colors',
+              activeStatus === status
+                ? 'border-primary text-primary'
+                : 'border-border text-foreground',
+            )}
+          >
+            {getStatusLabel(status)}
+            {columnTotals[status] !== undefined && (
+              <span className="font-medium text-muted-foreground">{columnTotals[status]}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div
+        ref={scrollRef}
+        onScroll={handleBoardScroll}
+        className="@container flex-1 min-h-0 overflow-x-auto overflow-y-hidden p-4 bg-background/50 max-md:snap-x max-md:snap-mandatory max-md:px-0 max-md:pt-3"
+      >
+        <div className="flex gap-4 h-full min-w-max pb-2 max-md:px-[max(1rem,calc((100cqw-25rem)/2))]">
           {KANBAN_STATUS_COLUMNS.map((status) => (
             <KanbanColumn
               key={status}
+              onTotalChange={handleTotalChange}
+              className="max-md:w-[calc(100cqw-2rem)] max-md:max-w-100 max-md:snap-center max-md:snap-always"
               teamId={teamId}
               status={status}
               selectedGoalId={selectedGoalId}

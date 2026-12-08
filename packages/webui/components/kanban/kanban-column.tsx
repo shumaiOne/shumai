@@ -22,6 +22,9 @@ interface KanbanColumnProps {
   onTaskClick: (task: KanbanTaskInfo) => void
   onDeleteTask?: (task: KanbanTaskInfo) => void
   onCreateTaskInColumn: (status: KanbanTaskStatus) => void
+  /** Reports the column's total task count, e.g. for the phone status chips. */
+  onTotalChange?: (status: KanbanTaskStatus, total: number) => void
+  className?: string
 }
 
 export function KanbanColumn({
@@ -34,6 +37,8 @@ export function KanbanColumn({
   onTaskClick,
   onDeleteTask,
   onCreateTaskInColumn,
+  onTotalChange,
+  className,
 }: KanbanColumnProps) {
   const isOwnerOrEditor =
     currentUserRole?.toLowerCase() === 'owner' || currentUserRole?.toLowerCase() === 'editor'
@@ -102,12 +107,18 @@ export function KanbanColumn({
   const totalCount = data?.pages?.[0]?.pageInfo?.total ?? allTasks.length
   const statusColor = getStatusColor(status)
 
+  useEffect(() => {
+    if (data) onTotalChange?.(status, totalCount)
+  }, [data, status, totalCount, onTotalChange])
+
   return (
     <div
       ref={setDroppableRef}
+      data-kanban-column={status}
       className={cn(
         'flex flex-col h-full max-h-full w-80 md:w-84 shrink-0 rounded-xl bg-card/60 border border-border/70 shadow-xs transition-colors duration-200 overflow-hidden select-none',
         isOverThisColumn && 'ring-2 ring-primary/60 bg-primary/[0.03] border-primary/40',
+        className,
       )}
     >
       {/* Column Header */}
