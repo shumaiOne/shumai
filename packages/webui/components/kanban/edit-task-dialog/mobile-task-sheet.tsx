@@ -70,7 +70,7 @@ export function MobileTaskSheet({
         }}
       >
         <SheetHeader className="flex-row items-center gap-2 shrink-0 border-b border-border/70 bg-card/80 px-4 py-2 group-data-[compact=true]/task-sheet:py-1">
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <SheetTitle className="truncate text-base leading-tight">{title}</SheetTitle>
             <div className="flex flex-wrap gap-1.5 empty:hidden group-data-[compact=true]/task-sheet:hidden">
               {badges}
