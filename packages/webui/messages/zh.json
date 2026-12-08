@@ -1505,6 +1505,7 @@
   "create_task": "创建任务",
   "new_task": "新建任务",
   "edit_task": "编辑任务",
+  "kanban_task_details_tab": "详情",
   "task_title": "任务标题",
   "task_title_placeholder": "需要完成什么任务？",
   "task_description": "任务描述",

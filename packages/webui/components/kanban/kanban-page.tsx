@@ -112,17 +112,15 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
       </div>
 
       {/* Edit Task Dialog */}
-      {editingTaskId && (
-        <EditTaskDialog
-          teamId={teamId}
-          taskId={editingTaskId}
-          isOpen={!!editingTaskId}
-          onClose={() => setEditingTaskId(null)}
-          canEdit={isOwnerOrEditor}
-          currentUserId={me?.id}
-          currentUserRole={me?.role}
-        />
-      )}
+      <EditTaskDialog
+        teamId={teamId}
+        taskId={editingTaskId}
+        isOpen={!!editingTaskId}
+        onClose={() => setEditingTaskId(null)}
+        canEdit={isOwnerOrEditor}
+        currentUserId={me?.id}
+        currentUserRole={me?.role}
+      />
 
       {/* Create Task Dialog */}
       {isCreateTaskOpen && (

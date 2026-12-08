@@ -1505,6 +1505,7 @@
   "create_task": "Create Task",
   "new_task": "New Task",
   "edit_task": "Edit Task",
+  "kanban_task_details_tab": "Details",
   "task_title": "Task Title",
   "task_title_placeholder": "What needs to be done?",
   "task_description": "Description",

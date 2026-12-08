@@ -6,6 +6,7 @@ import { m } from '@/ui/paraglide/messages.js'
 import { toast } from 'sonner'
 import { Button } from '@/ui/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/ui/components/ui/avatar'
+import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { formatSize } from '@/ui/lib/format'
 import { useMemberStore, type MemberInfo } from '@/ui/stores/members'
 import type {
@@ -247,7 +248,7 @@ export function TaskCommentInput({ teamId, onSendMessage, isSubmitting }: TaskCo
   }
 
   return (
-    <div className="relative flex flex-col w-full border border-border focus-within:border-foreground/40 bg-card rounded-2xl p-2.5 shadow-2xs transition-all">
+    <div className="relative flex flex-col w-full border border-border focus-within:border-foreground/40 bg-card rounded-2xl p-2.5 shadow-2xs transition-all group-data-[compact=true]/task-sheet:grid group-data-[compact=true]/task-sheet:grid-cols-[minmax(0,1fr)_auto] group-data-[compact=true]/task-sheet:items-center group-data-[compact=true]/task-sheet:gap-x-1 group-data-[compact=true]/task-sheet:p-1">
       {/* Mention Popup */}
       {showMentionList && filteredMembers.length > 0 && (
         <div
@@ -279,38 +280,43 @@ export function TaskCommentInput({ teamId, onSendMessage, isSubmitting }: TaskCo
 
       {/* Uploading / Attached Files Preview */}
       {uploadingFiles.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pb-2 mb-1.5 border-b border-border/50">
-          {uploadingFiles.map((uf) => {
-            const isImage = uf.file.type.startsWith('image/')
-            return (
-              <div
-                key={uf.id}
-                className="flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-muted/60 border border-border text-xs max-w-[200px]"
-              >
-                {uf.isUploading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
-                ) : isImage ? (
-                  <ImageIcon className="w-3.5 h-3.5 text-primary shrink-0" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                )}
-                <div className="min-w-0 flex-1 truncate">
-                  <span className="truncate block font-medium text-[11px]">{uf.file.name}</span>
-                  <span className="text-[9px] text-muted-foreground font-mono">
-                    {formatSize(uf.file.size)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeFile(uf.id)}
-                  className="p-0.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
+        <ScrollArea
+          className="mb-1.5 border-b border-border/50 group-data-[compact=true]/task-sheet:col-span-2 group-data-[compact=true]/task-sheet:mb-0"
+          viewportProps={{ className: 'group-data-[compact=true]/task-sheet:max-h-6' }}
+        >
+          <div className="flex flex-wrap gap-1.5 pb-2 group-data-[compact=true]/task-sheet:pb-0">
+            {uploadingFiles.map((uf) => {
+              const isImage = uf.file.type.startsWith('image/')
+              return (
+                <div
+                  key={uf.id}
+                  className="flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-muted/60 border border-border text-xs max-w-[200px]"
                 >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
+                  {uf.isUploading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
+                  ) : isImage ? (
+                    <ImageIcon className="w-3.5 h-3.5 text-primary shrink-0" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1 truncate">
+                    <span className="truncate block font-medium text-[11px]">{uf.file.name}</span>
+                    <span className="text-[9px] text-muted-foreground font-mono">
+                      {formatSize(uf.file.size)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeFile(uf.id)}
+                    className="p-0.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </ScrollArea>
       )}
 
       {/* Text Area */}
@@ -321,11 +327,11 @@ export function TaskCommentInput({ teamId, onSendMessage, isSubmitting }: TaskCo
         onKeyDown={handleKeyDown}
         placeholder={m.comment_placeholder()}
         rows={1}
-        className="w-full min-h-[44px] max-h-[160px] bg-transparent border-0 focus:outline-hidden focus-visible:ring-0 resize-none text-xs text-foreground placeholder:text-muted-foreground/70 p-1 font-sans leading-relaxed"
+        className="w-full min-h-[44px] max-h-[160px] bg-transparent border-0 focus:outline-hidden focus-visible:ring-0 resize-none text-base md:text-xs text-foreground placeholder:text-muted-foreground/70 p-1 font-sans leading-relaxed group-data-[compact=true]/task-sheet:max-h-11"
       />
 
       {/* Footer Controls: Attachment Button + Send Button */}
-      <div className="flex items-center justify-between pt-1 mt-1 border-t border-border/40">
+      <div className="flex items-center justify-between pt-1 mt-1 border-t border-border/40 group-data-[compact=true]/task-sheet:mt-0 group-data-[compact=true]/task-sheet:gap-1 group-data-[compact=true]/task-sheet:border-t-0 group-data-[compact=true]/task-sheet:pt-0">
         <div className="flex items-center gap-1">
           <input
             ref={fileInputRef}
@@ -345,7 +351,7 @@ export function TaskCommentInput({ teamId, onSendMessage, isSubmitting }: TaskCo
           >
             <Paperclip className="w-3.5 h-3.5" />
           </Button>
-          <span className="text-[10px] text-muted-foreground/60 hidden sm:inline pl-1">
+          <span className="text-[10px] text-muted-foreground/60 hidden sm:inline pl-1 group-data-[compact=true]/task-sheet:hidden">
             Cmd+Enter to send
           </span>
         </div>

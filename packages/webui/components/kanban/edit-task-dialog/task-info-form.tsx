@@ -78,11 +78,12 @@ export function TaskInfoForm({
   const [targetFolderName, setTargetFolderName] = useState<string | null>(null)
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingText = useRef<{ title?: string; description?: string }>({})
 
-  // Sync with prop changes if task id changed
+  // Keep local edits while another task update refreshes the form data.
   useEffect(() => {
-    setTitle(task.title)
-    setDescription(task.description || '')
+    if (pendingText.current.title === undefined) setTitle(task.title)
+    if (pendingText.current.description === undefined) setDescription(task.description || '')
   }, [task.id, task.title, task.description])
 
   // Queries for selectors
@@ -192,17 +193,21 @@ export function TaskInfoForm({
   const handleTextChange = (field: 'title' | 'description', value: string) => {
     if (field === 'title') setTitle(value)
     if (field === 'description') setDescription(value)
+    pendingText.current[field] = value
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current)
     }
 
     debounceTimerRef.current = setTimeout(() => {
-      if (field === 'title' && value.trim() && value.trim() !== task.title) {
-        updateTask({ title: value.trim() })
-      } else if (field === 'description' && value !== (task.description || '')) {
-        updateTask({ description: value.trim() || null })
+      const { title, description } = pendingText.current
+      pendingText.current = {}
+      const patch: UpdateKanbanTaskRequest = {}
+      if (title?.trim() && title.trim() !== task.title) patch.title = title.trim()
+      if (description !== undefined && description !== (task.description || '')) {
+        patch.description = description.trim() || null
       }
+      if (patch.title !== undefined || patch.description !== undefined) updateTask(patch)
     }, 600)
   }
 
@@ -251,7 +256,7 @@ export function TaskInfoForm({
             onChange={(e) => handleTextChange('description', e.target.value)}
             disabled={!canEdit}
             rows={5}
-            className="text-xs leading-relaxed bg-background"
+            className="text-base md:text-xs leading-relaxed bg-background"
             placeholder={m.task_description_placeholder()}
           />
         </div>
