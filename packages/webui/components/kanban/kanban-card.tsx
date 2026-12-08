@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/ui/components/ui/dropdown-menu'
 import { KanbanTaskStatus, type KanbanTaskInfo } from '@shumai/dtos'
-import { getPriorityBadgeColor, getPriorityLabel } from './kanban-types'
+import { canChangeTaskStatus, getPriorityBadgeColor, getPriorityLabel } from './kanban-types'
 import {
   Bot,
   Calendar,
@@ -52,11 +52,9 @@ export function KanbanCard({
   const isDraggingAny = !!source
 
   const isOwner = currentUserRole?.toLowerCase() === 'owner'
-  const isEditor = currentUserRole?.toLowerCase() === 'editor'
   const isCreator = !!currentUserId && task.creator?.id === currentUserId
-  const isReporter = task.reporter?.id === currentUserId || isCreator
-  const isAssignee = task.assignee?.id === currentUserId
-  const canChangeStatus = isOwner || isEditor || isReporter || isAssignee
+  const isReporter = (!!currentUserId && task.reporter?.id === currentUserId) || isCreator
+  const canChangeStatus = canChangeTaskStatus(task, currentUserId, currentUserRole)
   const canDelete = isCreator || isOwner || isReporter
   const isDragDisabled = disabled || !canChangeStatus
 

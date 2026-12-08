@@ -18,9 +18,10 @@ import {
   type KanbanTaskInfo,
   type ListKanbanTasksResponse,
 } from '@shumai/dtos'
-import { client } from '@/ui/api/client'
 import { useMoveKanbanTask } from '../use-move-kanban-task'
 import { TaskInfoForm } from './task-info-form'
+
+const mockPatchTask = vi.fn()
 
 // Replace the Radix Select with a native <select> so options can be chosen in happy-dom.
 vi.mock('@/ui/components/ui/select', async () => {
@@ -79,7 +80,7 @@ vi.mock('@/ui/api/client', () => ({
             },
             tasks: {
               ':taskId': {
-                $patch: vi.fn(),
+                $patch: (...args: unknown[]) => mockPatchTask(...args),
               },
             },
           },
@@ -127,12 +128,14 @@ const baseTask: KanbanTaskInfo = {
   updatedAt: '2026-08-20T00:00:00.000Z',
 }
 
-const taskDetail = {
+const taskDetail: KanbanTaskDetail = {
   ...baseTask,
   dependencies: [],
   dependents: [],
   assets: [],
-} as unknown as KanbanTaskDetail
+  comments: [],
+  events: [],
+}
 
 function makeColumnPage(tasks: KanbanTaskInfo[]): InfiniteData<ListKanbanTasksResponse> {
   return {
@@ -156,10 +159,9 @@ function createQueryClient() {
 }
 
 function mockPatch(impl: () => Promise<unknown>) {
-  const fn = vi.fn().mockImplementation(impl)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- overriding a mocked RPC method
-  ;(client.api.teams[':teamId'].kanban.tasks[':taskId'].$patch as any) = fn
-  return fn
+  mockPatchTask.mockReset()
+  mockPatchTask.mockImplementation(impl)
+  return mockPatchTask
 }
 
 function getStatusSelect() {
@@ -248,6 +250,38 @@ describe('TaskInfoForm status field', () => {
     )
 
     expect(getStatusSelect().disabled).toBe(false)
+  })
+
+  it('disables the status select while a status move is in flight', async () => {
+    let resolvePatch: (value: unknown) => void = () => {}
+    mockPatch(
+      () =>
+        new Promise((resolve) => {
+          resolvePatch = resolve
+        }),
+    )
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <TaskInfoForm teamId={TEAM_ID} task={taskDetail} canEdit />
+      </QueryClientProvider>,
+    )
+
+    const select = getStatusSelect()
+    expect(select.disabled).toBe(false)
+
+    fireEvent.change(select, { target: { value: KanbanTaskStatus.IN_PROGRESS } })
+
+    await waitFor(() => expect(getStatusSelect().disabled).toBe(true))
+
+    await act(async () => {
+      resolvePatch({
+        ok: true,
+        json: async () => ({ ...baseTask, status: KanbanTaskStatus.IN_PROGRESS }),
+      })
+    })
+
+    await waitFor(() => expect(getStatusSelect().disabled).toBe(false))
   })
 })
 

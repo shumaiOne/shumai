@@ -278,7 +278,7 @@ export function TaskInfoForm({
             <Select
               value={task.status}
               onValueChange={(val) => handleStatusChange(val as KanbanTaskStatus)}
-              disabled={!canEditStatus}
+              disabled={!canEditStatus || isMoving}
             >
               <SelectTrigger className="w-full h-8 text-xs bg-background">
                 <SelectValue />

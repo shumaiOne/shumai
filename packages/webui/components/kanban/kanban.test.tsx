@@ -280,6 +280,16 @@ describe('Kanban UI Unit & Component Tests', () => {
         />,
       )
       expect(container.querySelector('button')).toBeNull()
+
+      // Unknown currentUserId must not match a null reporter
+      rerender(
+        <KanbanCard
+          task={{ ...mockManualTask, reporter: null, assignee: null }}
+          onClick={vi.fn()}
+          onDelete={onDelete}
+        />,
+      )
+      expect(container.querySelector('button')).toBeNull()
     })
 
     it('enforces card drag permission: enabled for owner, editor, reporter, or assignee; disabled for unassigned reviewers', () => {
@@ -349,6 +359,19 @@ describe('Kanban UI Unit & Component Tests', () => {
           onClick={vi.fn()}
           currentUserRole="reviewer"
           currentUserId="stranger-user"
+        />,
+      )
+      expect(mockUseDraggable).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }))
+
+      // 5. Disabled when currentUserId is undefined even if reporter and assignee are null
+      render(
+        <KanbanCard
+          task={{
+            ...mockManualTask,
+            reporter: null,
+            assignee: null,
+          }}
+          onClick={vi.fn()}
         />,
       )
       expect(mockUseDraggable).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }))
