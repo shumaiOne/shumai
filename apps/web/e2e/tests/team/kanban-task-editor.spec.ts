@@ -1,4 +1,19 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '../../fixtures'
+
+async function setKeyboardViewport(page: Page, bounds?: { height: number; offsetTop: number }) {
+  await page.evaluate((bounds) => {
+    const viewport = window.visualViewport!
+    if (bounds) {
+      Object.defineProperty(viewport, 'height', { configurable: true, value: bounds.height })
+      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: bounds.offsetTop })
+    } else {
+      Reflect.deleteProperty(viewport, 'height')
+      Reflect.deleteProperty(viewport, 'offsetTop')
+    }
+    viewport.dispatchEvent(new Event('resize'))
+  }, bounds)
+}
 
 test('phone task editor preserves edits and comment drafts across tabs', async ({ owner }) => {
   const { page, context, teamId } = owner
@@ -12,7 +27,7 @@ test('phone task editor preserves edits and comment drafts across tabs', async (
   await page.setViewportSize({ width: 390, height: 640 })
   await page.goto(`/teams/${teamId}/kanban`)
   const card = page.getByRole('button', { name: title, exact: true })
-  await card.click()
+  await card.press('Enter')
 
   const editor = page.getByRole('dialog', { name: new RegExp(title) })
   const details = editor.getByRole('tab', { name: 'Details' })
@@ -61,12 +76,7 @@ test('phone task editor preserves edits and comment drafts across tabs', async (
 
   // Emulate the visible area left by a phone keyboard without resizing the layout viewport.
   await composer.focus()
-  await page.evaluate(() => {
-    const viewport = window.visualViewport!
-    Object.defineProperty(viewport, 'height', { configurable: true, value: 215 })
-    Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 10 })
-    viewport.dispatchEvent(new Event('resize'))
-  })
+  await setKeyboardViewport(page, { height: 215, offsetTop: 10 })
   const send = editor.getByRole('button', { name: 'Send comment' })
   await expect
     .poll(() =>
@@ -81,12 +91,7 @@ test('phone task editor preserves edits and comment drafts across tabs', async (
     )
     .toBe(true)
   await send.click()
-  await page.evaluate(() => {
-    const viewport = window.visualViewport!
-    Reflect.deleteProperty(viewport, 'height')
-    Reflect.deleteProperty(viewport, 'offsetTop')
-    viewport.dispatchEvent(new Event('resize'))
-  })
+  await setKeyboardViewport(page)
   await expect(editor.getByText(firstLine, { exact: false })).toBeVisible()
 
   await editor.getByRole('button', { name: 'Close' }).click()
@@ -107,6 +112,72 @@ test('phone task editor preserves edits and comment drafts across tabs', async (
   await expect(details).toHaveCount(0)
   await expect(description).toHaveValue(updatedDescription)
   await expect(editor.getByText(firstLine, { exact: false })).toBeVisible()
+})
+
+test('a long task description stays editable above the phone keyboard', async ({ owner }) => {
+  const { page, context, teamId } = owner
+  const title = 'Review the task description on a phone'
+  const descriptionText = Array<string>(15).fill('Notes from the design review.').join('\n')
+  const response = await context.request.post(`/api/teams/${teamId}/kanban/tasks`, {
+    data: { title, description: descriptionText },
+  })
+  await expect(response).toBeOK()
+  const { id } = (await response.json()) as { id: string }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/teams/${teamId}/kanban`)
+  await page.getByRole('button', { name: title, exact: true }).click()
+
+  const editor = page.getByRole('dialog', { name: title })
+  const description = editor.getByRole('textbox', { name: 'Description' })
+  await description.evaluate((element) => element.focus({ preventScroll: true }))
+
+  for (const keyboardViewport of [
+    { height: 288, offsetTop: 84 },
+    { height: 150, offsetTop: 104 },
+  ]) {
+    await setKeyboardViewport(page, keyboardViewport)
+    await expect(async () => {
+      const { topSpace, bottomSpace, textOverflow } = await description.evaluate(
+        (field, { height, offsetTop }) => {
+          const bounds = field.getBoundingClientRect()
+          const scrollArea = field.closest('[data-slot="scroll-area-viewport"]')!
+          const scrollBounds = scrollArea.getBoundingClientRect()
+          return {
+            topSpace: bounds.top - Math.max(offsetTop, scrollBounds.top),
+            bottomSpace: Math.min(offsetTop + height, scrollBounds.bottom) - bounds.bottom,
+            textOverflow: field.scrollHeight - field.clientHeight,
+          }
+        },
+        keyboardViewport,
+      )
+      expect(topSpace).toBeGreaterThanOrEqual(-1)
+      expect(bottomSpace).toBeGreaterThanOrEqual(-1)
+      expect(textOverflow).toBeGreaterThan(0)
+    }).toPass({ timeout: 5000 })
+  }
+  await expect(description).toBeFocused()
+  await expect(editor.getByRole('tab', { name: 'Details' })).toBeVisible()
+
+  const saved = page.waitForResponse(
+    (result) =>
+      result.url().endsWith(`/api/teams/${teamId}/kanban/tasks/${id}`) &&
+      result.request().method() === 'PATCH',
+  )
+  await description.press('End')
+  await page.keyboard.insertText(' Updated on mobile.')
+  expect((await saved).ok()).toBe(true)
+  await expect(description).toBeFocused()
+  await expect(description).toHaveValue(new RegExp('Updated on mobile\\.'))
+
+  await description.blur()
+  await setKeyboardViewport(page)
+  await expect
+    .poll(async () => {
+      const bounds = await editor.boundingBox()
+      return bounds && Math.round(bounds.y + bounds.height) === 844
+    })
+    .toBe(true)
 })
 
 test('a linked task opens in the phone sheet above the asset dialog', async ({ file }) => {

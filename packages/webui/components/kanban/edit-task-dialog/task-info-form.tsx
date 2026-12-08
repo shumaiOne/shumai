@@ -214,10 +214,13 @@ export function TaskInfoForm({
   const isAgentic = task.isAgentTask
 
   return (
-    <ScrollArea className="h-full p-5">
+    <ScrollArea
+      className="h-full p-5 group-data-[keyboard-open]/task-sheet:px-4 group-data-[keyboard-open]/task-sheet:py-1"
+      viewportProps={{ className: 'group-data-[keyboard-open]/task-sheet:overscroll-y-contain' }}
+    >
       <div className="space-y-6 w-full pr-3">
         {/* Title Input */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" data-task-text-field>
           <div className="flex items-center justify-between">
             <Label
               htmlFor="task-title"
@@ -243,7 +246,7 @@ export function TaskInfoForm({
         </div>
 
         {/* Description Textarea */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" data-task-text-field>
           <Label
             htmlFor="task-description"
             className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
@@ -256,7 +259,7 @@ export function TaskInfoForm({
             onChange={(e) => handleTextChange('description', e.target.value)}
             disabled={!canEdit}
             rows={5}
-            className="text-base md:text-xs leading-relaxed bg-background"
+            className="text-base md:text-xs leading-relaxed bg-background group-data-[keyboard-open]/task-sheet:h-[clamp(2.25rem,calc(100cqh-3.5rem),10rem)] group-data-[keyboard-open]/task-sheet:min-h-0 group-data-[keyboard-open]/task-sheet:field-sizing-fixed group-data-[keyboard-open]/task-sheet:resize-none group-data-[keyboard-open]/task-sheet:overscroll-y-contain group-data-[keyboard-open]/task-sheet:py-1"
             placeholder={m.task_description_placeholder()}
           />
         </div>

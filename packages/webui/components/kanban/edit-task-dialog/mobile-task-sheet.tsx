@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import type { KanbanTaskDetail } from '@shumai/dtos'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/ui/components/ui/sheet'
@@ -15,6 +15,28 @@ interface MobileTaskSheetProps {
   children: ReactNode
 }
 
+function revealTaskTextField(target: Element | null) {
+  if (!target?.matches('input, textarea')) return
+
+  const field = target.closest('[data-task-text-field]')
+  const viewport = field?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')
+  if (!field || !viewport) return
+
+  const fieldBounds = field.getBoundingClientRect()
+  const viewportBounds = viewport.getBoundingClientRect()
+  const bounds =
+    fieldBounds.height + 8 <= viewportBounds.height ? fieldBounds : target.getBoundingClientRect()
+  const inset = Math.min(4, Math.max(0, (viewportBounds.height - bounds.height) / 2))
+  const top = viewportBounds.top + inset
+  const bottom = viewportBounds.bottom - inset
+
+  if (bounds.top < top || bounds.height > viewportBounds.height) {
+    viewport.scrollTop += Math.floor(bounds.top - top)
+  } else if (bounds.bottom > bottom) {
+    viewport.scrollTop += Math.ceil(bounds.bottom - bottom)
+  }
+}
+
 export function MobileTaskSheet({
   isOpen,
   onClose,
@@ -22,6 +44,7 @@ export function MobileTaskSheet({
   badges,
   children,
 }: MobileTaskSheetProps) {
+  const sheet = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const [keyboardBounds, setKeyboardBounds] = useState<{ height: number; bottom: number }>()
@@ -31,32 +54,58 @@ export function MobileTaskSheet({
     if (!isOpen || !viewport) return
 
     // Mobile keyboards can shrink the visible viewport without resizing fixed elements.
+    let frame = 0
     const updateBounds = () => {
-      const { height, offsetTop, scale } = viewport
-      setKeyboardBounds(
-        scale === 1 && height < window.innerHeight
-          ? { height: height * 0.94, bottom: Math.max(0, window.innerHeight - height - offsetTop) }
-          : undefined,
-      )
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const height = Math.round(viewport.height)
+        const layoutHeight = window.innerHeight
+        const nextBounds =
+          viewport.scale === 1 && height < layoutHeight
+            ? {
+                height: height - 8,
+                bottom: Math.max(
+                  0,
+                  Math.round(layoutHeight - viewport.height - viewport.offsetTop),
+                ),
+              }
+            : undefined
+        setKeyboardBounds((current) =>
+          current?.height === nextBounds?.height && current?.bottom === nextBounds?.bottom
+            ? current
+            : nextBounds,
+        )
+      })
     }
     updateBounds()
     viewport.addEventListener('resize', updateBounds)
     viewport.addEventListener('scroll', updateBounds)
     return () => {
+      cancelAnimationFrame(frame)
       viewport.removeEventListener('resize', updateBounds)
       viewport.removeEventListener('scroll', updateBounds)
     }
   }, [isOpen])
 
+  useLayoutEffect(() => {
+    const target = document.activeElement
+    if (keyboardBounds && sheet.current?.contains(target)) revealTaskTextField(target)
+  }, [keyboardBounds])
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
+        ref={sheet}
         side="bottom"
         showCloseButton={false}
         aria-describedby={undefined}
         data-compact={keyboardBounds && keyboardBounds.height < 320}
-        className="group/task-sheet h-[94dvh] gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)]"
+        data-keyboard-open={keyboardBounds ? '' : undefined}
+        className="group/task-sheet h-[94dvh] gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] data-[keyboard-open]:pb-0"
         style={keyboardBounds}
+        onFocusCapture={(event) => {
+          if (keyboardBounds) revealTaskTextField(event.target)
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           const activeElement = document.activeElement
@@ -64,6 +113,7 @@ export function MobileTaskSheet({
           closeButton.current?.focus({ preventScroll: true })
         }}
         onCloseAutoFocus={(event) => {
+          setKeyboardBounds(undefined)
           if (!opener.current?.isConnected) return
           event.preventDefault()
           opener.current.focus({ preventScroll: true })
@@ -109,7 +159,11 @@ export function MobileTaskTabs({ teamId, task, details }: MobileTaskTabsProps) {
         </TabsList>
       </div>
       {/* Keep the autosave and comment draft mounted across tab changes. */}
-      <TabsContent value="details" forceMount className="min-h-0 data-[state=inactive]:hidden">
+      <TabsContent
+        value="details"
+        forceMount
+        className="min-h-0 [container-type:size] data-[state=inactive]:hidden"
+      >
         {details}
       </TabsContent>
       <TabsContent value="comments" forceMount className="min-h-0 data-[state=inactive]:hidden">
