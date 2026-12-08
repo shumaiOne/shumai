@@ -534,22 +534,17 @@ export function TeamSettingsPage() {
     <div className="h-full bg-background font-sans selection:bg-primary/20 transition-colors duration-300">
       <div className="flex flex-col md:flex-row h-full">
         {/* Sidebar */}
-        <div
-          className={cn(
-            'w-full h-full md:w-72 bg-sidebar border-b md:border-b-0 md:border-r border-sidebar-border z-10 md:left-16 overflow-y-auto transition-colors duration-300',
-            activeTab === 'providers' && 'max-h-[28dvh] shrink-0 md:max-h-none',
-          )}
-        >
-          <nav className="p-4 space-y-1 mt-4">
+        <div className="w-full shrink-0 md:h-full md:w-72 bg-sidebar border-b md:border-b-0 md:border-r border-sidebar-border z-10 md:left-16 overflow-x-auto overflow-y-hidden md:overflow-x-hidden md:overflow-y-auto transition-colors duration-300">
+          <nav className="flex w-max items-center gap-1.5 px-2 py-1.5 md:block md:w-auto md:p-4 md:space-y-1 md:mt-4">
             {/* Personal Settings */}
-            <div className="mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
+            <div className="hidden md:block mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider">
               {m.personal_settings()}
             </div>
 
             <button
               onClick={() => handleTabChange('general')}
               className={cn(
-                'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                 activeTab === 'general'
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -558,14 +553,14 @@ export function TeamSettingsPage() {
               <User className="w-5 h-5" />
               {m.general()}
               {activeTab === 'general' && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
               )}
             </button>
 
             <button
               onClick={() => handleTabChange('notifications')}
               className={cn(
-                'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                 activeTab === 'notifications'
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -574,14 +569,14 @@ export function TeamSettingsPage() {
               <Bell className="w-5 h-5" />
               {m.notifications()}
               {activeTab === 'notifications' && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
               )}
             </button>
 
             <button
               onClick={() => handleTabChange('developer')}
               className={cn(
-                'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                 activeTab === 'developer'
                   ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                   : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -590,21 +585,21 @@ export function TeamSettingsPage() {
               <Key className="w-5 h-5" />
               {m.api_tokens()}
               {activeTab === 'developer' && (
-                <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
               )}
             </button>
 
             {/* Team Settings */}
             {me?.role === 'owner' && (
               <>
-                <div className="mt-6 mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider pt-4 border-t border-sidebar-border">
+                <div className="hidden md:block mt-6 mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider pt-4 border-t border-sidebar-border">
                   {m.team_settings()}
                 </div>
 
                 <button
                   onClick={() => handleTabChange('transcode')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'transcode'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -613,14 +608,14 @@ export function TeamSettingsPage() {
                   <Film className="w-5 h-5" />
                   {m.video_transcoding()}
                   {activeTab === 'transcode' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('quotas')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'quotas'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -629,14 +624,14 @@ export function TeamSettingsPage() {
                   <Gauge className="w-5 h-5" />
                   {m.quotas()}
                   {activeTab === 'quotas' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('appearance')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'appearance'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -645,14 +640,14 @@ export function TeamSettingsPage() {
                   <Palette className="w-5 h-5" />
                   {m.appearance()}
                   {activeTab === 'appearance' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('email')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'email'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -661,14 +656,14 @@ export function TeamSettingsPage() {
                   <Mail className="w-5 h-5" />
                   {m.email_notifications()}
                   {activeTab === 'email' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('integrations')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'integrations'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -677,14 +672,14 @@ export function TeamSettingsPage() {
                   <Blocks className="w-5 h-5" />
                   {m.integrations()}
                   {activeTab === 'integrations' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('storage')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'storage'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -693,7 +688,7 @@ export function TeamSettingsPage() {
                   <HardDrive className="w-5 h-5" />
                   {m.storage()}
                   {activeTab === 'storage' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
               </>
@@ -702,14 +697,14 @@ export function TeamSettingsPage() {
             {/* AI */}
             {me?.role === 'owner' && (
               <>
-                <div className="mt-6 mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider pt-4 border-t border-sidebar-border">
+                <div className="hidden md:block mt-6 mb-2 px-4 text-xs font-semibold text-sidebar-foreground/60 uppercase tracking-wider pt-4 border-t border-sidebar-border">
                   {m.team_ai_settings()}
                 </div>
 
                 <button
                   onClick={() => handleTabChange('providers')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'providers'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -718,14 +713,14 @@ export function TeamSettingsPage() {
                   <Cpu className="w-5 h-5" />
                   {m.providers()}
                   {activeTab === 'providers' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('image-video')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'image-video'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -734,14 +729,14 @@ export function TeamSettingsPage() {
                   <Sparkles className="w-5 h-5" />
                   {m.image_video_generation()}
                   {activeTab === 'image-video' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('skills')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'skills'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -750,14 +745,14 @@ export function TeamSettingsPage() {
                   <Puzzle className="w-5 h-5" />
                   {m.skills()}
                   {activeTab === 'skills' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('mcp')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'mcp'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -766,14 +761,14 @@ export function TeamSettingsPage() {
                   <Server className="w-5 h-5" />
                   {m.mcp_servers()}
                   {activeTab === 'mcp' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('agents')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'agents'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -782,14 +777,14 @@ export function TeamSettingsPage() {
                   <Bot className="w-5 h-5" />
                   {m.agents()}
                   {activeTab === 'agents' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
 
                 <button
                   onClick={() => handleTabChange('runners')}
                   className={cn(
-                    'w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg transition-all',
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
                     activeTab === 'runners'
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
                       : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
@@ -798,7 +793,7 @@ export function TeamSettingsPage() {
                   <Shield className="w-5 h-5" />
                   {m.agent_runners()}
                   {activeTab === 'runners' && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
                   )}
                 </button>
               </>
@@ -807,13 +802,8 @@ export function TeamSettingsPage() {
         </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-h-0 min-w-0 bg-background/50 h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
-          <div
-            className={cn(
-              'flex-1 flex flex-col max-w-4xl w-full mx-auto p-6 md:p-10 overflow-hidden',
-              activeTab === 'providers' && 'p-4 md:p-10',
-            )}
-          >
+        <main className="flex-1 min-h-0 min-w-0 bg-background/50 md:h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
+          <div className="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto p-4 md:p-10 overflow-hidden">
             <div className="flex-none flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-2xl font-bold text-foreground">
