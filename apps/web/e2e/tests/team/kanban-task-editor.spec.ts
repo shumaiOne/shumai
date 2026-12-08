@@ -1,18 +1,28 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '../../fixtures'
 
-async function setKeyboardViewport(page: Page, bounds?: { height: number; offsetTop: number }) {
-  await page.evaluate((bounds) => {
-    const viewport = window.visualViewport!
-    if (bounds) {
-      Object.defineProperty(viewport, 'height', { configurable: true, value: bounds.height })
-      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: bounds.offsetTop })
-    } else {
-      Reflect.deleteProperty(viewport, 'height')
-      Reflect.deleteProperty(viewport, 'offsetTop')
-    }
-    viewport.dispatchEvent(new Event('resize'))
-  }, bounds)
+async function setKeyboardViewport(
+  page: Page,
+  bounds?: { height: number; offsetTop: number },
+  event: 'resize' | 'scroll' = 'resize',
+) {
+  await page.evaluate(
+    ({ bounds, event }) => {
+      const viewport = window.visualViewport!
+      if (bounds) {
+        Object.defineProperty(viewport, 'height', { configurable: true, value: bounds.height })
+        Object.defineProperty(viewport, 'offsetTop', {
+          configurable: true,
+          value: bounds.offsetTop,
+        })
+      } else {
+        Reflect.deleteProperty(viewport, 'height')
+        Reflect.deleteProperty(viewport, 'offsetTop')
+      }
+      viewport.dispatchEvent(new Event(event))
+    },
+    { bounds, event },
+  )
 }
 
 test('phone task editor preserves edits and comment drafts across tabs', async ({ owner }) => {
@@ -132,12 +142,17 @@ test('a long task description stays editable above the phone keyboard', async ({
   const description = editor.getByRole('textbox', { name: 'Description' })
   await description.evaluate((element) => element.focus({ preventScroll: true }))
 
-  for (const keyboardViewport of [
-    { height: 288, offsetTop: 84 },
-    { height: 150, offsetTop: 104 },
-  ]) {
-    await setKeyboardViewport(page, keyboardViewport)
+  for (const [keyboardViewport, event] of [
+    [{ height: 288, offsetTop: 84 }, 'resize'],
+    [{ height: 288, offsetTop: 122 }, 'scroll'],
+    [{ height: 150, offsetTop: 104 }, 'resize'],
+  ] as const) {
+    await setKeyboardViewport(page, keyboardViewport, event)
     await expect(async () => {
+      const sheet = await editor.boundingBox()
+      expect(sheet?.y).toBeCloseTo(keyboardViewport.offsetTop, 0)
+      expect(sheet?.height).toBeCloseTo(keyboardViewport.height, 0)
+
       const { topSpace, bottomSpace, textOverflow } = await description.evaluate(
         (field, { height, offsetTop }) => {
           const bounds = field.getBoundingClientRect()
@@ -159,6 +174,15 @@ test('a long task description stays editable above the phone keyboard', async ({
   await expect(description).toBeFocused()
   await expect(editor.getByRole('tab', { name: 'Details' })).toBeVisible()
 
+  // Some browser configurations resize both viewports when the keyboard opens.
+  await setKeyboardViewport(page)
+  await page.setViewportSize({ width: 390, height: 340 })
+  await expect(async () => {
+    const sheet = await editor.boundingBox()
+    expect(sheet?.y).toBeCloseTo(0, 0)
+    expect(sheet?.height).toBeCloseTo(340, 0)
+  }).toPass({ timeout: 5000 })
+
   const saved = page.waitForResponse(
     (result) =>
       result.url().endsWith(`/api/teams/${teamId}/kanban/tasks/${id}`) &&
@@ -170,14 +194,13 @@ test('a long task description stays editable above the phone keyboard', async ({
   await expect(description).toBeFocused()
   await expect(description).toHaveValue(new RegExp('Updated on mobile\\.'))
 
+  await page.setViewportSize({ width: 667, height: 375 })
   await description.blur()
-  await setKeyboardViewport(page)
-  await expect
-    .poll(async () => {
-      const bounds = await editor.boundingBox()
-      return bounds && Math.round(bounds.y + bounds.height) === 844
-    })
-    .toBe(true)
+  await expect(async () => {
+    const sheet = await editor.boundingBox()
+    expect(sheet?.height).toBeCloseTo(375 * 0.94, 0)
+    expect(sheet && sheet.y + sheet.height).toBeCloseTo(375, 0)
+  }).toPass({ timeout: 5000 })
 })
 
 test('a linked task opens in the phone sheet above the asset dialog', async ({ file }) => {

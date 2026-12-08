@@ -70,7 +70,7 @@ apps/web/e2e/
 | Session logs scroll through long messages and expanded records with the usage footer pinned and the token breakdown available on desktop and narrow screens | `tests/team/agent-session-logs.spec.ts` |
 | Provider cards open the editor by click and keyboard, keep menu actions independent, and show a scrollable model preview on desktop and mobile | `tests/team/provider-model-refresh.spec.ts` |
 | Kanban tasks open in a phone sheet with tabs that preserve edits and drafts, and open in a two-column editor on desktop | `tests/team/kanban-task-editor.spec.ts` |
-| Long Kanban task descriptions stay visible and editable when the phone keyboard opens | `tests/team/kanban-task-editor.spec.ts` |
+| The Kanban task sheet fills the space above the phone keyboard and keeps long descriptions visible and editable | `tests/team/kanban-task-editor.spec.ts` |
 | A linked task opens in a phone sheet over the asset dialog and supports the target-folder picker | `tests/team/kanban-task-editor.spec.ts` |
 
 ### project

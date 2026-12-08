@@ -15,6 +15,9 @@ interface MobileTaskSheetProps {
   children: ReactNode
 }
 
+// Small viewport changes can come from the browser toolbar.
+const MIN_KEYBOARD_VIEWPORT_REDUCTION = 72
+
 function revealTaskTextField(target: Element | null) {
   if (!target?.matches('input, textarea')) return
 
@@ -47,31 +50,44 @@ export function MobileTaskSheet({
   const sheet = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
-  const [keyboardBounds, setKeyboardBounds] = useState<{ height: number; bottom: number }>()
+  const [keyboardBounds, setKeyboardBounds] = useState<{ height: number; top: number }>()
 
   useEffect(() => {
     const viewport = window.visualViewport
     if (!isOpen || !viewport) return
 
-    // Mobile keyboards can shrink the visible viewport without resizing fixed elements.
+    let restingHeight = viewport.height
+    let restingWidth = Math.round(viewport.width)
+    let keyboardWasOpen = false
     let frame = 0
     const updateBounds = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const height = Math.round(viewport.height)
-        const layoutHeight = window.innerHeight
-        const nextBounds =
-          viewport.scale === 1 && height < layoutHeight
-            ? {
-                height: height - 8,
-                bottom: Math.max(
-                  0,
-                  Math.round(layoutHeight - viewport.height - viewport.offsetTop),
-                ),
-              }
-            : undefined
+        const { height, offsetTop, scale, width } = viewport
+        if (scale === 1 && Math.round(width) !== restingWidth) {
+          restingWidth = Math.round(width)
+          restingHeight = height
+          keyboardWasOpen = false
+        }
+        const focused = document.activeElement
+        const editingText =
+          focused?.matches('input, textarea, [contenteditable="true"]') &&
+          sheet.current?.contains(focused)
+        const viewportReduction =
+          Math.max(restingHeight, document.documentElement.clientHeight) - height
+        const keyboardOpen =
+          scale === 1 &&
+          height > 0 &&
+          (editingText || keyboardWasOpen) &&
+          viewportReduction >= MIN_KEYBOARD_VIEWPORT_REDUCTION
+
+        // Anchor both edges to the visible viewport, even if the layout viewport also shrinks.
+        const nextBounds = keyboardOpen ? { height, top: offsetTop } : undefined
+        keyboardWasOpen = !!keyboardOpen
+        if (!keyboardOpen && !editingText && scale === 1) restingHeight = height
+
         setKeyboardBounds((current) =>
-          current?.height === nextBounds?.height && current?.bottom === nextBounds?.bottom
+          current?.height === nextBounds?.height && current?.top === nextBounds?.top
             ? current
             : nextBounds,
         )
@@ -80,10 +96,12 @@ export function MobileTaskSheet({
     updateBounds()
     viewport.addEventListener('resize', updateBounds)
     viewport.addEventListener('scroll', updateBounds)
+    window.addEventListener('resize', updateBounds)
     return () => {
       cancelAnimationFrame(frame)
       viewport.removeEventListener('resize', updateBounds)
       viewport.removeEventListener('scroll', updateBounds)
+      window.removeEventListener('resize', updateBounds)
     }
   }, [isOpen])
 
@@ -102,7 +120,7 @@ export function MobileTaskSheet({
         data-compact={keyboardBounds && keyboardBounds.height < 320}
         data-keyboard-open={keyboardBounds ? '' : undefined}
         className="group/task-sheet h-[94dvh] gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] data-[keyboard-open]:pb-0"
-        style={keyboardBounds}
+        style={keyboardBounds && { ...keyboardBounds, bottom: 'auto' }}
         onFocusCapture={(event) => {
           if (keyboardBounds) revealTaskTextField(event.target)
         }}
