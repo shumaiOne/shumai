@@ -119,6 +119,8 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
           isOpen={!!editingTaskId}
           onClose={() => setEditingTaskId(null)}
           canEdit={isOwnerOrEditor}
+          currentUserId={me?.id}
+          currentUserRole={me?.role}
         />
       )}
 

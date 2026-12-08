@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **kanban**: Change a task's status from the task window with the new **Status** field, which also works on phones. The task moves to the end of the new column, the same as dropping it on that column on the board. Users who cannot change the status see it read-only.
+
 ### Fixed
 
 - **settings**: Fix Settings and the Team Dashboard on phones, where the section menu filled the whole screen and tapping a section showed nothing. On small screens the sections now appear as a row of tabs you can swipe through, with the section content below.

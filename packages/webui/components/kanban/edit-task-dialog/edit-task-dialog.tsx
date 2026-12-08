@@ -15,6 +15,8 @@ interface EditTaskDialogProps {
   isOpen: boolean
   onClose: () => void
   canEdit?: boolean
+  currentUserId?: string
+  currentUserRole?: string
 }
 
 export function EditTaskDialog({
@@ -23,6 +25,8 @@ export function EditTaskDialog({
   isOpen,
   onClose,
   canEdit = true,
+  currentUserId,
+  currentUserRole,
 }: EditTaskDialogProps) {
   const {
     data: task,
@@ -82,13 +86,19 @@ export function EditTaskDialog({
             </div>
           ) : (
             <>
-              {/* Left Column (2/3 width) */}
-              <div className="flex-1 md:w-2/3 h-full overflow-hidden flex flex-col">
-                <TaskInfoForm teamId={teamId} task={task} canEdit={canEdit} />
+              {/* Left Column (2/3 width; on phones the top part, so the fields stay visible) */}
+              <div className="flex-1 min-h-0 md:w-2/3 md:h-full overflow-hidden flex flex-col">
+                <TaskInfoForm
+                  teamId={teamId}
+                  task={task}
+                  canEdit={canEdit}
+                  currentUserId={currentUserId}
+                  currentUserRole={currentUserRole}
+                />
               </div>
 
-              {/* Right Column (1/3 width) */}
-              <div className="md:w-1/3 h-full overflow-hidden flex flex-col">
+              {/* Right Column (1/3 width; on phones the bottom part) */}
+              <div className="h-2/5 shrink-0 border-t border-border/60 md:border-t-0 md:w-1/3 md:h-full overflow-hidden flex flex-col">
                 <TaskActivityPane teamId={teamId} task={task} />
               </div>
             </>

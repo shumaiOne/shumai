@@ -1,4 +1,4 @@
-import { KanbanTaskPriority, KanbanTaskStatus } from '@shumai/dtos'
+import { KanbanTaskPriority, KanbanTaskStatus, type KanbanTaskInfo } from '@shumai/dtos'
 import { m } from '@/ui/paraglide/messages.js'
 
 export const KANBAN_STATUS_COLUMNS: KanbanTaskStatus[] = [
@@ -113,4 +113,23 @@ export function getPriorityBadgeColor(priority: KanbanTaskPriority): string {
     default:
       return 'bg-muted text-muted-foreground border-border'
   }
+}
+
+/**
+ * Mirrors the server rule for status changes: team owners and editors, the task's reporter
+ * or creator, and its assignee may change a task's status.
+ */
+export function canChangeTaskStatus(
+  task: Pick<KanbanTaskInfo, 'reporter' | 'creator' | 'assignee'>,
+  currentUserId?: string,
+  currentUserRole?: string,
+): boolean {
+  const role = currentUserRole?.toLowerCase()
+  if (role === 'owner' || role === 'editor') return true
+  if (!currentUserId) return false
+  return (
+    task.reporter?.id === currentUserId ||
+    task.creator?.id === currentUserId ||
+    task.assignee?.id === currentUserId
+  )
 }

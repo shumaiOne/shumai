@@ -20,6 +20,7 @@ import { DateTimePicker } from '@/ui/components/datetime-picker'
 import { toast } from 'sonner'
 import {
   KanbanTaskPriority,
+  type KanbanTaskStatus,
   type KanbanTaskDetail,
   type KanbanGoalInfo,
   type AgentInfo,
@@ -27,9 +28,17 @@ import {
   type UpdateKanbanTaskRequest,
   UNASSIGNED_GOAL_ID,
 } from '@shumai/dtos'
-import { getPriorityBadgeColor, getPriorityLabel } from '../kanban-types'
+import {
+  KANBAN_STATUS_COLUMNS,
+  canChangeTaskStatus,
+  getPriorityBadgeColor,
+  getPriorityLabel,
+  getStatusBadgeColor,
+  getStatusLabel,
+} from '../kanban-types'
 import { TaskParentSelector } from '../task-parent-selector'
 import { TaskRelatedAssets } from '../task-related-assets'
+import { useMoveKanbanTask } from '../use-move-kanban-task'
 import { TaskTargetFolderDialog } from './task-target-folder-dialog'
 import { Bot, Folder, Target, Loader2 } from 'lucide-react'
 import { cn } from '@/ui/lib/utils'
@@ -38,10 +47,29 @@ interface TaskInfoFormProps {
   teamId: string
   task: KanbanTaskDetail
   canEdit?: boolean
+  currentUserId?: string
+  currentUserRole?: string
 }
 
-export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps) {
+export function TaskInfoForm({
+  teamId,
+  task,
+  canEdit = true,
+  currentUserId,
+  currentUserRole,
+}: TaskInfoFormProps) {
   const queryClient = useQueryClient()
+
+  // Status uses the same rule and update path as dragging a card on the board.
+  const canEditStatus = canEdit || canChangeTaskStatus(task, currentUserId, currentUserRole)
+  const { mutate: moveTask, isPending: isMoving } = useMoveKanbanTask(teamId)
+
+  const handleStatusChange = (status: KanbanTaskStatus) => {
+    if (status === task.status) return
+    // No sort index: the server appends the task to the end of the target column,
+    // the same as dropping a card on a column on the board.
+    moveTask({ taskId: task.id, fromStatus: task.status, status })
+  }
 
   // Local state for debounced text inputs
   const [title, setTitle] = useState(task.title)
@@ -192,7 +220,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             >
               {m.task_title()}
             </Label>
-            {isUpdating && (
+            {(isUpdating || isMoving) && (
               <span className="flex items-center gap-1 text-[11px] text-muted-foreground animate-pulse">
                 <Loader2 className="w-3 h-3 animate-spin" />
                 {m.saving()}
@@ -244,7 +272,35 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             <Switch checked={task.isAgentTask} disabled={true} />
           </div>
 
-          {/* Row 2: Priority Selector and Goal Selector */}
+          {/* Row 2: Status Selector */}
+          <div className="sm:col-span-2 space-y-1.5" data-testid="task-status-field">
+            <Label className="text-xs font-medium text-muted-foreground">{m.task_status()}</Label>
+            <Select
+              value={task.status}
+              onValueChange={(val) => handleStatusChange(val as KanbanTaskStatus)}
+              disabled={!canEditStatus}
+            >
+              <SelectTrigger className="w-full h-8 text-xs bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {KANBAN_STATUS_COLUMNS.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.5 rounded text-[10px] uppercase font-medium border',
+                        getStatusBadgeColor(status),
+                      )}
+                    >
+                      {getStatusLabel(status)}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Row 3: Priority Selector and Goal Selector */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">{m.task_priority()}</Label>
             <Select
@@ -300,7 +356,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             </Select>
           </div>
 
-          {/* Row 3: Assignee Selector and Reporter Selector */}
+          {/* Row 4: Assignee Selector and Reporter Selector */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
               {isAgentic ? m.select_agent() : m.assignee()}
@@ -374,7 +430,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             </Select>
           </div>
 
-          {/* Row 4: Target Folder Selector (only for agent task) */}
+          {/* Row 5: Target Folder Selector (only for agent task) */}
           {isAgentic && (
             <div className="sm:col-span-2 space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
@@ -399,7 +455,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             </div>
           )}
 
-          {/* Row 5: Start Date and Due Date */}
+          {/* Row 6: Start Date and Due Date */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">{m.start_date()}</Label>
             <DateTimePicker
@@ -422,7 +478,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             />
           </div>
 
-          {/* Row 6: Parent Tasks */}
+          {/* Row 7: Parent Tasks */}
           <div className="sm:col-span-2 space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">{m.parent_tasks()}</Label>
             <TaskParentSelector
@@ -436,7 +492,7 @@ export function TaskInfoForm({ teamId, task, canEdit = true }: TaskInfoFormProps
             />
           </div>
 
-          {/* Row 7: Related Assets */}
+          {/* Row 8: Related Assets */}
           <div className="sm:col-span-2 pt-1">
             <TaskRelatedAssets
               teamId={teamId}
