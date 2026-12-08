@@ -38,9 +38,30 @@ describe('Timecode and Frame utilities', () => {
     expect(secondToFrame(null, 24)).toBe(0)
     expect(secondToFrame(undefined, 24)).toBe(0)
     expect(secondToFrame(0, 24)).toBe(0)
-    // 2.168833s at 24000/1001 = 51.999992 -> +0.45 = 52.449992 -> 52 or 51?
     expect(secondToFrame(1.0, 24)).toBe(24)
     expect(secondToFrame(1.5, 24)).toBe(36)
+  })
+
+  it('does not drop a frame when the stored second is a frame boundary rounded to a double', () => {
+    // 23.976: frame 98 is stored as 98 * 1001 / 24000 = 4.087416666666666, and
+    // 4.087416666666666 * 24000 / 1001 = 97.99999999999999 in floating point
+    expect(secondToFrame(4.087416666666666, 24000 / 1001)).toBe(98)
+
+    // Every frame boundary of the first hour lands on its own frame, at the common rates
+    for (const fps of [24000 / 1001, 24, 25, 30000 / 1001, 30, 50, 60000 / 1001, 60]) {
+      for (let frame = 0; frame < fps * 3600; frame++) {
+        const second = frame / fps
+        if (secondToFrame(second, fps) !== frame) {
+          throw new Error(`frame ${frame} at ${fps} fps came back as ${secondToFrame(second, fps)}`)
+        }
+      }
+    }
+  })
+
+  it('still floors times that fall inside a frame', () => {
+    // 2.168833s at 24000/1001 = 51.999992, which is inside frame 51 (matches the Frame.io fixtures)
+    expect(secondToFrame(2.168833, 24000 / 1001)).toBe(51)
+    expect(secondToFrame(1.99, 24)).toBe(47)
   })
 
   it('formats non-drop-frame timecode correctly', () => {

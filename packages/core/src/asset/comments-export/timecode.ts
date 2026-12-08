@@ -21,11 +21,18 @@ export const getEffectiveDropFrame = (
   return isDropFrameRate(fps)
 }
 
+const FRAME_EPSILON = 1e-6
+
 export const secondToFrame = (second: number | null | undefined, fps: number): number => {
   if (second === null || second === undefined || isNaN(second)) {
     return 0
   }
-  return Math.floor(second * fps)
+  // Comment times are often stored as an exact frame boundary (frameIndex / fps) rounded to a
+  // double, so second * fps can land a hair under the whole frame (for example
+  // 4.087416666666666 * 24000/1001 = 97.99999999999999), and a plain floor would put the comment
+  // one frame early. The tolerance is far smaller than a frame, so times inside a frame still
+  // floor to that frame, as before.
+  return Math.floor(second * fps + FRAME_EPSILON)
 }
 
 export const frameToTimecode = (
