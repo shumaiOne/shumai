@@ -14,11 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **settings**: Fix Settings and the Team Dashboard on phones, where the section menu filled the whole screen and tapping a section showed nothing. On small screens the sections now appear as a row of tabs you can swipe through, with the section content below.
 - **navigation**: Fix the phone menu staying open when you tap the page you are already on.
-- **kanban**: Use the full space above the phone keyboard and keep the task description visible and scrollable while editing.
 
 ### Changed
 
-- **kanban**: On phones, tasks open in a bottom sheet with Details, Comments, and Activity tabs. Switch tabs while editing a task or drafting a comment without losing your work.
+- **kanban**: On phones, tasks open in a bottom sheet with Details, Comments, and Activity tabs. Switch tabs without losing edits or comment drafts. The sheet fills the space above the keyboard so you can keep editing and scrolling the task description.
 
 ## [0.7.3] - 2026-12-06
 
