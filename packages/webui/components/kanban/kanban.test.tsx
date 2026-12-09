@@ -3,6 +3,7 @@ import React from 'react'
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { m } from '@/ui/paraglide/messages.js'
 import {
   KanbanTaskPriority,
   KanbanTaskStatus,
@@ -239,7 +240,7 @@ describe('Kanban UI Unit & Component Tests', () => {
 
     it('renders three-dot delete action for task creator, reporter, or owner and triggers onDelete', () => {
       const onDelete = vi.fn()
-      const { container, rerender } = render(
+      const { rerender } = render(
         <KanbanCard
           task={mockManualTask}
           onClick={vi.fn()}
@@ -250,8 +251,7 @@ describe('Kanban UI Unit & Component Tests', () => {
       )
 
       // Three-dot trigger should be rendered for creator
-      const triggerBtn = container.querySelector('button')
-      expect(triggerBtn).toBeDefined()
+      expect(screen.getByRole('button', { name: m.more_options() })).toBeDefined()
 
       // Also rendered for reporter (reviewer)
       rerender(
@@ -267,7 +267,7 @@ describe('Kanban UI Unit & Component Tests', () => {
           currentUserRole="reviewer"
         />,
       )
-      expect(container.querySelector('button')).toBeDefined()
+      expect(screen.getByRole('button', { name: m.more_options() })).toBeDefined()
 
       // When user is not creator, not reporter, and not owner, delete trigger is not rendered
       rerender(
@@ -279,7 +279,7 @@ describe('Kanban UI Unit & Component Tests', () => {
           currentUserRole="reviewer"
         />,
       )
-      expect(container.querySelector('button')).toBeNull()
+      expect(screen.queryByRole('button', { name: m.more_options() })).toBeNull()
 
       // Unknown currentUserId must not match a null reporter
       rerender(
@@ -289,7 +289,7 @@ describe('Kanban UI Unit & Component Tests', () => {
           onDelete={onDelete}
         />,
       )
-      expect(container.querySelector('button')).toBeNull()
+      expect(screen.queryByRole('button', { name: m.more_options() })).toBeNull()
     })
 
     it('enforces card drag permission: enabled for owner, editor, reporter, or assignee; disabled for unassigned reviewers', () => {

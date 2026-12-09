@@ -12,9 +12,15 @@ interface TaskCommentThreadProps {
   teamId: string
   taskId: string
   initialComments?: KanbanCommentInfo[]
+  active?: boolean
 }
 
-export function TaskCommentThread({ teamId, taskId, initialComments }: TaskCommentThreadProps) {
+export function TaskCommentThread({
+  teamId,
+  taskId,
+  initialComments,
+  active = true,
+}: TaskCommentThreadProps) {
   const queryClient = useQueryClient()
 
   // Query Current User Info
@@ -43,7 +49,7 @@ export function TaskCommentThread({ teamId, taskId, initialComments }: TaskComme
       return (await res.json()) as { data: KanbanCommentInfo[] }
     },
     initialData: initialComments ? { data: initialComments } : undefined,
-    enabled: !!teamId && !!taskId,
+    enabled: active && !!teamId && !!taskId,
     refetchInterval: 4000,
   })
 
@@ -120,7 +126,7 @@ export function TaskCommentThread({ teamId, taskId, initialComments }: TaskComme
       </ScrollArea>
 
       {/* Composer Input Box */}
-      <div className="p-3 border-t border-border/60 bg-card/60 shrink-0">
+      <div className="p-3 border-t border-border/60 bg-card/60 shrink-0 group-data-[compact=true]/task-sheet:p-1.5">
         <TaskCommentInput
           teamId={teamId}
           onSendMessage={handleSendMessage}

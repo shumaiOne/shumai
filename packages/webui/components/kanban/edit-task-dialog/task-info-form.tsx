@@ -78,11 +78,12 @@ export function TaskInfoForm({
   const [targetFolderName, setTargetFolderName] = useState<string | null>(null)
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingText = useRef<{ title?: string; description?: string }>({})
 
-  // Sync with prop changes if task id changed
+  // Keep local edits while another task update refreshes the form data.
   useEffect(() => {
-    setTitle(task.title)
-    setDescription(task.description || '')
+    if (pendingText.current.title === undefined) setTitle(task.title)
+    if (pendingText.current.description === undefined) setDescription(task.description || '')
   }, [task.id, task.title, task.description])
 
   // Queries for selectors
@@ -192,27 +193,34 @@ export function TaskInfoForm({
   const handleTextChange = (field: 'title' | 'description', value: string) => {
     if (field === 'title') setTitle(value)
     if (field === 'description') setDescription(value)
+    pendingText.current[field] = value
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current)
     }
 
     debounceTimerRef.current = setTimeout(() => {
-      if (field === 'title' && value.trim() && value.trim() !== task.title) {
-        updateTask({ title: value.trim() })
-      } else if (field === 'description' && value !== (task.description || '')) {
-        updateTask({ description: value.trim() || null })
+      const { title, description } = pendingText.current
+      pendingText.current = {}
+      const patch: UpdateKanbanTaskRequest = {}
+      if (title?.trim() && title.trim() !== task.title) patch.title = title.trim()
+      if (description !== undefined && description !== (task.description || '')) {
+        patch.description = description.trim() || null
       }
+      if (patch.title !== undefined || patch.description !== undefined) updateTask(patch)
     }, 600)
   }
 
   const isAgentic = task.isAgentTask
 
   return (
-    <ScrollArea className="h-full p-5">
+    <ScrollArea
+      className="h-full p-5 group-data-[keyboard-open]/task-sheet:px-4 group-data-[keyboard-open]/task-sheet:py-1"
+      viewportProps={{ className: 'group-data-[keyboard-open]/task-sheet:overscroll-y-contain' }}
+    >
       <div className="space-y-6 w-full pr-3">
         {/* Title Input */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" data-task-text-field>
           <div className="flex items-center justify-between">
             <Label
               htmlFor="task-title"
@@ -238,7 +246,7 @@ export function TaskInfoForm({
         </div>
 
         {/* Description Textarea */}
-        <div className="space-y-1.5">
+        <div className="space-y-1.5" data-task-text-field>
           <Label
             htmlFor="task-description"
             className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
@@ -251,7 +259,7 @@ export function TaskInfoForm({
             onChange={(e) => handleTextChange('description', e.target.value)}
             disabled={!canEdit}
             rows={5}
-            className="text-xs leading-relaxed bg-background"
+            className="text-base md:text-xs leading-relaxed bg-background group-data-[keyboard-open]/task-sheet:h-[clamp(2.25rem,calc(100cqh-3.5rem),10rem)] group-data-[keyboard-open]/task-sheet:min-h-0 group-data-[keyboard-open]/task-sheet:field-sizing-fixed group-data-[keyboard-open]/task-sheet:resize-none group-data-[keyboard-open]/task-sheet:overscroll-y-contain group-data-[keyboard-open]/task-sheet:py-1"
             placeholder={m.task_description_placeholder()}
           />
         </div>

@@ -1447,6 +1447,7 @@
   "create_task": "작업 만들기",
   "new_task": "새 작업",
   "edit_task": "작업 편집",
+  "kanban_task_details_tab": "세부 정보",
   "task_title": "작업 제목",
   "task_title_placeholder": "어떤 작업이 필요한가요?",
   "task_description": "설명",

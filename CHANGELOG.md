@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **kanban**: On phones, tasks open in a bottom sheet with Details, Comments, and Activity tabs. Switch tabs without losing edits or comment drafts. The sheet fills the space above the keyboard so you can keep editing and scrolling the task description.
+
 ## [0.7.3] - 2026-12-06
 
 ### Added

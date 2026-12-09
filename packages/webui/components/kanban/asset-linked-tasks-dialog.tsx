@@ -168,7 +168,13 @@ export function AssetLinkedTasksDialog({
                   {linkedTasks.map((task) => (
                     <div
                       key={task.id}
-                      onClick={() => setEditingTaskId(task.id)}
+                      tabIndex={-1}
+                      onClick={(event) => {
+                        if (!event.currentTarget.contains(document.activeElement)) {
+                          event.currentTarget.focus({ preventScroll: true })
+                        }
+                        setEditingTaskId(task.id)
+                      }}
                       className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/50 cursor-pointer transition-all hover:border-border"
                     >
                       {/* Left: Status, Priority, Title */}
@@ -194,9 +200,13 @@ export function AssetLinkedTasksDialog({
                         >
                           {getPriorityLabel(task.priority)}
                         </span>
-                        <span className="text-xs font-medium text-foreground truncate flex-1">
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          className="text-left text-xs font-medium text-foreground truncate flex-1"
+                        >
                           {task.title}
-                        </span>
+                        </button>
                       </div>
 
                       {/* Right: Assignee & Unlink Button */}
@@ -332,14 +342,12 @@ export function AssetLinkedTasksDialog({
       </Dialog>
 
       {/* Task Edit Dialog when a linked task is clicked */}
-      {editingTaskId && (
-        <EditTaskDialog
-          teamId={teamId}
-          taskId={editingTaskId}
-          isOpen={true}
-          onClose={() => setEditingTaskId(null)}
-        />
-      )}
+      <EditTaskDialog
+        teamId={teamId}
+        taskId={editingTaskId}
+        isOpen={!!editingTaskId}
+        onClose={() => setEditingTaskId(null)}
+      />
     </>
   )
 }

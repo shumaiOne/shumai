@@ -128,7 +128,13 @@ export function KanbanCard({
       {/* Task Card Body */}
       <div
         ref={setDraggableRef}
-        onClick={() => onClick(task)}
+        tabIndex={isDragDisabled ? -1 : 0}
+        onClick={(event) => {
+          if (!event.currentTarget.contains(document.activeElement)) {
+            event.currentTarget.focus({ preventScroll: true })
+          }
+          onClick(task)
+        }}
         className={cn(
           'group relative flex flex-col gap-2 p-3 rounded-lg border text-card-foreground transition-all duration-200 cursor-pointer select-none',
           isDragging && 'opacity-40 scale-95 shadow-lg ring-2 ring-primary',
@@ -180,6 +186,7 @@ export function KanbanCard({
                     <Button
                       variant="ghost"
                       size="icon-xs"
+                      aria-label={m.more_options()}
                       className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground"
                     >
                       <MoreHorizontal className="w-3.5 h-3.5" />
@@ -201,8 +208,14 @@ export function KanbanCard({
         </div>
 
         {/* Task Title */}
-        <h4 className="text-xs font-semibold leading-snug line-clamp-2 text-foreground break-words">
-          {task.title}
+        <h4 className="text-xs font-semibold leading-snug text-foreground">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="line-clamp-2 break-words text-left"
+          >
+            {task.title}
+          </button>
         </h4>
 
         {/* Blocked Reason Banner */}

@@ -57,11 +57,13 @@ describe('Share activity', () => {
 
   it('uses a rolling window from the last recorded event and permits a match after 30 minutes', async () => {
     const event = { kind: 'asset_downloaded', userId, assetId } as const
+    const [clock] = await prisma.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`
+    const now = clock.now.getTime()
     const record = await prisma.shareActivity.create({
       data: {
         ...event,
         shareLinkId: shareId,
-        createdAt: new Date(Date.now() - 29 * 60_000),
+        createdAt: new Date(now - 29 * 60_000),
       },
     })
     await shareActivityService.recordEvent(shareId, event)
@@ -70,7 +72,7 @@ describe('Share activity', () => {
 
     await prisma.shareActivity.update({
       where: { id: record.id },
-      data: { createdAt: new Date(Date.now() - 30 * 60_000) },
+      data: { createdAt: new Date(now - 30 * 60_000) },
     })
     await shareActivityService.recordEvent(shareId, event)
     expect(await prisma.shareActivity.count({ where: { shareLinkId: shareId } })).toBe(2)
