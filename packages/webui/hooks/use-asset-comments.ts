@@ -137,7 +137,9 @@ export function useAssetCommentPanel({
   const { ref: nextPageRef, inView } = useInView()
   const contentRef = useRef<HTMLDivElement>(null)
   const [tab, setTab] = useState('comments')
-  const lastReveal = useRef<{ focus: CommentFocus; card: Element } | null>(null)
+  const lastReveal = useRef<{ focus: CommentFocus; card: Element; threadIndex: number } | null>(
+    null,
+  )
   const activeFocus =
     focus && focus.fileId === fileId && focus.commentId === selectedCommentId ? focus : null
 
@@ -170,8 +172,12 @@ export function useAssetCommentPanel({
   })
 
   const comments = data?.pages.flatMap((page) => page.data) ?? []
+  const loadedThreadIndex = activeFocus
+    ? comments.findIndex((thread) => thread.id === activeFocus.threadId)
+    : -1
+  const selectedThreadIndex = loadedThreadIndex < 0 ? comments.length : loadedThreadIndex
   const { data: selectedThread } = useQuery(
-    activeFocus && !comments.some((thread) => thread.id === activeFocus.threadId)
+    activeFocus && loadedThreadIndex < 0
       ? threadQuery(activeFocus.fileId, activeFocus.threadId)
       : { queryKey: [...fileCommentsKey(fileId), 'thread', null], queryFn: skipToken },
   )
@@ -192,11 +198,19 @@ export function useAssetCommentPanel({
     const card = contentRef.current?.querySelector(
       `[data-comment-id="${CSS.escape(activeFocus.commentId)}"]`,
     )
-    if (!card || (lastReveal.current?.focus === activeFocus && lastReveal.current.card === card))
+    const previous = lastReveal.current
+    // A page can insert threads above the selected card without replacing its DOM element.
+    if (
+      !card ||
+      (previous?.focus === activeFocus &&
+        previous.card === card &&
+        previous.threadIndex === selectedThreadIndex)
+    ) {
       return
+    }
     card.scrollIntoView({ block: 'nearest' })
-    lastReveal.current = { focus: activeFocus, card }
-  }, [activeFocus, data, selectedThread, tab])
+    lastReveal.current = { focus: activeFocus, card, threadIndex: selectedThreadIndex }
+  }, [activeFocus, data, selectedThread, selectedThreadIndex, tab])
 
   return {
     comments: selectedThread ? [...comments, selectedThread] : comments,

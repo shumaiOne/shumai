@@ -148,12 +148,33 @@ test('open a clustered comment outside the first page and remember timecode sort
   await expect
     .poll(() => longPreview.evaluate((element) => element.scrollWidth <= element.clientWidth))
     .toBe(true)
-  const threadResponse = page.waitForResponse((response) =>
-    response.url().endsWith(`/comments/threads/${selected.id}`),
+
+  // Let the selected thread render before the first page can insert comments above it.
+  let releaseCommentList: () => void = () => {}
+  const commentListGate = new Promise<void>((resolve) => {
+    releaseCommentList = resolve
+  })
+  await page.route(
+    (url) => url.pathname === `/api/files/${fileId}/comments`,
+    async (route) => {
+      await commentListGate
+      await route.continue()
+    },
+    { times: 1 },
   )
-  await preview.getByRole('button', { name: /Move this box/ }).click()
-  expect((await threadResponse).ok()).toBe(true)
-  await expect(selectedCard).toHaveAttribute('aria-current', 'true')
+
+  try {
+    const threadResponse = page.waitForResponse((response) =>
+      response.url().endsWith(`/comments/threads/${selected.id}`),
+    )
+    await preview.getByRole('button', { name: /Move this box/ }).click()
+    expect((await threadResponse).ok()).toBe(true)
+    await expect(selectedCard).toHaveAttribute('aria-current', 'true')
+    await expect(selectedCard).toBeInViewport()
+  } finally {
+    releaseCommentList()
+  }
+  await expect(page.getByText(/^Untimed feedback \d+$/).first()).toBeAttached()
   await expect(selectedCard).toBeInViewport()
   const video = page.getByTestId('video-area').locator('video').first()
   await expect
