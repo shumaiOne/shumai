@@ -92,6 +92,8 @@ describe('file api', () => {
       assetId: 'file1',
     } as unknown as Awaited<ReturnType<typeof assetService.getComment>>)
     vi.spyOn(assetService, 'listComments').mockImplementation(vi.fn())
+    vi.spyOn(assetService, 'listCommentTimeline').mockResolvedValue([])
+    vi.spyOn(assetService, 'getCommentThread').mockImplementation(vi.fn())
     vi.spyOn(assetService, 'listAllComments').mockImplementation(vi.fn())
     vi.spyOn(assetService, 'getProjectNameForAsset').mockResolvedValue('Demo Project')
     vi.spyOn(assetService, 'exportComments').mockImplementation(vi.fn())
@@ -435,6 +437,61 @@ describe('file api', () => {
     })
     expect(assetService.listComments).toHaveBeenCalledWith('test-id', expect.anything(), 'user1')
   })
+
+  it('validates comment sort and forwards it together with pagination', async () => {
+    vi.mocked(assetService.listComments).mockResolvedValue({ data: [], pageInfo: {} })
+    const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
+    expect((await app.request('/files/file1/comments?sort=alpha')).status).toBe(400)
+    expect(assetService.listComments).not.toHaveBeenCalled()
+    const response = await app.request('/files/file1/comments?sort=timecode&first=2&after=cursor')
+    expect(response.status).toBe(200)
+    expect(assetService.listComments).toHaveBeenCalledWith(
+      'file1',
+      { sort: 'timecode', first: 2, after: 'cursor' },
+      'user1',
+    )
+  })
+
+  it('returns the asset timeline and a requested thread after checking read permission', async () => {
+    const marker = {
+      id: 'comment1',
+      threadId: 'comment1',
+      second: 0,
+      creator: { id: 'user1', name: 'Test User' },
+      preview: 'Ready to review',
+    }
+    vi.mocked(assetService.listCommentTimeline).mockResolvedValue([marker])
+    const thread = await assetService.getComment('comment1')
+    vi.mocked(assetService.getCommentThread).mockResolvedValue(thread)
+    const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
+    const timelineResponse = await app.request('/files/file1/comments/timeline')
+    const threadResponse = await app.request('/files/file1/comments/threads/comment1')
+    expect(timelineResponse.status).toBe(200)
+    expect(threadResponse.status).toBe(200)
+    expect(await timelineResponse.json()).toEqual([marker])
+    expect(await threadResponse.json()).toEqual(thread)
+    expect(assetService.listCommentTimeline).toHaveBeenCalledWith('file1')
+    expect(assetService.getCommentThread).toHaveBeenCalledWith('file1', 'comment1', 'user1')
+    expect(authzService.hasPermission).toHaveBeenCalledTimes(2)
+    expect(authzService.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permission: Permission.Read,
+        type: ResourceType.Asset,
+        id: 'file1',
+      }),
+    )
+  })
+
+  it.each(['timeline', 'threads/comment1'])(
+    'denies access to comments/%s before reading data',
+    async (path) => {
+      vi.mocked(authzService.hasPermission).mockRejectedValueOnce(new HTTPException(403))
+      const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
+      expect((await app.request(`/files/file1/comments/${path}`)).status).toBe(403)
+      expect(assetService.listCommentTimeline).not.toHaveBeenCalled()
+      expect(assetService.getCommentThread).not.toHaveBeenCalled()
+    },
+  )
 
   it('POST /files/:fileId/comments/export - success', async () => {
     vi.mocked(assetService.exportComments).mockResolvedValue({

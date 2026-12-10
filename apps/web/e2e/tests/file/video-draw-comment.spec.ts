@@ -91,3 +91,102 @@ test('upload a video file, create a comment with draw at a non-zero timestamp', 
 
   await expect(page.locator('.konvajs-content canvas').first()).toBeVisible()
 })
+
+test('open a clustered comment outside the first page and remember timecode sorting', async ({
+  file,
+  prisma,
+}) => {
+  const { page, projectId, fileId, email } = file
+  await expect
+    .poll(async () => (await prisma.asset.findUnique({ where: { id: fileId } }))?.status, {
+      timeout: 60_000,
+    })
+    .toBe('processed')
+
+  await page.goto(`/projects/${projectId}/files/${fileId}`)
+  await page.getByRole('button', { name: 'Hide Right Sidebar' }).click()
+  await expect(page.getByRole('tab', { name: 'Comments' })).toHaveCount(0)
+  await expect(page.getByTestId('comment-timeline')).toBeVisible()
+  await expect(page.getByTestId('comment-timeline-marker')).toHaveCount(0)
+
+  const author = await prisma.user.findUniqueOrThrow({ where: { email } })
+  const comment = (message: string) => ({ assetId: fileId, creatorId: author.id, message })
+  await prisma.assetComment.createMany({
+    data: Array.from({ length: 22 }, (_, index) => comment(`Untimed feedback ${index}`)),
+  })
+  const selected = await prisma.assetComment.create({
+    data: {
+      ...comment('Move this box'),
+      second: 0.5,
+      annotation: [
+        {
+          type: 'box',
+          color: '#ff0000',
+          points: [
+            [0.25, 0.25],
+            [0.75, 0.75],
+          ],
+        },
+      ],
+    },
+  })
+  const longWord = 'LongFeedback'.repeat(16)
+  await prisma.assetComment.create({
+    data: { ...comment(`Same frame <@${author.id}> ${longWord}`), second: 0.5 },
+  })
+  const start = await prisma.assetComment.create({ data: { ...comment('Start here'), second: 0 } })
+
+  const selectedCard = page.locator(`[data-comment-id="${selected.id}"]`)
+  await expect(selectedCard).toHaveCount(0)
+  await expect(page.getByTestId('comment-timeline-marker')).toHaveCount(2)
+
+  const cluster = page.getByRole('button', { name: '2 comments', exact: true })
+  await cluster.hover()
+  const preview = page.getByRole('dialog', { name: '2 comments', exact: true })
+  const longPreview = preview.getByText(`Same frame @${author.name} ${longWord}`)
+  await expect(longPreview).toBeVisible()
+  await expect
+    .poll(() => longPreview.evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .toBe(true)
+  const threadResponse = page.waitForResponse((response) =>
+    response.url().endsWith(`/comments/threads/${selected.id}`),
+  )
+  await preview.getByRole('button', { name: /Move this box/ }).click()
+  expect((await threadResponse).ok()).toBe(true)
+  await expect(selectedCard).toHaveAttribute('aria-current', 'true')
+  await expect(selectedCard).toBeInViewport()
+  const video = page.getByTestId('video-area').locator('video').first()
+  await expect
+    .poll(() => video.evaluate((element) => (element as HTMLVideoElement).currentTime))
+    .toBeCloseTo(0.5, 1)
+
+  const canvases = page.getByTestId('video-area').locator('.konvajs-content canvas')
+  await expect
+    .poll(() =>
+      canvases.evaluateAll((elements) =>
+        elements.some((element) => {
+          if (!(element instanceof HTMLCanvasElement)) return false
+          const pixels = element
+            .getContext('2d')
+            ?.getImageData(0, 0, element.width, element.height).data
+          return pixels?.some((value, index) => index % 4 === 3 && value > 0) ?? false
+        }),
+      ),
+    )
+    .toBe(true)
+
+  const dateSort = page.getByRole('button', { name: /Sort by Date created/ })
+  await dateSort.click()
+  const savedSort = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' && response.url().endsWith('/appearance.commentSort'),
+  )
+  await page.getByRole('menuitemradio', { name: 'Timecode' }).click()
+  expect((await savedSort).ok()).toBe(true)
+  const firstComment = page.locator('[data-comment-id]').first()
+  await expect(firstComment).toHaveAttribute('data-comment-id', start.id)
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Sort by Timecode/ })).toBeVisible()
+  await expect(firstComment).toHaveAttribute('data-comment-id', start.id)
+})

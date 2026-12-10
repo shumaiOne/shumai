@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '../../ui/dropdown-menu'
 import { Slider } from '../../ui/slider'
+import type { CommentTimelineProps } from './comment-timeline'
 import ProgressBar, { type SeekbarScrubHandlers } from './progress-bar'
 import { formatTime, formatTimecode } from './utils'
 import { getVideoResolutionLabel } from '@/ui/lib/media'
@@ -99,6 +100,7 @@ export interface ControlBarProps {
   allowDownload?: boolean
   isLoading?: boolean
   transcriptToggle?: TranscriptToggle
+  commentTimeline?: CommentTimelineProps
 }
 
 export const VideoControlBar: React.FC<ControlBarProps> = ({
@@ -129,6 +131,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
   allowDownload = true,
   isLoading: propIsLoading,
   transcriptToggle,
+  commentTimeline,
 }) => {
   const isLoading = propIsLoading ?? state.isLoading ?? false
   const { videoTimeDisplayMode, setVideoTimeDisplayMode } = useUiStore()
@@ -161,7 +164,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
           : 'relative w-full bg-card border-t border-border px-4 py-3 z-10 transition-colors duration-200',
         isControlsVisible
           ? 'opacity-100 translate-y-0'
-          : 'opacity-0 translate-y-4 pointer-events-none',
+          : 'opacity-0 translate-y-4 pointer-events-none focus-within:pointer-events-auto focus-within:opacity-100 focus-within:translate-y-0',
       )}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -173,7 +176,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
         )}
       >
         {/* Progress Bar */}
-        <div className="mb-4 px-1">
+        <div className="mb-2 px-1">
           <ProgressBar
             totalFrames={totalFrames}
             currentFrame={currentFrame}
@@ -182,6 +185,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
             previewUrl={data.media.videoPreview?.url}
             onSeek={seekToFrame}
             scrub={scrub}
+            commentTimeline={isAudio ? undefined : commentTimeline}
             metadata={{
               ...data.media.metadata,
               frameRate: frameRate,

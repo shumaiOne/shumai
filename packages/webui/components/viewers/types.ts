@@ -2,6 +2,7 @@ import type { AssetInfo } from '@shumai/dtos'
 import type { Annotation } from '@/ui/types'
 import type { ComparePaneHandle, PaneReportedState } from '@/ui/components/compare/types'
 import type React from 'react'
+import type { CommentTimelineProps } from './video/comment-timeline'
 
 export interface MediaController {
   play: () => void
@@ -32,6 +33,7 @@ export interface FileViewerProps {
   allowDownload?: boolean
   autoPlay?: boolean
   transcriptToggle?: TranscriptToggle
+  commentTimeline?: CommentTimelineProps
   children?: React.ReactNode
 }
 

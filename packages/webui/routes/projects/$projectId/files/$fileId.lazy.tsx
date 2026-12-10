@@ -11,6 +11,7 @@ import { ResizableTranscriptPanel } from '@/ui/components/file-viewer/resizable-
 import { FileDetailSkeleton } from '@/ui/components/loading-skeletons'
 import { ResizeHandle } from '@/ui/components/resize-handle'
 import { ShareLinkCreatedDialog } from '@/ui/components/share-link-created-dialog'
+import { useCommentTimeline } from '@/ui/hooks/use-asset-comments'
 import { useArchiveConfig } from '@/ui/hooks/use-archive-config'
 import { useIsMobile } from '@/ui/hooks/use-mobile'
 import { usePermissions } from '@/ui/hooks/use-permissions'
@@ -85,8 +86,8 @@ function FileViewPage() {
   const [rightSidebarWidth, setRightSidebarWidth] = useState(360)
   const [transcriptWidthPercent, setTranscriptWidthPercent] = useState(30)
   const [annotations, setAnnotations] = useState<Annotation[]>([])
-  const { fileViewRightSidebarCollapsed } = useUiStore()
-  const { isChatbotOpen } = useChatbotStore()
+  const { fileViewRightSidebarCollapsed, setFileViewRightSidebarCollapsed } = useUiStore()
+  const { isChatbotOpen, setIsChatbotOpen } = useChatbotStore()
   const hideAgent = useUserMetadataStore((s) => Boolean(s.metadata['appearance.hideAgent']))
   const [currentTime, setCurrentTime] = useState(0)
   const [selectedCommentId, setSelectedCommentId] = useState<string | null>(null)
@@ -214,6 +215,11 @@ function FileViewPage() {
   const isError = isStackError || (!!versionAssetId && isVersionError)
   const isFetching = isStackFetching || (!!versionAssetId && isVersionFetching)
   const fileData = versionData || stackData
+  const timeline = useCommentTimeline(
+    !isMobile && !isCompareMode && fileData?.proxyType === 'video' && fileData.id === activeFileId
+      ? fileData.id
+      : undefined,
+  )
   const transcript = useVideoTranscript(
     !isMobile && !isCompareMode && fileData?.id === activeFileId ? fileData : undefined,
     { canEdit, projectId },
@@ -652,6 +658,7 @@ function FileViewPage() {
   }
 
   const handleCommentSelect = (comment: CommentInfo) => {
+    timeline.cancelSelection()
     setSelectedCommentId(comment.id || null)
     const newAnnotations = comment.annotations as Annotation[]
     if (newAnnotations && newAnnotations.length > 0) {
@@ -708,11 +715,13 @@ function FileViewPage() {
   }
 
   const handlePlay = () => {
+    timeline.cancelSelection()
     setAnnotations([])
     setSelectedCommentId(null)
   }
 
   const handleSeek = () => {
+    timeline.cancelSelection()
     setAnnotations([])
     setSelectedCommentId(null)
   }
@@ -859,6 +868,18 @@ function FileViewPage() {
               annotations={annotations}
               startTime={startTime}
               transcriptToggle={transcript?.toggle}
+              commentTimeline={
+                timeline.markers && {
+                  markers: timeline.markers,
+                  onSelect: (marker) => {
+                    void timeline.select(marker, (comment) => {
+                      setIsChatbotOpen(false)
+                      setFileViewRightSidebarCollapsed(false)
+                      handleCommentSelect(comment)
+                    })
+                  },
+                }
+              }
             >
               {transcript?.panel && (
                 <ResizableTranscriptPanel
@@ -924,6 +945,7 @@ function FileViewPage() {
                     mediaControllerRef.current?.pause()
                   }}
                   selectedCommentId={selectedCommentId}
+                  commentFocus={timeline.focus}
                   hideAnnotationControl={sidebarFile?.proxyType === 'audio'}
                 />
               )}

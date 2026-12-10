@@ -421,6 +421,8 @@ export const MessageCard: React.FC<MessageCardProps> = ({
 
   return (
     <div
+      data-comment-id={message.id}
+      aria-current={isSelected || undefined}
       onClick={() => {
         if (!isEditing) onSelect?.()
       }}
