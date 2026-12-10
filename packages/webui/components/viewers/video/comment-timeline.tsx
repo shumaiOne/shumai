@@ -57,8 +57,10 @@ function CommentAvatar({
 }) {
   const name = comment.creator.name.trim()
   return (
-    <Avatar className={compact ? 'size-3.5' : 'size-5 shrink-0'}>
-      {comment.creator.image && <AvatarImage src={comment.creator.image} alt="" />}
+    <Avatar className={compact ? 'size-full' : 'size-5'}>
+      {comment.creator.image && (
+        <AvatarImage className="object-cover" src={comment.creator.image} alt="" />
+      )}
       <AvatarFallback className={compact ? 'text-[8px]' : 'text-[10px]'}>
         {Array.from(name)[0]?.toUpperCase() ?? '?'}
       </AvatarFallback>
@@ -84,7 +86,7 @@ function CommentPreview({
           <span className="shrink-0 font-mono text-xs text-muted-foreground">{timecode}</span>
         </div>
         {comment.preview && (
-          <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm">{comment.preview}</p>
+          <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-xs">{comment.preview}</p>
         )}
       </div>
     </div>
