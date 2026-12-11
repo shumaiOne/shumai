@@ -16,6 +16,8 @@ import { isRawImage } from '../utils/raw'
 import { dataFormatNames } from './dataFormatNames'
 import { extractAndValidateRawPreview, EXIF_ORIENTATION_TO_ROTATION } from './raw-extract'
 import { logger } from '@shumai/core/src/logger'
+import type { VideoProxyCodec, VideoProxyRange } from '@shumai/dtos'
+import { getVideoBitDepth, readHdr10Metadata, readMp4VideoCodec } from './video-proxy'
 
 const execFileAsync = promisify(execFile)
 
@@ -113,6 +115,7 @@ export interface FfprobeStreamLike {
   channels?: number
   sample_rate?: string | number
   bits_per_raw_sample?: string | number
+  pix_fmt?: string
   bits_per_sample?: string | number
   color_transfer?: string
   color_primaries?: string
@@ -153,6 +156,8 @@ export interface MediaMetadata {
   duration: number
   bitRate: number
   videoBitRate?: number
+  videoBitDepth?: number
+  hdr10Metadata?: PrismaJson.Hdr10Metadata
   frameRate: number
   totalFrames: number
   startTimecode?: string
@@ -175,7 +180,13 @@ export interface MediaMetadata {
   audioStreamIndex?: number
 }
 
-export interface TranscodeVideoParams {
+interface VideoProxyEncoding {
+  codec?: VideoProxyCodec
+  toneMapToSdr?: boolean
+  hdr10Metadata?: PrismaJson.Hdr10Metadata
+}
+
+export interface TranscodeVideoParams extends VideoProxyEncoding {
   inputFile: string
   outputFile: string
   width: number
@@ -200,7 +211,7 @@ export interface TranscodeVideoParams {
   audioStreamIndex?: number
 }
 
-export interface TranscodeHlsRenditionParams {
+export interface TranscodeHlsRenditionParams extends VideoProxyEncoding {
   inputFile: string
   outputDir: string
   width: number
@@ -230,6 +241,54 @@ export interface EncoderConfig {
   name: string
   presetArgs: string[]
 }
+
+const main10Encoder: EncoderConfig = {
+  name: 'libx265',
+  presetArgs: ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1'],
+}
+
+function main10OutputArgs(params: TranscodeVideoParams | TranscodeHlsRenditionParams): string[] {
+  const { maxrate, bufsize } = calculateMaxBitrate(
+    params.height,
+    params.width,
+    params.sourceVideoBitrate,
+    params.frameRate,
+  )
+  const bitrate = params.videoBitrate ? parseBitrateKbps(params.videoBitrate) : undefined
+  const args = [
+    '-crf',
+    '25',
+    '-maxrate',
+    bitrate ? `${bitrate}k` : maxrate,
+    '-bufsize',
+    bitrate ? `${bitrate * 2}k` : bufsize,
+    '-pix_fmt',
+    'yuv420p10le',
+    '-tag:v',
+    'hvc1',
+  ]
+  if (params.sourceHdrType === 'hlg') {
+    args.push('-x265-params', 'atc-sei=18')
+  } else if (params.sourceHdrType === 'pq') {
+    const mastering = params.hdr10Metadata?.masterDisplay
+    const light = params.hdr10Metadata?.maxCll
+    const metadata = [light ? `max-cll=${light}` : 'cll=0']
+    if (mastering) metadata.push(`master-display=${mastering}`)
+    args.push('-x265-params', metadata.join(':'))
+  }
+  return args
+}
+
+const rec709OutputArgs = [
+  '-color_primaries',
+  'bt709',
+  '-color_trc',
+  'bt709',
+  '-colorspace',
+  'bt709',
+  '-color_range',
+  'tv',
+]
 
 export const H264_ENCODER_CONFIGS: Record<string, EncoderConfig> = {
   h264_nvenc: {
@@ -541,6 +600,7 @@ export function buildSdrToneMapFilterChain(options: {
   hdrType?: HdrType
   availableFilters?: Set<string>
   colorTransfer?: string
+  outputRange?: 'full' | 'limited'
 }): string {
   if (options.availableFilters) {
     if (!options.availableFilters.has('zscale') || !options.availableFilters.has('tonemap')) {
@@ -552,7 +612,7 @@ export function buildSdrToneMapFilterChain(options: {
     options.hdrType === 'hlg' || options.colorTransfer === 'arib-std-b67'
       ? 'arib-std-b67'
       : 'smpte2084'
-  return `setparams=color_primaries=bt2020:color_trc=${tin}:colorspace=bt2020nc,zscale=tin=${tin}:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0:peak=100,zscale=t=bt709:m=bt709:out_range=full,format=yuv420p`
+  return `setparams=color_primaries=bt2020:color_trc=${tin}:colorspace=bt2020nc,zscale=tin=${tin}:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0:peak=100,zscale=t=bt709:m=bt709:out_range=${options.outputRange ?? 'full'},format=yuv420p`
 }
 
 export interface ExtractVideoFramesParams {
@@ -706,6 +766,8 @@ export class TranscodeService {
       throw new Error('No video stream found')
     }
 
+    const videoBitDepth = getVideoBitDepth(videoStream.bits_per_raw_sample, videoStream.pix_fmt)
+
     let fps = 0
     if (videoStream.avg_frame_rate) {
       const parts = videoStream.avg_frame_rate.split('/')
@@ -766,7 +828,7 @@ export class TranscodeService {
       }
     }
 
-    const colorTransfer =
+    let colorTransfer =
       typeof videoStream.color_transfer === 'string'
         ? videoStream.color_transfer.toLowerCase()
         : undefined
@@ -793,6 +855,28 @@ export class TranscodeService {
       if (dovi) {
         dvProfile = this.safeParseInt(dovi.dv_profile)
         dvCompatibilityId = this.safeParseInt(dovi.dv_bl_signal_compatibility_id)
+      }
+    }
+
+    let hdr10Metadata: PrismaJson.Hdr10Metadata | undefined
+    const mayUseHlgSei =
+      videoStream.codec_name === 'hevc' &&
+      colorPrimaries === 'bt2020' &&
+      (videoBitDepth ?? 0) >= 10 &&
+      colorTransfer !== 'arib-std-b67'
+    if (dvProfile !== 5 && (colorTransfer === 'smpte2084' || mayUseHlgSei)) {
+      const streamMetadata = readHdr10Metadata(videoStream.side_data_list ?? [])
+      if (streamMetadata.masterDisplay && streamMetadata.maxCll) {
+        hdr10Metadata = streamMetadata
+      } else {
+        const frame = await this.probeVideoColor(inputFile, videoStream.index)
+        if (frame?.color_transfer === 'arib-std-b67' && colorTransfer !== 'smpte2084') {
+          colorTransfer = frame.color_transfer
+        }
+        hdr10Metadata = {
+          ...streamMetadata,
+          ...readHdr10Metadata(frame?.side_data_list ?? []),
+        }
       }
     }
 
@@ -864,6 +948,8 @@ export class TranscodeService {
       duration,
       bitRate: parseFloat(info.format.bit_rate),
       videoBitRate,
+      videoBitDepth,
+      hdr10Metadata: colorTransfer === 'smpte2084' ? hdr10Metadata : undefined,
       frameRate: fps || 30,
       totalFrames: totalFrames || 0,
       startTimecode,
@@ -885,6 +971,72 @@ export class TranscodeService {
       dvCompatibilityId,
       videoStreamIndex: videoStream.index,
       audioStreamIndex: audioStream ? audioStream.index : undefined,
+    }
+  }
+
+  private async probeVideoColor(
+    inputFile: string,
+    streamIndex: number | undefined,
+  ): Promise<Pick<FfprobeStreamLike, 'color_transfer' | 'side_data_list'> | undefined> {
+    if (streamIndex === undefined) return
+    try {
+      const { stdout } = await execFileAsync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-select_streams',
+          String(streamIndex),
+          '-read_intervals',
+          '%+0.5',
+          '-show_entries',
+          'frame=color_transfer:frame_side_data',
+          '-of',
+          'json',
+          inputFile,
+        ],
+        { timeout: 5000 },
+      )
+      const info = JSON.parse(stdout) as { frames?: FfprobeStreamLike[] }
+      return info.frames?.[0]
+    } catch (error) {
+      logger.debug({ error }, 'Could not probe HDR frame metadata')
+    }
+  }
+
+  async inspectMp4Proxy(inputFile: string): Promise<{
+    width: number
+    height: number
+    codecString: string
+    bitrate?: number
+  }> {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=codec_tag_string,extradata,width,height,bit_rate',
+      '-show_data',
+      '-of',
+      'json',
+      inputFile,
+    ])
+    const info = JSON.parse(stdout) as { streams?: FfprobeStreamLike[] }
+    const video = info.streams?.[0]
+    if (
+      !video?.width ||
+      !video.height ||
+      typeof video.codec_tag_string !== 'string' ||
+      typeof video.extradata !== 'string'
+    ) {
+      throw new Error('Missing MP4 video codec configuration')
+    }
+    return {
+      width: video.width,
+      height: video.height,
+      codecString: readMp4VideoCodec(video.codec_tag_string, video.extradata),
+      bitrate: this.safeParseInt(video.bit_rate),
     }
   }
 
@@ -1161,6 +1313,9 @@ export class TranscodeService {
   }
 
   async transcodeVideo(params: TranscodeVideoParams): Promise<void> {
+    if (params.codec === 'hevc') {
+      return this.executeFfmpegVideoTranscode(params, main10Encoder)
+    }
     const encoder = await this.selectH264Encoder(params.hardwareAcceleration)
 
     if (await this.canUseHwDecode(params, encoder)) {
@@ -1236,13 +1391,14 @@ export class TranscodeService {
       | 'sourceIsHdr'
       | 'sourceHdrType'
       | 'sourceRotation'
+      | 'toneMapToSdr'
     >,
     encoder: EncoderConfig,
   ): Promise<boolean> {
     if (!HW_DECODE_CONFIGS[encoder.name] || !isHwDecodeEnabled()) {
       return false
     }
-    if (params.overlayFile) {
+    if (params.overlayFile || params.toneMapToSdr) {
       return false
     }
     const isSourceHdr =
@@ -1321,7 +1477,15 @@ export class TranscodeService {
   private buildVideoInputArgs(
     params: Pick<
       TranscodeVideoParams,
-      'inputFile' | 'overlayFile' | 'streamIndex' | 'width' | 'height'
+      | 'inputFile'
+      | 'overlayFile'
+      | 'streamIndex'
+      | 'width'
+      | 'height'
+      | 'toneMapToSdr'
+      | 'sourceHdrType'
+      | 'sourceColorTransfer'
+      | 'codec'
     >,
     options: {
       isVaapi: boolean
@@ -1346,13 +1510,25 @@ export class TranscodeService {
       : `scale=w=${params.width}:h=${params.height}:force_original_aspect_ratio=decrease,scale=w='trunc(iw/2)*2':h='trunc(ih/2)*2'`
 
     const vPad = params.streamIndex !== undefined ? `0:${params.streamIndex}` : '0:V'
+    const toneMap = params.toneMapToSdr
+      ? ',' +
+        buildSdrToneMapFilterChain({
+          hdrType: params.sourceHdrType,
+          colorTransfer: params.sourceColorTransfer,
+          outputRange: 'limited',
+        }) +
+        ',setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709' +
+        ',sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA' +
+        ',sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL'
+      : ''
 
     let filterComplex: string
     if (params.overlayFile) {
       args.push('-i', params.overlayFile)
-      filterComplex = `[${vPad}]scale=${params.width}:${params.height}[vscaled];[vscaled][1:v]overlay=0:0`
+      const overlayFormat = params.codec === 'hevc' ? ':format=yuv420p10' : ''
+      filterComplex = `[${vPad}]scale=${params.width}:${params.height}${toneMap}[vscaled];[vscaled][1:v]overlay=0:0${overlayFormat}`
     } else {
-      filterComplex = `[${vPad}]${baseScale}`
+      filterComplex = `[${vPad}]${baseScale}${toneMap}`
     }
 
     if (frameRate) {
@@ -1498,7 +1674,9 @@ export class TranscodeService {
       args.push(...encoder.presetArgs)
     }
 
-    if (encoder.name === 'h264_videotoolbox') {
+    if (encoder.name === 'libx265') {
+      args.push(...main10OutputArgs(params))
+    } else if (encoder.name === 'h264_videotoolbox') {
       if (params.videoBitrate) {
         args.push('-b:v', params.videoBitrate)
       } else {
@@ -1562,11 +1740,13 @@ export class TranscodeService {
       }
     }
 
-    if (!hwDecode && !isVaapi) {
+    if (encoder.name !== 'libx265' && !hwDecode && !isVaapi) {
       args.push('-pix_fmt', 'yuv420p')
     }
 
-    if (isSourceHdr && isHdrOutput) {
+    if (params.toneMapToSdr) {
+      args.push(...rec709OutputArgs)
+    } else if (isSourceHdr && isHdrOutput) {
       const isHlg = params.sourceHdrType === 'hlg' || params.sourceColorTransfer === 'arib-std-b67'
       const trc = isHlg ? 'arib-std-b67' : 'smpte2084'
       args.push('-color_primaries', 'bt2020', '-color_trc', trc, '-colorspace', 'bt2020nc')
@@ -1592,6 +1772,9 @@ export class TranscodeService {
   }
 
   async transcodeHlsRendition(params: TranscodeHlsRenditionParams): Promise<void> {
+    if (params.codec === 'hevc') {
+      return this.executeFfmpegHlsTranscode(params, main10Encoder)
+    }
     const encoder = await this.selectH264Encoder(params.hardwareAcceleration)
 
     if (await this.canUseHwDecode(params, encoder)) {
@@ -1730,7 +1913,9 @@ export class TranscodeService {
       args.push(...encoder.presetArgs)
     }
 
-    if (encoder.name === 'h264_videotoolbox') {
+    if (encoder.name === 'libx265') {
+      args.push(...main10OutputArgs(params))
+    } else if (encoder.name === 'h264_videotoolbox') {
       if (params.videoBitrate) {
         args.push('-b:v', params.videoBitrate)
       } else {
@@ -1850,11 +2035,13 @@ export class TranscodeService {
       args.push('-crf', '23', '-maxrate', maxrateStr, '-bufsize', bufsizeStr)
     }
 
-    if (!hwDecode && !isVaapi) {
+    if (encoder.name !== 'libx265' && !hwDecode && !isVaapi) {
       args.push('-pix_fmt', 'yuv420p')
     }
 
-    if (isSourceHdr && isHdrOutput) {
+    if (params.toneMapToSdr) {
+      args.push(...rec709OutputArgs)
+    } else if (isSourceHdr && isHdrOutput) {
       const isHlg = params.sourceHdrType === 'hlg' || params.sourceColorTransfer === 'arib-std-b67'
       const trc = isHlg ? 'arib-std-b67' : 'smpte2084'
       args.push('-color_primaries', 'bt2020', '-color_trc', trc, '-colorspace', 'bt2020nc')
@@ -3303,13 +3490,18 @@ export function buildHlsMasterPlaylist(
     height: number
     bitrateBps: number
     isHdr?: boolean
+    codecString?: string
+    videoRange?: VideoProxyRange
+    hasAudio?: boolean
   }>,
 ): string {
   let content = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
   for (const r of renditions) {
-    const bandwidth = r.bitrateBps + 128_000
-    const codecs = r.isHdr ? 'avc1.640028,mp4a.40.2' : 'avc1.64001f,mp4a.40.2'
-    content += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},AVERAGE-BANDWIDTH=${bandwidth},RESOLUTION=${r.width}x${r.height},CODECS="${codecs}"\n`
+    const bandwidth = r.bitrateBps + (r.hasAudio === false ? 0 : 128_000)
+    const codec = r.codecString ?? (r.isHdr ? 'avc1.640028' : 'avc1.64001f')
+    const codecs = r.hasAudio === false ? codec : `${codec},mp4a.40.2`
+    const videoRange = r.videoRange ? `,VIDEO-RANGE=${r.videoRange.toUpperCase()}` : ''
+    content += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},AVERAGE-BANDWIDTH=${bandwidth},RESOLUTION=${r.width}x${r.height},CODECS="${codecs}"${videoRange}\n`
     content += `${r.resolution}/index.m3u8\n`
   }
   return content

@@ -1,4 +1,5 @@
-import type { ImageTranscode, VideoTranscode } from '@shumai/dtos'
+import type { ImageTranscode, VideoProxyCodec, VideoTranscode } from '@shumai/dtos'
+import { m } from '@/ui/paraglide/messages.js'
 
 type Transcode = ImageTranscode | VideoTranscode
 
@@ -7,6 +8,12 @@ const WEB_IMAGE_EXTENSION_REGEX = /\.(png|jpe?g|webp|gif|svg|avif|bmp|ico)$/i
 export function isImageFileName(filename?: string | null): boolean {
   if (!filename) return false
   return WEB_IMAGE_EXTENSION_REGEX.test(filename)
+}
+
+export function getVideoDownloadFormat(codec?: VideoProxyCodec) {
+  if (codec === 'hevc') return m.video_codec_hevc()
+  if (codec === 'h264') return m.video_codec_h264()
+  return 'MP4'
 }
 
 export function getBestTranscode(

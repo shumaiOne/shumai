@@ -1,6 +1,7 @@
 import type { WorkflowTask } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
 import { updateAssetStatusActivity } from '@shumai/workflow-core'
+import { getHdrProxyRange, getVideoProxyCodecs } from '@shumai/core/src/transcode/video-proxy'
 import {
   downloadMediaToTmpActivity,
   getMediaInfoActivity,
@@ -120,6 +121,28 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
     const metadata = mediaInfo.metadata
 
     if (isVideo && metadata) {
+      const codecs = getVideoProxyCodecs(spec.videoProxyMode, metadata)
+      const hdrRange = getHdrProxyRange(metadata.hdrType)
+      const sourceOptions = {
+        taskId: task.id,
+        assetKey: key,
+        filePath,
+        duration: metadata.duration,
+        originalFps: metadata.frameRate,
+        hardwareAcceleration: spec.hardwareAcceleration,
+        sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
+        threads: spec.threads,
+        sourceIsHdr: metadata.isHdr,
+        sourceHdrType: metadata.hdrType,
+        sourceColorTransfer: metadata.colorTransfer,
+        sourceColorPrimaries: metadata.colorPrimaries,
+        sourceColorSpace: metadata.colorSpace,
+        sourceRotation: metadata.rotation ?? 0,
+        hdr10Metadata: metadata.hdr10Metadata,
+        streamIndex: metadata.videoStreamIndex,
+        audioStreamIndex: metadata.audioStreamIndex,
+      }
+
       const videoResolutions = getTargetVideoResolutions(
         spec.videoStrategy || 'best_match',
         metadata.originalWidth,
@@ -133,69 +156,29 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           metadata.originalHeight,
         )
 
-        const isHdr = Boolean(metadata.isHdr)
-
-        if (res === '180p') {
+        const isPreview = res === '180p'
+        for (const codec of isPreview ? codecs.slice(0, 1) : codecs) {
+          const toneMapToSdr = codec === 'h264' && Boolean(hdrRange)
           const videoSpec: PrismaJson.VideoTranscode = {
             resolution: res,
             width,
             height,
-            hdr: isHdr,
+            hdr: Boolean(metadata.isHdr && !toneMapToSdr),
+            codec,
+            videoRange: codec === 'hevc' ? (hdrRange ?? 'sdr') : toneMapToSdr ? 'sdr' : undefined,
+            masteringDisplay: codec === 'hevc' && Boolean(metadata.hdr10Metadata?.masterDisplay),
           }
-
           const videoTranscode = await transcodeVideoActivity({
-            taskId: task.id,
-            assetKey: key,
-            filePath,
+            ...sourceOptions,
             videoSpec,
-            duration: metadata.duration,
-            originalFps: metadata.frameRate,
-            hardwareAcceleration: spec.hardwareAcceleration,
-            sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
-            threads: spec.threads,
-            sourceIsHdr: metadata.isHdr,
-            sourceHdrType: metadata.hdrType,
-            sourceColorTransfer: metadata.colorTransfer,
-            sourceColorPrimaries: metadata.colorPrimaries,
-            sourceColorSpace: metadata.colorSpace,
-            sourceRotation: metadata.rotation ?? 0,
-            streamIndex: metadata.videoStreamIndex,
-            audioStreamIndex: metadata.audioStreamIndex,
+            toneMapToSdr,
           })
-
-          mediaInfo.videoPreview = videoTranscode
-          continue
+          if (isPreview) {
+            mediaInfo.videoPreview = videoTranscode
+          } else {
+            mediaInfo.videoTranscodes.push(videoTranscode)
+          }
         }
-
-        const videoSpec: PrismaJson.VideoTranscode = {
-          resolution: res,
-          width,
-          height,
-          hdr: isHdr,
-        }
-
-        const videoTranscode = await transcodeVideoActivity({
-          taskId: task.id,
-          assetKey: key,
-          filePath,
-          videoSpec,
-          duration: metadata.duration,
-          originalFps: metadata.frameRate,
-          hardwareAcceleration: spec.hardwareAcceleration,
-          sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
-          threads: spec.threads,
-          sourceIsHdr: metadata.isHdr,
-          sourceHdrType: metadata.hdrType,
-          sourceColorTransfer: metadata.colorTransfer,
-          sourceColorPrimaries: metadata.colorPrimaries,
-          sourceColorSpace: metadata.colorSpace,
-          // rotation is undefined when the probed source has none
-          sourceRotation: metadata.rotation ?? 0,
-          streamIndex: metadata.videoStreamIndex,
-          audioStreamIndex: metadata.audioStreamIndex,
-        })
-
-        mediaInfo.videoTranscodes.push(videoTranscode)
       }
 
       if (spec.hlsEnabled) {
@@ -205,29 +188,24 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           metadata.originalHeight,
         )
         if (hlsLadders.length > 0) {
-          const hlsResult = await transcodeHlsActivity({
-            taskId: task.id,
-            assetKey: key,
-            filePath,
-            ladders: hlsLadders,
-            originalWidth: metadata.originalWidth,
-            originalHeight: metadata.originalHeight,
-            originalFps: metadata.frameRate,
-            duration: metadata.duration,
-            sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
-            hardwareAcceleration: spec.hardwareAcceleration,
-            threads: spec.threads,
-            sourceIsHdr: metadata.isHdr,
-            sourceHdrType: metadata.hdrType,
-            sourceColorTransfer: metadata.colorTransfer,
-            sourceColorPrimaries: metadata.colorPrimaries,
-            sourceColorSpace: metadata.colorSpace,
-            sourceRotation: metadata.rotation ?? 0,
-            streamIndex: metadata.videoStreamIndex,
-            audioStreamIndex: metadata.audioStreamIndex,
-          })
+          for (const codec of codecs) {
+            const toneMapToSdr = codec === 'h264' && Boolean(hdrRange)
+            const hlsResult = await transcodeHlsActivity({
+              ...sourceOptions,
+              ladders: hlsLadders,
+              originalWidth: metadata.originalWidth,
+              originalHeight: metadata.originalHeight,
+              codec,
+              toneMapToSdr,
+              videoRange: codec === 'hevc' ? (hdrRange ?? 'sdr') : toneMapToSdr ? 'sdr' : undefined,
+            })
+            if (codec === 'hevc' && codecs.length > 1) {
+              mediaInfo.hevcHls = { ...hlsResult, codec }
+            } else {
+              mediaInfo.hls = hlsResult
+            }
+          }
           mediaInfo.isHls = true
-          mediaInfo.hls = hlsResult
         }
       }
     }

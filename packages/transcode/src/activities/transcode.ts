@@ -19,6 +19,7 @@ import {
 } from '@shumai/core/src/gotenberg/gotenberg'
 import { turntableService } from '@shumai/core/src/turntable/turntable'
 import { parseCsvContent } from '@shumai/core/src/transcode/transcode'
+import type { VideoProxyCodec, VideoProxyRange } from '@shumai/dtos'
 import { resolutionToDimensions } from '../workflows/transcode-utils'
 import {
   getProxyType,
@@ -211,6 +212,8 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
           duration: info.duration,
           bitRate: info.bitRate,
           videoBitRate: info.videoBitRate,
+          videoBitDepth: info.videoBitDepth,
+          hdr10Metadata: info.hdr10Metadata,
           frameRate: info.frameRate,
           totalFrames: info.totalFrames,
           startTimecode: info.startTimecode || '00:00:00:00',
@@ -358,6 +361,8 @@ export interface VideoActivityParams {
   threads?: number
   sourceIsHdr?: boolean
   sourceHdrType?: HdrType
+  toneMapToSdr?: boolean
+  hdr10Metadata?: PrismaJson.Hdr10Metadata
   sourceColorTransfer?: string
   sourceColorPrimaries?: string
   sourceColorSpace?: string
@@ -372,8 +377,12 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
   const bucket = process.env.S3_BUCKET || 'shumai'
   const stem = stemFromKey(params.assetKey)
   const res = params.videoSpec.resolution || `${params.videoSpec.height}p`
-  const suffix = params.videoSpec.hdr ? `${res}-hdr` : res
+  const isHevc = params.videoSpec.codec === 'hevc'
+  const rangeSuffix = params.videoSpec.hdr ? '-hdr' : ''
+  const suffix = `${res}${rangeSuffix}${isHevc ? '-hevc' : ''}`
   const key = path.posix.join(path.posix.dirname(params.assetKey), `${stem}-${suffix}.mp4`)
+  const tmpDir = path.dirname(params.filePath)
+  const outputFile = path.join(tmpDir, `${stem}-${suffix}.mp4`)
 
   const signal = getActivityCancellationSignal(params.taskId)
   if (signal?.aborted) {
@@ -384,17 +393,15 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
   }
 
   try {
-    await s3Service.headObject(bucket, key)
-    return { ...params.videoSpec, key }
-  } catch {
-    // Not found
-  }
+    const existing = await s3Service.headObject(bucket, key).catch(() => undefined)
+    if (existing) {
+      if (!isHevc) return { ...params.videoSpec, key }
+      await ensureLocalMediaFile(key, outputFile)
+      const encoded = await transcodeService.inspectMp4Proxy(outputFile)
+      return { ...params.videoSpec, key, ...encoded }
+    }
 
-  await ensureLocalMediaFile(params.assetKey, params.filePath)
-  const tmpDir = path.dirname(params.filePath)
-  const outputFile = path.join(tmpDir, `${stem}-${suffix}.mp4`)
-
-  try {
+    await ensureLocalMediaFile(params.assetKey, params.filePath)
     let targetFps: number | string = params.originalFps || 30
     let disableAudio = false
 
@@ -421,6 +428,9 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
       threads: params.threads,
       signal,
       hdr: params.videoSpec.hdr,
+      codec: params.videoSpec.codec,
+      toneMapToSdr: params.toneMapToSdr,
+      hdr10Metadata: params.hdr10Metadata,
       sourceIsHdr: params.sourceIsHdr,
       sourceHdrType: params.sourceHdrType,
       sourceColorTransfer: params.sourceColorTransfer,
@@ -431,12 +441,13 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
       audioStreamIndex: params.audioStreamIndex,
     })
 
+    const encoded = isHevc ? await transcodeService.inspectMp4Proxy(outputFile) : undefined
     const stat = fs.statSync(outputFile)
     const stream = Bun.file(outputFile).stream()
     await ensureAssetNotPurging(params.assetKey)
     await s3Service.putObject(bucket, key, stream, stat.size, 'video/mp4')
 
-    return { ...params.videoSpec, key }
+    return { ...params.videoSpec, key, ...encoded }
   } catch (err) {
     const { code, message } = getErrorDetails(err)
     const lowerMsg = message.toLowerCase()
@@ -491,6 +502,10 @@ export interface HlsActivityParams {
   threads?: number
   sourceIsHdr?: boolean
   sourceHdrType?: HdrType
+  codec?: VideoProxyCodec
+  toneMapToSdr?: boolean
+  hdr10Metadata?: PrismaJson.Hdr10Metadata
+  videoRange?: VideoProxyRange
   sourceColorTransfer?: string
   sourceColorPrimaries?: string
   sourceColorSpace?: string
@@ -504,7 +519,10 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
 ): Promise<PrismaJson.HlsInfo> {
   const bucket = process.env.S3_BUCKET || 'shumai'
   const assetDir = path.posix.dirname(params.assetKey)
-  const hlsDirKey = path.posix.join(assetDir, 'hls')
+  const isHevc = params.codec === 'hevc'
+  const hlsDirKey = isHevc
+    ? path.posix.join(assetDir, 'hls', 'hevc')
+    : path.posix.join(assetDir, 'hls')
   const masterKey = path.posix.join(hlsDirKey, 'master.m3u8')
 
   const signal = getActivityCancellationSignal(params.taskId)
@@ -519,13 +537,7 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
   const hlsTmpDir = path.join(path.dirname(params.filePath), `hls-${ulid()}`)
 
   try {
-    const renditionSpecs: Array<{
-      resolution: string
-      width: number
-      height: number
-      bitrateBps: number
-      isHdr?: boolean
-    }> = []
+    const renditionSpecs: Parameters<typeof buildHlsMasterPlaylist>[0] = []
 
     const mediaResolutions: PrismaJson.VideoTranscode[] = []
 
@@ -549,6 +561,8 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
         params.originalFps,
       )
       const ladderDir = path.join(hlsTmpDir, ladder)
+      const hasAudio = params.audioStreamIndex !== undefined
+      const isHdr = Boolean(params.sourceIsHdr && !params.toneMapToSdr)
 
       await transcodeService.transcodeHlsRendition({
         inputFile: params.filePath,
@@ -560,7 +574,10 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
         sourceVideoBitrate: params.sourceVideoBitrate,
         threads: params.threads,
         signal,
-        hdr: Boolean(params.sourceIsHdr),
+        hdr: isHdr,
+        codec: params.codec,
+        toneMapToSdr: params.toneMapToSdr,
+        hdr10Metadata: params.hdr10Metadata,
         sourceIsHdr: params.sourceIsHdr,
         sourceHdrType: params.sourceHdrType,
         sourceColorTransfer: params.sourceColorTransfer,
@@ -571,19 +588,24 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
         audioStreamIndex: params.audioStreamIndex,
       })
 
+      const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'init.mp4'))
       renditionSpecs.push({
         resolution: ladder,
-        width,
-        height,
+        ...encoded,
         bitrateBps: targetBps,
-        isHdr: params.sourceIsHdr,
+        isHdr,
+        videoRange: params.videoRange,
+        hasAudio,
       })
 
       mediaResolutions.push({
         resolution: ladder,
-        width,
-        height,
-        hdr: Boolean(params.sourceIsHdr),
+        ...encoded,
+        bitrate: targetBps,
+        hdr: isHdr,
+        codec: params.codec,
+        videoRange: params.videoRange,
+        masteringDisplay: isHevc && Boolean(params.hdr10Metadata?.masterDisplay),
       })
 
       await ensureAssetNotPurging(params.assetKey)
@@ -620,6 +642,7 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
     return {
       key: masterKey,
       resolutions: mediaResolutions,
+      ...(isHevc && { codec: 'hevc' }),
     }
   } catch (err) {
     const { code, message } = getErrorDetails(err)

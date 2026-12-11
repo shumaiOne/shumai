@@ -13,6 +13,7 @@ import {
   assetTypeFilterSchema,
   commentFrameQuerySchema,
   recordShareViewRequestSchema,
+  hlsPlaylistQuerySchema,
 } from '@shumai/dtos'
 import { z } from 'zod'
 import { metadataService } from '@shumai/core/src/metadata/metadata'
@@ -33,6 +34,17 @@ import {
 } from '@shumai/core/src/share/errors'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import type { AssetInfo } from '@shumai/dtos'
+
+function setShareHlsUrls(asset: AssetInfo, shareId: string, password?: string) {
+  const { media } = asset
+  if (!media?.isHls) return
+  const url = `/api/shares/${shareId}/files/${asset.id}/m3u8/master.m3u8`
+  const pwQuery = password ? `p=${encodeURIComponent(password)}` : ''
+  if (media.hls?.key) media.hls.url = pwQuery ? `${url}?${pwQuery}` : url
+  if (media.hevcHls?.key) {
+    media.hevcHls.url = `${url}?codec=hevc${pwQuery ? `&${pwQuery}` : ''}`
+  }
+}
 
 /**
  * Replaces the served media entries with the watermarked proxy entries produced
@@ -62,6 +74,7 @@ async function applyWatermarkToAssetMedia(
     watermarkMedia?.videoTranscodes && watermarkMedia.videoTranscodes.length > 0
       ? await Promise.all(
           watermarkMedia.videoTranscodes.map(async (vt) => ({
+            ...vt,
             id: vt.key ?? '',
             url: vt.key ? await s3Service.presign(bucket, vt.key, 'GET') : '',
             key: vt.key ?? '',
@@ -76,13 +89,13 @@ async function applyWatermarkToAssetMedia(
 
   if (watermarkMedia?.videoTranscodes && watermarkMedia.videoTranscodes.length > 0) {
     if (updatedMedia.videoPreview) {
-      const watermarkedKey =
-        watermarkMedia.videoPreview?.key || watermarkMedia.videoTranscodes[0]?.key
-      if (watermarkedKey) {
+      const watermarkedVideo = watermarkMedia.videoPreview ?? watermarkMedia.videoTranscodes[0]
+      if (watermarkedVideo?.key) {
         updatedMedia.videoPreview = {
           ...updatedMedia.videoPreview,
-          key: watermarkedKey,
-          url: await s3Service.presign(bucket, watermarkedKey, 'GET'),
+          key: watermarkedVideo.key,
+          codec: watermarkedVideo.codec,
+          url: await s3Service.presign(bucket, watermarkedVideo.key, 'GET'),
         }
       }
     }
@@ -104,14 +117,12 @@ async function applyWatermarkToAssetMedia(
         )
       : []
 
+  delete updatedMedia.hevcHls
   if (watermarkMedia?.isHls && watermarkMedia.hls?.key && shareId) {
-    const pwQuery = password ? `?p=${encodeURIComponent(password)}` : ''
     updatedMedia.isHls = true
-    updatedMedia.hls = {
-      key: watermarkMedia.hls.key,
-      url: `/api/shares/${shareId}/files/${asset.id}/m3u8/master.m3u8${pwQuery}`,
-      resolutions: watermarkMedia.hls.resolutions,
-    }
+    updatedMedia.hls = { ...watermarkMedia.hls }
+    if (watermarkMedia.hevcHls) updatedMedia.hevcHls = { ...watermarkMedia.hevcHls }
+    setShareHlsUrls({ ...asset, media: updatedMedia }, shareId, password)
   } else {
     updatedMedia.isHls = false
     delete updatedMedia.hls
@@ -309,11 +320,8 @@ const route = app
             ),
           )
         } else if (res.data.length > 0) {
-          const pwQuery = password ? `?p=${encodeURIComponent(password)}` : ''
           for (const item of res.data) {
-            if (item.media?.isHls && item.media.hls?.key) {
-              item.media.hls.url = `/api/shares/${shareLink.id}/files/${item.id}/m3u8/master.m3u8${pwQuery}`
-            }
+            setShareHlsUrls(item, shareLink.id, password)
           }
         }
 
@@ -355,9 +363,8 @@ const route = app
           shareLink.id,
           password,
         )
-      } else if (asset.media?.isHls && asset.media.hls?.key) {
-        const pwQuery = password ? `?p=${encodeURIComponent(password)}` : ''
-        asset.media.hls.url = `/api/shares/${shareLink.id}/files/${asset.id}/m3u8/master.m3u8${pwQuery}`
+      } else {
+        setShareHlsUrls(asset, shareLink.id, password)
       }
 
       return c.json(filterSharedFieldValues(asset, shareLink.fieldVisibility))
@@ -605,30 +612,37 @@ const route = app
       return handlePublicShareError(c, err)
     }
   })
-  .get('/shares/:shareId/files/:fileId/m3u8/master.m3u8', async (c) => {
-    const shareId = c.req.param('shareId')
-    const fileId = c.req.param('fileId')
-    const password = c.req.header('x-share-password') || c.req.query('password') || c.req.query('p')
+  .get(
+    '/shares/:shareId/files/:fileId/m3u8/master.m3u8',
+    zValidator('query', hlsPlaylistQuerySchema),
+    async (c) => {
+      const shareId = c.req.param('shareId')
+      const fileId = c.req.param('fileId')
+      const password =
+        c.req.header('x-share-password') || c.req.query('password') || c.req.query('p')
 
-    try {
-      const shareLink = await shareService.verifyPublicAccess(shareId, fileId, password)
-      const targetAssetId = await assetService.resolveLatestVersionId(fileId)
-      let playlist = await assetService.getHlsMasterPlaylist({
-        assetId: targetAssetId,
-        watermarkConfigId: shareLink.watermarkConfigId,
-      })
-      if (password) {
-        playlist = playlist.replace(
-          /([0-9]+p\/index\.m3u8)/g,
-          `$1?p=${encodeURIComponent(password)}`,
-        )
+      try {
+        const shareLink = await shareService.verifyPublicAccess(shareId, fileId, password)
+        const targetAssetId = await assetService.resolveLatestVersionId(fileId)
+        let playlist = await assetService.getHlsMasterPlaylist({
+          assetId: targetAssetId,
+          watermarkConfigId: shareLink.watermarkConfigId,
+          ...c.req.valid('query'),
+        })
+        if (password) {
+          playlist = playlist.replace(
+            /^(\d+p\/index\.m3u8)(\?codec=hevc)?$/gm,
+            (_line, variant: string, query: string | undefined) =>
+              `${variant}${query ? `${query}&` : '?'}p=${encodeURIComponent(password)}`,
+          )
+        }
+        c.header('Content-Type', 'application/vnd.apple.mpegurl')
+        return c.body(playlist)
+      } catch (err) {
+        return handlePublicShareError(c, err)
       }
-      c.header('Content-Type', 'application/vnd.apple.mpegurl')
-      return c.body(playlist)
-    } catch (err) {
-      return handlePublicShareError(c, err)
-    }
-  })
+    },
+  )
   .get('/shares/:shareId/files/:fileId/m3u8/:resolution', async (c) => {
     const shareId = c.req.param('shareId')
     const fileId = c.req.param('fileId')
@@ -652,25 +666,31 @@ const route = app
       return handlePublicShareError(c, err)
     }
   })
-  .get('/shares/:shareId/files/:fileId/m3u8/:resolution/index.m3u8', async (c) => {
-    const shareId = c.req.param('shareId')
-    const fileId = c.req.param('fileId')
-    const resolution = c.req.param('resolution')
-    const password = c.req.header('x-share-password') || c.req.query('password') || c.req.query('p')
+  .get(
+    '/shares/:shareId/files/:fileId/m3u8/:resolution/index.m3u8',
+    zValidator('query', hlsPlaylistQuerySchema.pick({ codec: true })),
+    async (c) => {
+      const shareId = c.req.param('shareId')
+      const fileId = c.req.param('fileId')
+      const resolution = c.req.param('resolution')
+      const password =
+        c.req.header('x-share-password') || c.req.query('password') || c.req.query('p')
 
-    try {
-      const shareLink = await shareService.verifyPublicAccess(shareId, fileId, password)
-      const targetAssetId = await assetService.resolveLatestVersionId(fileId)
-      const playlist = await assetService.getHlsVariantPlaylist({
-        assetId: targetAssetId,
-        resolution,
-        watermarkConfigId: shareLink.watermarkConfigId,
-      })
-      c.header('Content-Type', 'application/vnd.apple.mpegurl')
-      return c.body(playlist)
-    } catch (err) {
-      return handlePublicShareError(c, err)
-    }
-  })
+      try {
+        const shareLink = await shareService.verifyPublicAccess(shareId, fileId, password)
+        const targetAssetId = await assetService.resolveLatestVersionId(fileId)
+        const playlist = await assetService.getHlsVariantPlaylist({
+          assetId: targetAssetId,
+          resolution,
+          watermarkConfigId: shareLink.watermarkConfigId,
+          ...c.req.valid('query'),
+        })
+        c.header('Content-Type', 'application/vnd.apple.mpegurl')
+        return c.body(playlist)
+      } catch (err) {
+        return handlePublicShareError(c, err)
+      }
+    },
+  )
 
 export default route

@@ -2980,6 +2980,9 @@ export class AssetService {
       if (media && media.isHls && media.hls?.key) {
         media.hls.url = `/api/files/${latestVersion.id}/m3u8/master.m3u8`
       }
+      if (media?.isHls && media.hevcHls?.key) {
+        media.hevcHls.url = `/api/files/${latestVersion.id}/m3u8/master.m3u8?codec=hevc`
+      }
 
       const key = latestVersion.storageKey?.key
       if (key) {
@@ -3943,13 +3946,13 @@ export class AssetService {
     )
   }
 
-  async getHlsMasterPlaylist(params: {
+  private async getHlsPlaylistInfo(params: {
     assetId: string
     watermarkConfigId?: string | null
-  }): Promise<string> {
-    const bucket = process.env.S3_BUCKET || 'shumai'
+    codec?: 'hevc'
+  }): Promise<PrismaJson.HlsInfo> {
     const targetAssetId = await this.resolveLatestVersionId(params.assetId)
-
+    let media: PrismaJson.MediaInfo | null
     if (params.watermarkConfigId) {
       const wf = await this.prismaClient.watermarkFile.findUnique({
         where: {
@@ -3960,70 +3963,66 @@ export class AssetService {
           },
         },
       })
-      const media = wf?.media as PrismaJson.MediaInfo | null
-      if (!media?.isHls || !media.hls?.key) {
-        throw new HTTPException(404, { message: 'HLS playlist not found' })
-      }
-      const obj = await s3Service.getObject(bucket, media.hls.key)
-      return obj.buffer.toString('utf-8')
+      media = wf?.media ?? null
+    } else {
+      const asset = await this.prismaClient.asset.findUnique({
+        where: { id: targetAssetId },
+      })
+      if (!asset) throw new HTTPException(404, { message: 'Asset not found' })
+      media = asset.media
     }
 
-    const asset = await this.prismaClient.asset.findUnique({
-      where: { id: targetAssetId },
-    })
-    if (!asset) {
-      throw new HTTPException(404, { message: 'Asset not found' })
+    let info = media?.hls
+    if (params.codec === 'hevc' && info?.codec !== 'hevc') {
+      info = media?.hevcHls
     }
-    const media = asset.media as PrismaJson.MediaInfo | null
-    if (!media?.isHls || !media.hls?.key) {
+    if (!media?.isHls || !info?.key) {
       throw new HTTPException(404, { message: 'HLS playlist not found' })
     }
-    const obj = await s3Service.getObject(bucket, media.hls.key)
-    return obj.buffer.toString('utf-8')
+    return info
+  }
+
+  async getHlsMasterPlaylist(params: {
+    assetId: string
+    watermarkConfigId?: string | null
+    codec?: 'hevc'
+    renditions?: string[]
+  }): Promise<string> {
+    const bucket = process.env.S3_BUCKET || 'shumai'
+    const info = await this.getHlsPlaylistInfo(params)
+    const obj = await s3Service.getObject(bucket, info.key)
+    let playlist = obj.buffer.toString('utf-8')
+    if (info.codec === 'hevc' && params.renditions) {
+      const selected = new Set(params.renditions)
+      if (!info.resolutions.some(({ resolution }) => resolution && selected.has(resolution))) {
+        throw new HTTPException(404, { message: 'HLS renditions not found' })
+      }
+      playlist = playlist.replace(
+        /^#EXT-X-STREAM-INF:[^\r\n]*\r?\n(\d+p)\/index\.m3u8(?:\r?\n|$)/gm,
+        (variant, resolution: string) => (selected.has(resolution) ? variant : ''),
+      )
+    }
+    return params.codec === 'hevc'
+      ? playlist.replace(/^(\d+p\/index\.m3u8)$/gm, '$1?codec=hevc')
+      : playlist
   }
 
   async getHlsVariantPlaylist(params: {
     assetId: string
     resolution: string
     watermarkConfigId?: string | null
+    codec?: 'hevc'
   }): Promise<string> {
     const bucket = process.env.S3_BUCKET || 'shumai'
     if (!/^\d+p$/.test(params.resolution)) {
       throw new HTTPException(400, { message: 'Invalid resolution format' })
     }
 
-    const targetAssetId = await this.resolveLatestVersionId(params.assetId)
-    let media: PrismaJson.MediaInfo | null
-
-    if (params.watermarkConfigId) {
-      const wf = await this.prismaClient.watermarkFile.findUnique({
-        where: {
-          // eslint-disable-next-line @typescript-eslint/naming-convention
-          assetId_watermarkConfigId: {
-            assetId: targetAssetId,
-            watermarkConfigId: params.watermarkConfigId,
-          },
-        },
-      })
-      media = (wf?.media as PrismaJson.MediaInfo | null) ?? null
-    } else {
-      const asset = await this.prismaClient.asset.findUnique({
-        where: { id: targetAssetId },
-      })
-      if (!asset) {
-        throw new HTTPException(404, { message: 'Asset not found' })
-      }
-      media = (asset.media as PrismaJson.MediaInfo | null) ?? null
-    }
-
-    if (!media?.isHls || !media.hls?.key) {
-      throw new HTTPException(404, { message: 'HLS playlist not found' })
-    }
-
-    const matchedRes = media.hls.resolutions?.find((r) => r.resolution === params.resolution)
+    const info = await this.getHlsPlaylistInfo(params)
+    const matchedRes = info.resolutions?.find((r) => r.resolution === params.resolution)
     const variantKey =
       matchedRes?.key ||
-      path.posix.join(path.posix.dirname(media.hls.key), params.resolution, 'index.m3u8')
+      path.posix.join(path.posix.dirname(info.key), params.resolution, 'index.m3u8')
 
     const obj = await s3Service.getObject(bucket, variantKey)
     const rawM3u8 = obj.buffer.toString('utf-8')

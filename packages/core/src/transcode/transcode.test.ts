@@ -3929,6 +3929,50 @@ describe('TranscodeService', () => {
       expect(executedArgs).toContain('colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc')
     })
 
+    it('tone maps HDR video to limited-range Rec.709 in both proxy formats', async () => {
+      const commands: string[][] = []
+      ;(
+        execFile as unknown as {
+          mockImplementation: (
+            fn: (
+              file: string,
+              args: string[],
+              callback: (error: null, result: { stdout: string; stderr: string }) => void,
+            ) => void,
+          ) => void
+        }
+      ).mockImplementation((_file, args, callback) => {
+        commands.push(args)
+        callback(null, { stdout: '', stderr: '' })
+      })
+
+      const params = {
+        inputFile: 'hdr.mp4',
+        width: 1280,
+        height: 720,
+        sourceIsHdr: true,
+        sourceHdrType: 'pq' as const,
+        toneMapToSdr: true,
+      }
+      await transcodeService.transcodeVideo({
+        ...params,
+        outputFile: path.join(tempDir, 'sdr.mp4'),
+      })
+      await transcodeService.transcodeHlsRendition({ ...params, outputDir: tempDir })
+
+      expect(commands).toHaveLength(2)
+      for (const args of commands) {
+        const filter = args[args.indexOf('-filter_complex') + 1]
+        expect(filter).toContain('tonemap=')
+        expect(filter).toContain('out_range=limited')
+        expect(args[args.indexOf('-pix_fmt') + 1]).toBe('yuv420p')
+        expect(args[args.indexOf('-color_primaries') + 1]).toBe('bt709')
+        expect(args[args.indexOf('-color_trc') + 1]).toBe('bt709')
+        expect(args[args.indexOf('-colorspace') + 1]).toBe('bt709')
+        expect(args).not.toContain('smpte2084')
+      }
+    })
+
     it('transcodeVideo transcodes Dolby Vision Profile 5 to HDR proxy without libplacebo', async () => {
       let executedArgs: string[] = []
       ;(

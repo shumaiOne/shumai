@@ -170,6 +170,7 @@ export function MobileFileDetail({
         height: t.height,
         resolution: t.resolution,
         hdr: t.hdr,
+        codec: t.codec,
       })),
     }
   }, [file.media])

@@ -68,6 +68,7 @@ declare global {
       videoStrategy: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
       hardwareAcceleration?: HardwareAcceleration
+      videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number
       hlsEnabled?: boolean
       hlsResolutions?: HlsResolutionLadder[]
@@ -145,6 +146,11 @@ declare global {
       height: number
       resolution?: string
       hdr?: boolean
+      codec?: import('@shumai/dtos').VideoProxyCodec
+      codecString?: string
+      videoRange?: import('@shumai/dtos').VideoProxyRange
+      bitrate?: number
+      masteringDisplay?: boolean
     }
 
     export interface ImageTranscode {
@@ -176,6 +182,7 @@ declare global {
       duration: number
       bitRate: number
       videoBitRate?: number
+      videoBitDepth?: number
       frameRate: number
       totalFrames: number
       startTimecode: string
@@ -189,6 +196,7 @@ declare global {
       colorSpace?: string
       isHdr?: boolean
       hdrType?: HdrType
+      hdr10Metadata?: Hdr10Metadata
       dvProfile?: number
       videoStreamIndex?: number
       audioStreamIndex?: number
@@ -201,6 +209,11 @@ declare global {
       codec: string
     }
 
+    export interface Hdr10Metadata {
+      masterDisplay?: string
+      maxCll?: string
+    }
+
     export interface PdfTranscode {
       key?: string
       url?: string
@@ -210,6 +223,7 @@ declare global {
       key: string
       url?: string
       resolutions: VideoTranscode[]
+      codec?: import('@shumai/dtos').VideoProxyCodec
     }
 
     export type VideoChunkSprite = import('@shumai/dtos').SpriteLayout & { key: string }
@@ -231,6 +245,7 @@ declare global {
       original: OriginalInfo | null
       isHls?: boolean
       hls?: HlsInfo
+      hevcHls?: HlsInfo & { codec: 'hevc' }
       error?: string
     }
 
@@ -417,6 +432,7 @@ declare global {
       videoStrategy?: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
       hardwareAcceleration?: HardwareAcceleration
+      videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number
       thumbnail?: boolean
       sprite?: boolean

@@ -390,6 +390,7 @@ function FileViewPage() {
             height: t.height,
             resolution: t.resolution,
             hdr: t.hdr,
+            codec: t.codec,
           })),
         },
         versions: versionsDataList,

@@ -78,6 +78,221 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     }
   })
 
+  it.each([
+    { source: 'sdr8', mode: 'hevc', hls: true, expected: ['h264'] },
+    { source: 'sdr10', mode: 'h264_hevc', hls: false, expected: ['h264', 'hevc'] },
+    { source: 'pq', mode: 'h264', hls: true, expected: ['h264'] },
+    { source: 'pq', mode: 'h264_hevc', hls: true, expected: ['h264', 'hevc'] },
+    { source: 'hlg', mode: 'hevc', hls: true, expected: ['hevc'] },
+  ] as const)(
+    'encodes $source with proxy mode $mode and HLS $hls',
+    async ({ source, mode, hls, expected }) => {
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-main10-'))
+      const bucket = process.env.S3_BUCKET!
+      const key = `proxy-modes/${source}-${mode}/source.mp4`
+      const hdr = source === 'pq' || source === 'hlg'
+      const transfer = source === 'pq' ? 'smpte2084' : source === 'hlg' ? 'bt2020-10' : 'bt709'
+      const colors = [
+        '-color_primaries',
+        hdr ? 'bt2020' : 'bt709',
+        '-color_trc',
+        transfer,
+        '-colorspace',
+        hdr ? 'bt2020nc' : 'bt709',
+      ]
+      const sourceFile = path.join(directory, 'source.mp4')
+
+      try {
+        await execFileAsync('ffmpeg', [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=s=320x180:r=25:d=1',
+          '-vf',
+          [
+            'setparams=range=limited',
+            `color_primaries=${hdr ? 'bt2020' : 'bt709'}`,
+            `color_trc=${transfer}`,
+            `colorspace=${hdr ? 'bt2020nc' : 'bt709'}`,
+          ].join(':'),
+          '-pix_fmt',
+          source === 'sdr8' ? 'yuv420p' : 'yuv420p10le',
+          '-c:v',
+          source === 'sdr8' ? 'libx264' : 'libx265',
+          ...(source === 'sdr8'
+            ? []
+            : [
+                '-tag:v',
+                'hvc1',
+                '-x265-params',
+                [
+                  'pools=1',
+                  'log-level=error',
+                  ...(source === 'pq'
+                    ? [
+                        'master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+                        'max-cll=1000,400',
+                      ]
+                    : []),
+                  ...(source === 'hlg' ? ['atc-sei=18'] : []),
+                ].join(':'),
+              ]),
+          ...colors,
+          '-movflags',
+          '+write_colr',
+          sourceFile,
+        ])
+        const sourceBuffer = fs.readFileSync(sourceFile)
+        await s3Service.putObject(bucket, key, sourceBuffer, sourceBuffer.length, 'video/mp4')
+
+        const team = await prisma.team.create({ data: { name: 'Proxy Mode Test' } })
+        const project = await prisma.project.create({
+          data: { name: 'Proxy Modes', teamId: team.id },
+        })
+        const storageKey = await prisma.storageKey.create({ data: { key } })
+        const asset = await prisma.asset.create({
+          data: {
+            name: 'source.mp4',
+            type: 'file',
+            status: 'uploaded',
+            mediaType: 'video/mp4',
+            projectId: project.id,
+            storageKeyId: storageKey.id,
+          },
+        })
+        const task = await prisma.workflowTask.create({
+          data: {
+            type: 'transcode_video',
+            status: 'pending',
+            assetId: asset.id,
+            projectId: project.id,
+            teamId: team.id,
+            payload: {
+              projectId: project.id,
+              transcode: { videoProxyMode: mode, hlsEnabled: hls, hlsResolutions: ['480p'] },
+            },
+          },
+        })
+        expect((await workflowService.executeWait(task, 45000)).status).toBe('completed')
+        const media = (await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })).media!
+        expect(media.videoTranscodes.map(({ codec }) => codec)).toEqual(expected)
+        expect(media.videoPreview?.codec).toBe(expected[0])
+
+        for (const proxy of media.videoTranscodes) {
+          expect(proxy.key).toBeDefined()
+          const output = path.join(directory, `${proxy.codec}.mp4`)
+          await s3Service.downloadToFile(bucket, proxy.key!, output)
+          const { stdout } = await execFileAsync('ffprobe', [
+            '-v',
+            'error',
+            '-select_streams',
+            'v:0',
+            '-show_entries',
+            'stream=codec_name,codec_tag_string,pix_fmt,color_range,color_space,color_transfer,color_primaries',
+            '-of',
+            'json',
+            output,
+          ])
+          const main10 = proxy.codec === 'hevc'
+          /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
+          expect(JSON.parse(stdout).streams[0]).toMatchObject({
+            codec_name: proxy.codec,
+            codec_tag_string: main10 ? 'hvc1' : 'avc1',
+            pix_fmt: main10 ? 'yuv420p10le' : 'yuv420p',
+            color_primaries: main10 && hdr ? 'bt2020' : 'bt709',
+            color_transfer:
+              main10 && hdr ? (source === 'hlg' ? 'arib-std-b67' : 'smpte2084') : 'bt709',
+            color_space: main10 && hdr ? 'bt2020nc' : 'bt709',
+          })
+          /* eslint-enable @typescript-eslint/naming-convention */
+          if (!main10 && hdr) expect(JSON.parse(stdout).streams[0].color_range).toBe('tv')
+        }
+
+        if (hls) {
+          const defaultPlaylist = await assetService.getHlsMasterPlaylist({ assetId: asset.id })
+          expect(defaultPlaylist).toContain(
+            expected[0] === 'hevc' ? 'CODECS="hvc1.' : 'CODECS="avc1.',
+          )
+          if (source === 'hlg') expect(defaultPlaylist).toContain('VIDEO-RANGE=HLG')
+          if (source === 'pq' && mode === 'h264_hevc') {
+            const playlist = await assetService.getHlsMasterPlaylist({
+              assetId: asset.id,
+              codec: 'hevc',
+            })
+            expect(playlist).toContain('VIDEO-RANGE=PQ')
+            expect(playlist).toContain('480p/index.m3u8?codec=hevc')
+            const alternate = media.hevcHls!
+            const key = path.posix.join(path.posix.dirname(alternate.key), '480p', 'init.mp4')
+            const init = (await s3Service.getObject(bucket, key)).buffer
+            const offset = init.indexOf('hvcC')
+            expect(offset).toBeGreaterThan(4)
+            const configuration = init.subarray(
+              offset + 4,
+              offset - 4 + init.readUInt32BE(offset - 4),
+            )
+            expect(configuration.includes(Buffer.from('900403e80190', 'hex'))).toBe(true)
+            expect(configuration.includes(Buffer.from('891833c286c4', 'hex'))).toBe(true)
+
+            const config = await prisma.watermarkConfig.create({
+              data: {
+                hash: `hevc-watermark-${asset.id}`,
+                config: {
+                  blocks: [
+                    {
+                      id: 'review',
+                      type: 'text',
+                      x: 0.5,
+                      y: 0.5,
+                      opacity: 0.5,
+                      rotation: 0,
+                      text: 'Review copy',
+                      size: 0.2,
+                      color: '#ffffff',
+                    },
+                  ],
+                },
+              },
+            })
+            const watermarkTask = await prisma.workflowTask.create({
+              data: {
+                type: 'transcode_watermark',
+                status: 'pending',
+                assetId: asset.id,
+                projectId: project.id,
+                teamId: team.id,
+                payload: { projectId: project.id, watermark: { watermarkConfigId: config.id } },
+              },
+            })
+            expect((await workflowService.executeWait(watermarkTask, 15000)).status).toBe(
+              'completed',
+            )
+            const watermarked = await prisma.watermarkFile.findFirstOrThrow({
+              where: { assetId: asset.id, watermarkConfigId: config.id },
+            })
+            expect(watermarked.media?.videoTranscodes.map(({ codec }) => codec)).toEqual(expected)
+            const watermarkedMaster = await assetService.getHlsMasterPlaylist({
+              assetId: asset.id,
+              watermarkConfigId: config.id,
+              codec: 'hevc',
+            })
+            expect(watermarkedMaster).toContain('CODECS="hvc1.')
+            expect(watermarkedMaster).toContain('VIDEO-RANGE=PQ')
+            expect(watermarked.media?.hevcHls?.key).toContain('hls-watermark-')
+          }
+        } else {
+          expect(media.hls).toBeUndefined()
+          expect(media.hevcHls).toBeUndefined()
+        }
+      } finally {
+        fs.rmSync(directory, { recursive: true, force: true })
+      }
+    },
+    55000,
+  )
+
   it('should run transcodeMedia workflow for a video asset successfully', async () => {
     // 1. Seed Database
     const team = await prisma.team.create({

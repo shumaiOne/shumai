@@ -417,6 +417,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
         hlsResolutions: ['480p', '720p', '1080p'],
@@ -456,6 +457,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
         hlsResolutions: ['480p', '720p', '1080p'],
@@ -485,6 +487,7 @@ describe('TeamService', () => {
     await teamService.updateSettings(team.id, 'transcode.videoStrategy', 'multi')
     await teamService.updateSettings(team.id, 'transcode.videoResolutions', ['720p', '1080p'])
     await teamService.updateSettings(team.id, 'transcode.hardwareAcceleration', 'auto')
+    await teamService.updateSettings(team.id, 'transcode.videoProxyMode', 'h264_hevc')
     await teamService.updateSettings(team.id, 'transcode.threads', 4)
     await teamService.updateSettings(team.id, 'transcode.hlsEnabled', true)
     await teamService.updateSettings(team.id, 'transcode.hlsResolutions', [
@@ -504,6 +507,7 @@ describe('TeamService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
+        videoProxyMode: 'h264_hevc',
         threads: 4,
         hlsEnabled: true,
         hlsResolutions: ['720p', '1080p', '2160p'],

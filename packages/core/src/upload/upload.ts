@@ -339,6 +339,7 @@ export class UploadService {
           .setStrategy(strategy)
           .setVideoResolutions(videoResolutions)
           .setHardwareAcceleration(hardwareAcceleration)
+          .setVideoProxyMode(settings?.transcode?.videoProxyMode ?? 'h264')
           .setThreads(threads)
           .setHls(hlsEnabled, hlsResolutions)
           .withSprite()

@@ -286,6 +286,7 @@ export function CompareViewer({
         ref={paneRef}
         file={asset}
         shareId={shareId}
+        allowDownload={allowDownload}
         isActive={isActive}
         annotations={paneAnnotations}
         onStateChange={onStateChange}

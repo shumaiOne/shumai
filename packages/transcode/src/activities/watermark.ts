@@ -201,7 +201,10 @@ export const transcodeWatermarkMediaActivity = defineStep(
           const sortedVideos = [...(media?.videoTranscodes || [])]
             .filter((t) => Boolean(t.key))
             .sort((a, b) => (b.height || 0) - (a.height || 0))
-          inputKey = sortedVideos[0]?.key || media?.videoPreview?.key
+          inputKey =
+            sortedVideos.find((video) => video.codec === 'hevc')?.key ||
+            sortedVideos[0]?.key ||
+            media?.videoPreview?.key
         } else if (isImage) {
           const sortedImages = [...(media?.imageTranscodes || [])]
             .filter((t) => Boolean(t.key))
@@ -236,6 +239,9 @@ export const transcodeWatermarkMediaActivity = defineStep(
       let colorSpace: string | undefined
       let isHdr: boolean | undefined
       let hdrType: PrismaJson.HdrType | undefined
+      let hdr10Metadata: PrismaJson.Hdr10Metadata | undefined
+      let videoStreamIndex: number | undefined
+      let audioStreamIndex: number | undefined
       let dvProfile: number | undefined
 
       if (isVideo || is3d) {
@@ -255,6 +261,9 @@ export const transcodeWatermarkMediaActivity = defineStep(
         colorSpace = info.colorSpace
         isHdr = info.isHdr
         hdrType = info.hdrType
+        hdr10Metadata = info.hdr10Metadata
+        videoStreamIndex = info.videoStreamIndex
+        audioStreamIndex = info.audioStreamIndex
         dvProfile = info.dvProfile
       } else if (isImage) {
         const info = await transcodeService.getImageInfo(rawFilePath)
@@ -379,6 +388,16 @@ export const transcodeWatermarkMediaActivity = defineStep(
       } else if (isVideo || is3d) {
         const originalTranscodes = originalMedia?.videoTranscodes || []
         let totalSize = 0
+        const sourceOptions = {
+          sourceIsHdr: isHdr,
+          sourceHdrType: hdrType,
+          sourceColorTransfer: colorTransfer,
+          sourceColorPrimaries: colorPrimaries,
+          sourceColorSpace: colorSpace,
+          hdr10Metadata,
+          streamIndex: videoStreamIndex,
+          audioStreamIndex,
+        }
 
         for (let i = 0; i < originalTranscodes.length; i++) {
           const vt = originalTranscodes[i]
@@ -386,7 +405,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
           const targetHeight = vt.height || originalHeight
           const resolution = vt.resolution || `${targetHeight}p`
           const isVtHdr = Boolean(vt.hdr)
-          const suffix = isVtHdr ? `${resolution}-hdr` : resolution
+          const suffix = `${resolution}${isVtHdr ? '-hdr' : ''}${vt.codec === 'hevc' ? '-hevc' : ''}`
 
           const svgString = generateWatermarkSvg(config, targetWidth, targetHeight, blockImagesMap)
           const overlayPngBuffer = await transcodeService.renderSvgToPng(svgString)
@@ -408,15 +427,13 @@ export const transcodeWatermarkMediaActivity = defineStep(
             sourceVideoBitrate,
             threads,
             hdr: isVtHdr,
-            sourceIsHdr: isHdr ?? originalMedia?.metadata?.isHdr,
-            sourceHdrType: hdrType ?? originalMedia?.metadata?.hdrType,
-            sourceColorTransfer: colorTransfer ?? originalMedia?.metadata?.colorTransfer,
-            sourceColorPrimaries: colorPrimaries ?? originalMedia?.metadata?.colorPrimaries,
-            sourceColorSpace: colorSpace ?? originalMedia?.metadata?.colorSpace,
-            streamIndex: originalMedia?.metadata?.videoStreamIndex,
-            audioStreamIndex: originalMedia?.metadata?.audioStreamIndex,
+            codec: vt.codec,
+            toneMapToSdr: Boolean(isHdr && vt.codec === 'h264' && vt.videoRange === 'sdr'),
+            ...sourceOptions,
           })
 
+          const encoded =
+            vt.codec === 'hevc' ? await transcodeService.inspectMp4Proxy(outFilePath) : undefined
           const stat = fs.statSync(outFilePath)
           totalSize += stat.size
           const outputKey = path.posix.join(path.posix.dirname(assetKey), outFileName)
@@ -430,11 +447,13 @@ export const transcodeWatermarkMediaActivity = defineStep(
           )
 
           mediaInfo.videoTranscodes.push({
+            ...vt,
             key: outputKey,
             width: targetWidth,
             height: targetHeight,
             resolution,
             hdr: isVtHdr,
+            ...encoded,
           })
         }
 
@@ -447,25 +466,20 @@ export const transcodeWatermarkMediaActivity = defineStep(
           }
         }
 
-        if (originalMedia?.isHls && originalMedia?.hls?.resolutions?.length) {
-          const hlsWatermarkDirKey = path.posix.join(
-            path.posix.dirname(assetKey),
-            `hls-watermark-${params.watermarkConfigId}`,
-          )
+        const playlists = originalMedia?.isHls ? [originalMedia.hls, originalMedia.hevcHls] : []
+        for (const [index, playlist] of playlists.entries()) {
+          if (!playlist?.resolutions?.length) continue
+          const isHevc = playlist.codec === 'hevc'
+          const folder = `hls-watermark-${params.watermarkConfigId}${isHevc ? '-hevc' : ''}`
+          const hlsWatermarkDirKey = path.posix.join(path.posix.dirname(assetKey), folder)
           const masterKey = path.posix.join(hlsWatermarkDirKey, 'master.m3u8')
-          const hlsTmpDir = path.join(tmpDir, `hls-watermark-${params.watermarkConfigId}`)
+          const hlsTmpDir = path.join(tmpDir, folder)
           fs.mkdirSync(hlsTmpDir, { recursive: true })
 
-          const renditionSpecs: Array<{
-            resolution: string
-            width: number
-            height: number
-            bitrateBps: number
-            isHdr?: boolean
-          }> = []
+          const renditionSpecs: Parameters<typeof buildHlsMasterPlaylist>[0] = []
           const hlsResolutions: PrismaJson.VideoTranscode[] = []
 
-          for (const vt of originalMedia.hls.resolutions) {
+          for (const vt of playlist.resolutions) {
             const ladder = vt.resolution || `${vt.height}p`
             const targetWidth = vt.width || originalWidth
             const targetHeight = vt.height || originalHeight
@@ -494,13 +508,9 @@ export const transcodeWatermarkMediaActivity = defineStep(
               threads,
               hdr: isVtHdr,
               disableAudio: !hasAudio,
-              sourceIsHdr: isHdr ?? originalMedia?.metadata?.isHdr,
-              sourceHdrType: hdrType ?? originalMedia?.metadata?.hdrType,
-              sourceColorTransfer: colorTransfer ?? originalMedia?.metadata?.colorTransfer,
-              sourceColorPrimaries: colorPrimaries ?? originalMedia?.metadata?.colorPrimaries,
-              sourceColorSpace: colorSpace ?? originalMedia?.metadata?.colorSpace,
-              streamIndex: originalMedia?.metadata?.videoStreamIndex,
-              audioStreamIndex: originalMedia?.metadata?.audioStreamIndex,
+              codec: playlist.codec,
+              toneMapToSdr: Boolean(isHdr && !isHevc && vt.videoRange === 'sdr'),
+              ...sourceOptions,
             })
 
             const targetBps = calculateEffectiveBitrateBps(
@@ -510,12 +520,14 @@ export const transcodeWatermarkMediaActivity = defineStep(
               frameRate,
             )
 
+            const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'init.mp4'))
             renditionSpecs.push({
               resolution: ladder,
-              width: targetWidth,
-              height: targetHeight,
+              ...encoded,
               bitrateBps: targetBps,
               isHdr: isVtHdr,
+              videoRange: vt.videoRange,
+              hasAudio,
             })
 
             const ladderFiles = fs.readdirSync(ladderDir)
@@ -539,9 +551,10 @@ export const transcodeWatermarkMediaActivity = defineStep(
             }
 
             hlsResolutions.push({
+              ...vt,
               key: path.posix.join(hlsWatermarkDirKey, ladder, 'index.m3u8'),
-              width: targetWidth,
-              height: targetHeight,
+              ...encoded,
+              bitrate: targetBps,
               resolution: ladder,
               hdr: isVtHdr,
             })
@@ -558,9 +571,10 @@ export const transcodeWatermarkMediaActivity = defineStep(
           )
 
           mediaInfo.isHls = true
-          mediaInfo.hls = {
-            key: masterKey,
-            resolutions: hlsResolutions,
+          if (index === 0) {
+            mediaInfo.hls = { key: masterKey, resolutions: hlsResolutions, codec: playlist.codec }
+          } else {
+            mediaInfo.hevcHls = { key: masterKey, resolutions: hlsResolutions, codec: 'hevc' }
           }
         }
 

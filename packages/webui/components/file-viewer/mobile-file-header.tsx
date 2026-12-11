@@ -16,7 +16,7 @@ import {
 } from '@/ui/components/ui/dropdown-menu'
 import { cn } from '@/ui/lib/utils'
 import { m } from '@/ui/paraglide/messages.js'
-import type { ShareLinkInfo } from '@shumai/dtos'
+import type { ShareLinkInfo, VideoProxyCodec } from '@shumai/dtos'
 import {
   Archive,
   ArchiveRestore,
@@ -33,7 +33,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import React from 'react'
-import { getVideoResolutionLabel } from '@/ui/lib/media'
+import { getVideoDownloadFormat, getVideoResolutionLabel } from '@/ui/lib/media'
 
 export interface MobileFileHeaderProps {
   fileName: string
@@ -58,6 +58,7 @@ export interface MobileFileHeaderProps {
       height: number
       resolution?: string
       hdr?: boolean
+      codec?: VideoProxyCodec
     }>
   }
   canEdit?: boolean
@@ -345,7 +346,9 @@ export function MobileFileHeader({
                             className="flex items-center justify-between text-xs cursor-pointer"
                           >
                             <span>{label}</span>
-                            <span className="text-[10px] text-muted-foreground">MP4</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {getVideoDownloadFormat(t.codec)}
+                            </span>
                           </DropdownMenuItem>
                         )
                       })}

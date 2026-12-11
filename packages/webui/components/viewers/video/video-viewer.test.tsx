@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VideoViewer from './video-viewer'
 import type { AssetInfo } from '@shumai/dtos'
+import { selectMain10Playback } from './use-video-proxy-playback'
 
 const { mockHlsInstance, mockHlsConstructor } = vi.hoisted(() => {
   const instance = {
@@ -32,6 +33,8 @@ vi.mock('hls.js', () => {
   // @ts-expect-error adding static mock property
   MockHls.isSupported = vi.fn(() => true)
   // @ts-expect-error adding static mock property
+  MockHls.getMediaSource = vi.fn(() => undefined)
+  // @ts-expect-error adding static mock property
   MockHls.Events = {
     MANIFEST_PARSED: 'hlsManifestParsed',
     LEVEL_SWITCHED: 'hlsLevelSwitched',
@@ -53,8 +56,59 @@ vi.mock('@/ui/components/drawing-canvas', () => ({
 }))
 
 vi.mock('@/ui/paraglide/messages.js', () => ({
-  m: new Proxy({}, { get: () => () => '' }),
+  m: new Proxy(
+    {
+      hevc_playback_unavailable: () => 'HEVC video unavailable',
+      hevc_download_description: () => 'Review the video locally',
+      hevc_download_video: () => 'Download video',
+    },
+    { get: (messages, key) => Reflect.get(messages, key) ?? (() => '') },
+  ),
 }))
+
+const main10Proxy = {
+  id: 'hevc',
+  key: 'files/asset/hevc.mp4',
+  url: 'https://cdn.example.com/hevc.mp4',
+  width: 1280,
+  height: 720,
+  resolution: '720p',
+  size: 1024,
+  codec: 'hevc' as const,
+  codecString: 'hvc1.2.4.L123.B0',
+  videoRange: 'sdr' as const,
+}
+
+function proxyAsset(includeAvc: boolean): AssetInfo {
+  return {
+    id: 'main10-video',
+    name: 'review.mov',
+    type: 'file',
+    sizeByte: 1024,
+    fileCount: 0,
+    status: 'processed',
+    createdAt: '2026-12-11T00:00:00Z',
+    updatedAt: '2026-12-11T00:00:00Z',
+    proxyType: 'video',
+    preview: { thumbnailUrl: 'https://cdn.example.com/poster.webp' },
+    media: {
+      metadata: { frameRate: 25, duration: 10, originalWidth: 1280, originalHeight: 720 },
+      videoTranscodes: includeAvc
+        ? [
+            {
+              ...main10Proxy,
+              id: 'avc',
+              key: 'files/asset/avc.mp4',
+              url: 'https://cdn.example.com/avc.mp4',
+              codec: 'h264',
+              codecString: 'avc1.64001f',
+            },
+            main10Proxy,
+          ]
+        : [main10Proxy],
+    },
+  }
+}
 
 describe('VideoViewer', () => {
   beforeEach(() => {
@@ -64,6 +118,122 @@ describe('VideoViewer', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  it.each([true, false])(
+    'shows an unsupported Main10 message with download access %s',
+    async (allowDownload) => {
+      const probe = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('')
+      try {
+        const { findByText, queryByText } = render(
+          <VideoViewer file={proxyAsset(false)} allowDownload={allowDownload} />,
+        )
+        expect(await findByText('HEVC video unavailable')).toBeDefined()
+        expect(Boolean(queryByText('Review the video locally'))).toBe(allowDownload)
+        expect(Boolean(queryByText('Download video'))).toBe(allowDownload)
+      } finally {
+        probe.mockRestore()
+      }
+    },
+  )
+
+  it('switches from Main10 to AVC after a playback error and restores the playhead', async () => {
+    const probe = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably')
+    try {
+      const { container } = render(<VideoViewer file={proxyAsset(true)} />)
+      const video = container.querySelector('video')!
+      await waitFor(() => expect(video.src).toBe(main10Proxy.url))
+      video.currentTime = 3.25
+      fireEvent.error(video)
+      await waitFor(() => expect(video.src).toBe('https://cdn.example.com/avc.mp4'))
+      video.currentTime = 0
+      fireEvent.canPlay(video)
+      expect(video.currentTime).toBe(3.25)
+    } finally {
+      probe.mockRestore()
+    }
+  })
+
+  it('limits the native HLS master to supported Main10 variants', async () => {
+    const probe = vi
+      .spyOn(HTMLMediaElement.prototype, 'canPlayType')
+      .mockImplementation((type) => (type.includes('L150') ? '' : 'probably'))
+    const file = proxyAsset(false)
+    const url = 'https://example.com/api/files/main10-video/m3u8/master.m3u8?codec=hevc&p=secret'
+    file.media = {
+      ...file.media,
+      isHls: true,
+      hls: {
+        key: 'main10/master.m3u8',
+        url,
+        codec: 'hevc',
+        resolutions: [
+          { ...main10Proxy, resolution: '480p' },
+          { ...main10Proxy, resolution: '2160p', codecString: 'hvc1.2.4.L150.B0' },
+        ],
+      },
+    }
+
+    try {
+      const { container } = render(<VideoViewer file={file} />)
+      const video = container.querySelector('video')!
+      await waitFor(() => expect(video.src).toBe(`${url}&renditions=480p`))
+      expect(mockHlsInstance.loadSource).not.toHaveBeenCalled()
+    } finally {
+      probe.mockRestore()
+    }
+  })
+
+  it('uses the video display query and checks PQ decoding with the rendition metadata', async () => {
+    const display = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(video-dynamic-range: high)',
+        }) as MediaQueryList,
+    )
+    const decodingInfo = vi.fn().mockResolvedValue({ supported: true })
+    vi.stubGlobal('navigator', { mediaCapabilities: { decodingInfo } })
+    const canPlayType = vi.fn(() => 'probably' as const)
+    const rendition = {
+      ...main10Proxy,
+      videoRange: 'pq' as const,
+      masteringDisplay: true,
+      bitrate: 2500000,
+    }
+    try {
+      expect(
+        await selectMain10Playback({ canPlayType }, [rendition], {
+          isHls: false,
+          hasAvc: true,
+          frameRate: 25,
+        }),
+      ).toMatchObject({ path: 'file' })
+      expect(decodingInfo).toHaveBeenCalledWith({
+        type: 'file',
+        video: {
+          contentType: `video/mp4; codecs="${main10Proxy.codecString}"`,
+          width: 1280,
+          height: 720,
+          bitrate: 2500000,
+          framerate: 25,
+          colorGamut: 'rec2020',
+          transferFunction: 'pq',
+          hdrMetadataType: 'smpteSt2086',
+        },
+      })
+
+      decodingInfo.mockRejectedValueOnce(new Error('HDR query unavailable'))
+      expect(
+        await selectMain10Playback({ canPlayType }, [rendition], {
+          isHls: false,
+          hasAvc: true,
+          frameRate: 25,
+        }),
+      ).toBe('h264')
+    } finally {
+      display.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('reloads video player with new video source when file prop changes without unmounting', () => {

@@ -52,6 +52,11 @@ vi.mock('@shumai/core/src/transcode/transcode', async (importOriginal) => {
     transcodeService: {
       ...actual.transcodeService,
       getVideoInfo: vi.fn(),
+      inspectMp4Proxy: vi.fn().mockResolvedValue({
+        width: 1920,
+        height: 1080,
+        codecString: 'avc1.640028',
+      }),
       getImageInfo: vi.fn(),
       createTempDir: vi.fn().mockReturnValue('/tmp'),
       removeDir: vi.fn(),

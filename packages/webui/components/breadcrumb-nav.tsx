@@ -51,7 +51,8 @@ import { useState } from 'react'
 import { useDualSidebarStore } from '@/ui/stores/dual-sidebar'
 import { ManageVersionsDialog } from './manage-versions-dialog'
 import { AssetLinkedTasksDialog } from './kanban/asset-linked-tasks-dialog'
-import { getVideoResolutionLabel } from '@/ui/lib/media'
+import { getVideoDownloadFormat, getVideoResolutionLabel } from '@/ui/lib/media'
+import type { VideoProxyCodec } from '@shumai/dtos'
 import { useArchiveConfig } from '@/ui/hooks/use-archive-config'
 
 interface BreadcrumbNavProps {
@@ -98,6 +99,7 @@ interface BreadcrumbNavProps {
       height: number
       resolution?: string
       hdr?: boolean
+      codec?: VideoProxyCodec
     }>
   }
   versions?: Array<{
@@ -368,7 +370,9 @@ export function BreadcrumbNav({
                             className="flex items-center justify-between"
                           >
                             <span>{label}</span>
-                            <span className="text-xs text-muted-foreground">MP4</span>
+                            <span className="text-xs text-muted-foreground">
+                              {getVideoDownloadFormat(t.codec)}
+                            </span>
                           </DropdownMenuItem>
                         )
                       })}
