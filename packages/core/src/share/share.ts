@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { HTTPException } from 'hono/http-exception'
 import { prisma } from '@shumai/db'
 import { AssetType, Prisma } from '@shumai/db'
 import {
@@ -173,66 +174,40 @@ export class ShareService {
   }
 
   async addAssetToShare(shareLinkId: string, req: AddAssetToShareRequest): Promise<number> {
-    const shareLink = await prisma.shareLink.findUnique({
-      where: { id: shareLinkId },
-    })
-    if (!shareLink) throw new Error('Share link not found')
+    const { count, watermarkConfigId } = await prisma.$transaction(async (tx) => {
+      const shareLink = await tx.shareLink.findUnique({ where: { id: shareLinkId } })
+      if (!shareLink) throw new Error('Share link not found')
 
-    const assetIds = req.assetIds
-    const existingSymlinks = await prisma.asset.findMany({
-      where: {
-        parentId: shareLink.rootFolderId,
-        targetId: { in: assetIds },
-        type: AssetType.symlink,
-      },
-      select: { targetId: true },
-    })
-
-    const existingTargetIds = new Set(existingSymlinks.map((s) => s.targetId))
-    const idsToAdd = assetIds.filter((id) => !existingTargetIds.has(id))
-
-    if (idsToAdd.length === 0) return 0
-
-    const targetAssets = await prisma.asset.findMany({
-      where: { id: { in: idsToAdd } },
-    })
-
-    const targetAssetMap = new Map(targetAssets.map((a) => [a.id, a]))
-
-    await prisma.$transaction(async (tx) => {
-      for (const assetId of idsToAdd) {
-        const targetAsset = targetAssetMap.get(assetId)
-        if (!targetAsset) continue
-
-        await tx.asset.create({
-          data: {
-            name: targetAsset.name,
-            type: AssetType.symlink,
-            status: 'processed',
-            projectId: shareLink.projectId,
-            parentId: shareLink.rootFolderId,
-            targetId: assetId,
-          },
+      const assets = await this.loadShareAssets(tx, shareLink.projectId, req.assetIds)
+      const { count } = await tx.asset.createMany({
+        data: assets.map((asset) => ({
+          name: asset.name,
+          type: AssetType.symlink,
+          status: 'processed',
+          projectId: shareLink.projectId,
+          parentId: shareLink.rootFolderId,
+          targetId: asset.id,
+        })),
+        skipDuplicates: true,
+      })
+      if (count > 0) {
+        await tx.asset.update({
+          where: { id: shareLink.rootFolderId },
+          data: { fileCount: { increment: count } },
         })
       }
-      await tx.asset.update({
-        where: { id: shareLink.rootFolderId },
-        data: { fileCount: { increment: idsToAdd.length } },
-      })
+      return { count, watermarkConfigId: shareLink.watermarkConfigId }
     })
 
-    if (shareLink.watermarkConfigId) {
+    if (count > 0 && watermarkConfigId) {
       await prisma.shareLink.update({
         where: { id: shareLinkId },
         data: { watermarkStatus: 'processing' },
       })
-      await watermarkService.triggerWatermarkTranscodeForShareLink(
-        shareLinkId,
-        shareLink.watermarkConfigId,
-      )
+      await watermarkService.triggerWatermarkTranscodeForShareLink(shareLinkId, watermarkConfigId)
     }
 
-    return idsToAdd.length
+    return count
   }
 
   async removeAssetFromShare(shareLinkId: string, assetId: string): Promise<void> {
@@ -325,6 +300,48 @@ export class ShareService {
     }
 
     return shareLink
+  }
+
+  private async loadShareAssets(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    assetIds: string[],
+  ) {
+    const loadProjectAssets = async (ids: Set<string>) => {
+      const assets = await tx.asset.findMany({
+        where: { id: { in: [...ids] }, projectId },
+        select: { id: true, name: true, type: true, targetId: true },
+      })
+      const assetsById = new Map(assets.map((asset) => [asset.id, asset]))
+      return Array.from(ids, (id) => {
+        const asset = assetsById.get(id)
+        if (!asset) {
+          throw new HTTPException(400, {
+            message: 'Share links can only include assets from their own project',
+          })
+        }
+        return asset
+      })
+    }
+
+    const assets = await loadProjectAssets(new Set(assetIds))
+    const checkedIds = new Set(assets.map((asset) => asset.id))
+    let assetsToCheck = assets
+
+    while (assetsToCheck.length > 0) {
+      const targetIds = new Set<string>()
+      for (const asset of assetsToCheck) {
+        if (asset.type === AssetType.symlink && asset.targetId && !checkedIds.has(asset.targetId)) {
+          targetIds.add(asset.targetId)
+        }
+      }
+      if (targetIds.size === 0) break
+
+      assetsToCheck = await loadProjectAssets(targetIds)
+      for (const target of assetsToCheck) checkedIds.add(target.id)
+    }
+
+    return assets
   }
 
   private async toShareLinkInfo(

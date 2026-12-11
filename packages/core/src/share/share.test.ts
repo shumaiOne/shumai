@@ -6,6 +6,7 @@ import { assetService } from '@shumai/core/src/asset/asset'
 import { projectService } from '@shumai/core/src/project/project'
 import { AssetType } from '@shumai/db'
 import { s3Service } from '@shumai/core/src/s3/s3'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { timingSafeEqual } from 'node:crypto'
 
 vi.mock('node:crypto', async (importOriginal) => {
@@ -112,7 +113,7 @@ describe('ShareService', () => {
 
     // Add both assets (one is duplicate)
     const count2 = await shareService.addAssetToShare(shareLink.id, {
-      assetIds: [file1.id, file2.id],
+      assetIds: [file1.id, file2.id, file2.id],
     })
     expect(count2).toBe(1) // Only file2 added
 
@@ -130,6 +131,94 @@ describe('ShareService', () => {
 
     expect(children.data).toHaveLength(2)
   })
+
+  it.each([
+    { batch: 'only foreign assets', includeLocalAsset: false },
+    { batch: 'local and foreign assets', includeLocalAsset: true },
+  ])('rejects a batch with $batch before changing the share', async ({ includeLocalAsset }) => {
+    const otherProject = await prisma.project.create({
+      data: { name: 'Other Project', teamId },
+    })
+    const localAsset = await prisma.asset.create({
+      data: { name: 'Local Folder', type: AssetType.folder, status: 'processed', projectId },
+    })
+    const foreignAsset = await prisma.asset.create({
+      data: {
+        name: 'Other Folder',
+        type: AssetType.folder,
+        status: 'processed',
+        projectId: otherProject.id,
+      },
+    })
+    const shareLink = await shareService.createShareLink(projectId, { name: 'Project Share' })
+    const watermarkConfig = await prisma.watermarkConfig.create({
+      data: { hash: 'project-share-watermark', config: { blocks: [] } },
+    })
+    await prisma.shareLink.update({
+      where: { id: shareLink.id },
+      data: { watermarkConfigId: watermarkConfig.id, watermarkStatus: 'ready' },
+    })
+    const enqueueWatermark = vi
+      .spyOn(watermarkService, 'triggerWatermarkTranscodeForShareLink')
+      .mockResolvedValue(0)
+
+    try {
+      const assetIds = includeLocalAsset ? [localAsset.id, foreignAsset.id] : [foreignAsset.id]
+      await expect(shareService.addAssetToShare(shareLink.id, { assetIds })).rejects.toMatchObject({
+        status: 400,
+      })
+      expect(await prisma.asset.count({ where: { parentId: shareLink.rootFolderId } })).toBe(0)
+      expect(
+        await prisma.asset.findUnique({ where: { id: shareLink.rootFolderId } }),
+      ).toMatchObject({
+        fileCount: 0,
+      })
+      expect(await prisma.shareLink.findUnique({ where: { id: shareLink.id } })).toMatchObject({
+        watermarkStatus: 'ready',
+      })
+      expect(enqueueWatermark).not.toHaveBeenCalled()
+    } finally {
+      enqueueWatermark.mockRestore()
+    }
+  })
+
+  it.each([true, false])(
+    'validates nested symlink targets (same project: %s)',
+    async (sameProject) => {
+      const targetProject = sameProject
+        ? projectId
+        : (await prisma.project.create({ data: { name: 'Other Project', teamId } })).id
+      const file = await prisma.asset.create({
+        data: { name: 'File', type: AssetType.file, status: 'processed', projectId: targetProject },
+      })
+      const alias = await prisma.asset.create({
+        data: {
+          name: 'Alias',
+          type: AssetType.symlink,
+          status: 'processed',
+          projectId,
+          targetId: file.id,
+        },
+      })
+      const nestedAlias = await prisma.asset.create({
+        data: {
+          name: 'Nested Alias',
+          type: AssetType.symlink,
+          status: 'processed',
+          projectId,
+          targetId: alias.id,
+        },
+      })
+      const shareLink = await shareService.createShareLink(projectId, { name: 'Project Share' })
+      const add = shareService.addAssetToShare(shareLink.id, { assetIds: [nestedAlias.id] })
+
+      if (sameProject) {
+        await expect(add).resolves.toBe(1)
+      } else {
+        await expect(add).rejects.toMatchObject({ status: 400 })
+      }
+    },
+  )
 
   it('verifies public access correctly', async () => {
     const file = await prisma.asset.create({

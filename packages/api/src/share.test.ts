@@ -1085,6 +1085,22 @@ describe('Share API', () => {
       )
       expect(shareService.addAssetToShare).toHaveBeenCalledWith('share1', { assetIds: ['asset1'] })
     })
+
+    test('returns a bad request when Core rejects an asset outside the share project', async () => {
+      const message = 'Share links can only include assets from their own project'
+      vi.spyOn(shareService, 'addAssetToShare').mockRejectedValue(
+        new HTTPException(400, { message }),
+      )
+
+      const res = await app.request('/shares/share1/assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assetIds: ['asset1'] }),
+      })
+
+      expect(res.status).toBe(400)
+      expect(await res.text()).toBe(message)
+    })
   })
 
   describe('Watermark API', () => {
