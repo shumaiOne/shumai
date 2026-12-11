@@ -6038,6 +6038,57 @@ describe('AssetService — natural sort by name', () => {
       )
     })
 
+    it('limits a Main10 master to the renditions supported by playback', async () => {
+      const { project, rootFolder } = await setupHlsAssets()
+      const file = await prisma.asset.create({
+        data: {
+          name: 'main10.mp4',
+          type: AssetType.file,
+          projectId: project.id,
+          parentId: rootFolder.id,
+          status: AssetStatus.processed,
+          media: {
+            duration: 1,
+            filesize: 1000,
+            frames: 25,
+            videoTranscodes: [],
+            imageTranscodes: [],
+            finishedAt: new Date().toISOString(),
+            metadata: null,
+            original: null,
+            isHls: true,
+            hls: { key: 'files/asset/hls/master.m3u8', resolutions: [] },
+            hevcHls: {
+              key: 'files/asset/hls/hevc/master.m3u8',
+              codec: 'hevc',
+              resolutions: [
+                { resolution: '1080p', width: 1920, height: 1080 },
+                { resolution: '720p', width: 1280, height: 720 },
+              ],
+            },
+          },
+        },
+      })
+      const high = '#EXT-X-STREAM-INF:BANDWIDTH=4000000\n1080p/index.m3u8\n'
+      const low = '#EXT-X-STREAM-INF:BANDWIDTH=2000000\n720p/index.m3u8\n'
+      vi.mocked(s3Service.getObject).mockResolvedValueOnce({
+        buffer: Buffer.from(`#EXTM3U\n${high}${low}`),
+      } as Awaited<ReturnType<typeof s3Service.getObject>>)
+
+      const master = await assetService.getHlsMasterPlaylist({
+        assetId: file.id,
+        codec: 'hevc',
+        renditions: ['720p'],
+      })
+      expect(master).toBe(
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\n720p/index.m3u8?codec=hevc\n',
+      )
+      expect(s3Service.getObject).toHaveBeenCalledWith(
+        expect.any(String),
+        'files/asset/hls/hevc/master.m3u8',
+      )
+    })
+
     it('getHlsVariantPlaylist fetches and rewrites segment URLs', async () => {
       const { project, rootFolder } = await setupHlsAssets()
       const file = await prisma.asset.create({

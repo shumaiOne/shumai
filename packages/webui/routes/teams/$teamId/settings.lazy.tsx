@@ -8,6 +8,7 @@ import {
   TeamSettingsResponse,
   HlsResolutionLadder,
   DEFAULT_HLS_RESOLUTIONS,
+  videoProxyModeSchema,
 } from '@shumai/dtos'
 import { Switch } from '@/ui/components/ui/switch'
 import { Checkbox } from '@/ui/components/ui/checkbox'
@@ -529,6 +530,7 @@ export function TeamSettingsPage() {
   const currentThreads = localThreads ?? serverThreads
   const currentHlsEnabled =
     (settings as TeamSettingsResponse | undefined)?.transcode?.hlsEnabled ?? false
+  const currentVideoProxyMode = settings?.transcode?.videoProxyMode ?? 'h264'
 
   return (
     <div className="h-full bg-background font-sans selection:bg-primary/20 transition-colors duration-300">
@@ -1063,6 +1065,38 @@ export function TeamSettingsPage() {
                             </div>
                           )}
                         </div>
+                      </div>
+
+                      <div className="space-y-3 border-t border-border pt-6">
+                        <div className="space-y-0.5">
+                          <label htmlFor="video-proxy-mode" className="text-lg font-medium">
+                            {m.video_proxy_mode()}
+                          </label>
+                          <p className="text-sm text-muted-foreground">
+                            {m.video_proxy_mode_description()}
+                          </p>
+                        </div>
+                        <Select
+                          value={currentVideoProxyMode}
+                          onValueChange={(value) => {
+                            const mode = videoProxyModeSchema.safeParse(value)
+                            if (mode.success) {
+                              updateSettings({
+                                teamId,
+                                data: { key: 'transcode.videoProxyMode', value: mode.data },
+                              })
+                            }
+                          }}
+                        >
+                          <SelectTrigger id="video-proxy-mode" className="w-full max-w-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="h264">{m.video_proxy_h264()}</SelectItem>
+                            <SelectItem value="h264_hevc">{m.video_proxy_dual()}</SelectItem>
+                            <SelectItem value="hevc">{m.video_proxy_hevc()}</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
 
                       {/* HLS Streaming */}

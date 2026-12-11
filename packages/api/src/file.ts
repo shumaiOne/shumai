@@ -35,6 +35,7 @@ import {
   exportCommentsRequestSchema,
   addCommentReactionRequestSchema,
   removeCommentReactionRequestSchema,
+  hlsPlaylistQuerySchema,
   AuditAction,
 } from '@shumai/dtos'
 import { transcodeService, buildContentDisposition } from '@shumai/core'
@@ -642,21 +643,28 @@ const route = new Hono<{ Variables: { user: User } }>()
     c.header('Content-Type', 'application/vnd.apple.mpegurl')
     return c.body(playlist)
   })
-  .get('/files/:fileId/m3u8/master.m3u8', async (c) => {
-    const fileId = c.req.param('fileId')
-    const user = c.get('user')
+  .get(
+    '/files/:fileId/m3u8/master.m3u8',
+    zValidator('query', hlsPlaylistQuerySchema),
+    async (c) => {
+      const fileId = c.req.param('fileId')
+      const user = c.get('user')
 
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.Asset,
-      id: fileId,
-    })
+      await authzService.hasPermission({
+        user,
+        permission: Permission.Read,
+        type: ResourceType.Asset,
+        id: fileId,
+      })
 
-    const playlist = await assetService.getHlsMasterPlaylist({ assetId: fileId })
-    c.header('Content-Type', 'application/vnd.apple.mpegurl')
-    return c.body(playlist)
-  })
+      const playlist = await assetService.getHlsMasterPlaylist({
+        assetId: fileId,
+        ...c.req.valid('query'),
+      })
+      c.header('Content-Type', 'application/vnd.apple.mpegurl')
+      return c.body(playlist)
+    },
+  )
   .get('/files/:fileId/m3u8/:resolution', async (c) => {
     const fileId = c.req.param('fileId')
     let resolution = c.req.param('resolution')
@@ -676,21 +684,29 @@ const route = new Hono<{ Variables: { user: User } }>()
     c.header('Content-Type', 'application/vnd.apple.mpegurl')
     return c.body(playlist)
   })
-  .get('/files/:fileId/m3u8/:resolution/index.m3u8', async (c) => {
-    const fileId = c.req.param('fileId')
-    const resolution = c.req.param('resolution')
-    const user = c.get('user')
+  .get(
+    '/files/:fileId/m3u8/:resolution/index.m3u8',
+    zValidator('query', hlsPlaylistQuerySchema.pick({ codec: true })),
+    async (c) => {
+      const fileId = c.req.param('fileId')
+      const resolution = c.req.param('resolution')
+      const user = c.get('user')
 
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.Asset,
-      id: fileId,
-    })
+      await authzService.hasPermission({
+        user,
+        permission: Permission.Read,
+        type: ResourceType.Asset,
+        id: fileId,
+      })
 
-    const playlist = await assetService.getHlsVariantPlaylist({ assetId: fileId, resolution })
-    c.header('Content-Type', 'application/vnd.apple.mpegurl')
-    return c.body(playlist)
-  })
+      const playlist = await assetService.getHlsVariantPlaylist({
+        assetId: fileId,
+        resolution,
+        ...c.req.valid('query'),
+      })
+      c.header('Content-Type', 'application/vnd.apple.mpegurl')
+      return c.body(playlist)
+    },
+  )
 
 export default route

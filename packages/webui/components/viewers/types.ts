@@ -38,6 +38,7 @@ export interface FileViewerProps {
 }
 
 export interface ComparePaneProps {
+  allowDownload?: boolean
   file: AssetInfo
   isActive: boolean
   annotations: Annotation[]

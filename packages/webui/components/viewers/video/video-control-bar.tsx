@@ -1,7 +1,7 @@
 import { cn } from '@/ui/lib/utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { useUiStore } from '@/ui/stores/ui'
-import type { AssetInfo } from '@shumai/dtos'
+import type { AssetInfo, VideoProxyCodec } from '@shumai/dtos'
 import {
   Check,
   ChevronDown,
@@ -30,7 +30,7 @@ import { Slider } from '../../ui/slider'
 import type { CommentTimelineProps } from './comment-timeline'
 import ProgressBar, { type SeekbarScrubHandlers } from './progress-bar'
 import { formatTime, formatTimecode } from './utils'
-import { getVideoResolutionLabel } from '@/ui/lib/media'
+import { getVideoDownloadFormat, getVideoResolutionLabel } from '@/ui/lib/media'
 import type { TranscriptToggle } from '../types'
 import { TranscriptToggleButton } from './transcript-toggle-button'
 
@@ -61,6 +61,7 @@ export interface DisplayTranscode {
   height: number
   size?: number
   hdr?: boolean
+  codec?: VideoProxyCodec
   resolution: string
 }
 
@@ -486,7 +487,9 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
                               </span>
                             )}
                           </div>
-                          <span className="text-xs text-muted-foreground">MP4</span>
+                          <span className="text-xs text-muted-foreground">
+                            {getVideoDownloadFormat(res.codec)}
+                          </span>
                         </DropdownMenuItem>
                       )
                     })}

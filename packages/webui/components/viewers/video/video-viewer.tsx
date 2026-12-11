@@ -18,6 +18,8 @@ import { getVideoResolutionLabel } from '@/ui/lib/media'
 import { FileViewerProps, MediaController } from '../types'
 import { centeredPan, fitScale, zoomAtPoint } from '../pan-zoom'
 import { usePanZoomGestures } from '../use-pan-zoom'
+import { hasHdrVideoDisplay, useVideoProxyPlayback } from './use-video-proxy-playback'
+import { HevcPlaybackUnavailable } from './hevc-playback-unavailable'
 
 const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
   (
@@ -30,7 +32,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       startTime,
       shareId,
       children,
-      allowDownload,
+      allowDownload = !shareId,
       autoPlay,
       transcriptToggle,
       commentTimeline,
@@ -43,18 +45,19 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
     const scrubTime = useRef<number | null>(null)
     const [activeAutoResolution, setActiveAutoResolution] = useState<string | undefined>(undefined)
     const [isHlsManualSupported, setIsHlsManualSupported] = useState<boolean>(true)
-    const isHls = Boolean(data.media?.isHls && data.media.hls?.url)
-    const baseTranscodes = isHls
-      ? (data.media?.hls?.resolutions ?? [])
-      : (data.media?.videoTranscodes ?? [])
+    const playback = useVideoProxyPlayback(data)
+    const { isHls, hlsUrl, usingMain10, failMain10, restorePlayback } = playback
+    const hevcDownloadKey = playback.downloadKey
 
-    const resolutions: DisplayTranscode[] = baseTranscodes.map((t) => ({
+    const resolutions: DisplayTranscode[] = playback.resolutions.map((t) => ({
       ...t,
       resolution: getVideoResolutionLabel(t),
     }))
     // Only transcoded proxy versions are ever displayed; the raw original file
     // is never used as a playback source.
-    const hasMedia = (isHls || resolutions.length > 0) && !!data.media?.metadata
+    const hasMedia =
+      (isHls || resolutions.length > 0 || playback.waiting || playback.unavailable) &&
+      !!data.media?.metadata
 
     // Logic to select best resolution based on screen size and dynamic range
     const getInitialResolution = (): DisplayTranscode | null => {
@@ -62,9 +65,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
 
       if (typeof window === 'undefined') return resolutions[0]
 
-      const prefersHdr =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(dynamic-range: high)').matches
+      const prefersHdr = hasHdrVideoDisplay()
       const hasHdr = resolutions.some((r) => r.hdr)
       const hasSdr = resolutions.some((r) => !r.hdr)
 
@@ -172,7 +173,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
         currentTime: 0,
         duration: data.media?.metadata?.duration || 0,
         currentResolution: isHls ? 'Auto' : (res?.resolution ?? ''),
-        currentSrc: isHls ? (data.media?.hls?.url ?? '') : (res?.url ?? ''),
+        currentSrc: isHls ? (hlsUrl ?? '') : (res?.url ?? ''),
         isCurrentHdr: res?.hdr ?? false,
       }))
       setActiveAutoResolution(undefined)
@@ -184,9 +185,12 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       setIsPlayerReady(false)
       setIsLoading(true)
       setBuffered(0)
-      lastProcessedStartTimeRef.current = null
       setHasStartedPlaying(false)
-    }, [data.id, Boolean(isHls ? data.media?.hls?.url : initialRes?.url)])
+    }, [data.id, Boolean(isHls ? hlsUrl : initialRes?.url), usingMain10])
+
+    useEffect(() => {
+      lastProcessedStartTimeRef.current = null
+    }, [data.id])
 
     const vidW = data.media?.metadata?.originalWidth || 1920
     const vidH = data.media?.metadata?.originalHeight || 1080
@@ -306,7 +310,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       [seekToFrame],
     )
 
-    const targetSrc = isHls ? (data.media?.hls?.url ?? '') : (getInitialResolution()?.url ?? '')
+    const targetSrc = isHls ? (hlsUrl ?? '') : (getInitialResolution()?.url ?? '')
     const { scrub, scrubFrame, previewTime } = useVideoScrub({
       videoRef,
       assetId: data.id,
@@ -366,6 +370,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       setActiveAutoResolution(undefined)
 
       const startAutoPlay = () => {
+        if (restorePlayback(video)) return
         const playPromise = video.play()
         if (playPromise !== undefined) {
           playPromise.catch(() => {
@@ -379,7 +384,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       let hls: Hls | null = null
 
       if (isHls) {
-        if (Hls.isSupported()) {
+        if (!playback.nativeHls && Hls.isSupported()) {
           setIsHlsManualSupported(true)
           hls = new Hls({
             autoStartLoad: true,
@@ -421,6 +426,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
 
           hls.on(Hls.Events.ERROR, (_event, eventData) => {
             if (eventData.fatal) {
+              if (failMain10(video)) return
               switch (eventData.type) {
                 case Hls.ErrorTypes.NETWORK_ERROR:
                   hls?.startLoad()
@@ -492,6 +498,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
         setIsPlayerReady(true)
       }
       const handleCanPlay = () => {
+        restorePlayback(video)
         clearWaitingTimeout()
         setIsLoading(false)
         setIsPlayerReady(true)
@@ -544,6 +551,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
         }))
       }
       const handleError = () => {
+        if (failMain10(video)) return
         clearWaitingTimeout()
         setIsLoading(false)
         console.error('Video Error:', video.error)
@@ -593,7 +601,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
           hlsRef.current = null
         }
       }
-    }, [data.id, targetSrc, isHls, autoPlay])
+    }, [data.id, targetSrc, isHls, autoPlay, playback.nativeHls, failMain10, restorePlayback])
 
     // Handle changes to startTime (e.g., clicking different chunks in search results)
     useEffect(() => {
@@ -667,7 +675,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
     // -- Event Handlers --
 
     const togglePlay = useCallback(() => {
-      if (isLoading || isScrubbing) return
+      if (isLoading || isScrubbing || playback.unavailable) return
       // Disable click-to-play if drawing
       if (useAnnotationStore.getState().isDrawing) return
 
@@ -691,7 +699,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       } else {
         video.pause()
       }
-    }, [isLoading, isScrubbing])
+    }, [isLoading, isScrubbing, playback.unavailable])
 
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -1074,7 +1082,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
                   preload="auto"
                   poster={data.preview?.thumbnailUrl || undefined}
                 />
-                {data.media?.videoPreview?.url && (
+                {!playback.unavailable && !playback.waiting && data.media?.videoPreview?.url && (
                   <ScrubPreview
                     key={data.media.videoPreview.url}
                     url={data.media.videoPreview.url}
@@ -1128,7 +1136,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             )}
 
             {/* Loading Spinner Overlay */}
-            {isLoading && (
+            {isLoading && !playback.unavailable && (
               <div
                 className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10 transition-opacity duration-200"
                 data-testid="video-loading-spinner"
@@ -1140,15 +1148,28 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             )}
 
             {/* Initial Big Play Button Overlay (shown only before playback starts) */}
-            {!isLoading && !hasStartedPlaying && !isDrawing && !isScrubbing && (
-              <div
-                className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10 transition-opacity duration-200"
-                data-testid="video-play-overlay"
-              >
-                <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30">
-                  <Play className="w-10 h-10 text-white ml-1 fill-white" />
+            {!playback.unavailable &&
+              !isLoading &&
+              !hasStartedPlaying &&
+              !isDrawing &&
+              !isScrubbing && (
+                <div
+                  className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none z-10 transition-opacity duration-200"
+                  data-testid="video-play-overlay"
+                >
+                  <div className="w-20 h-20 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30">
+                    <Play className="w-10 h-10 text-white ml-1 fill-white" />
+                  </div>
                 </div>
-              </div>
+              )}
+            {playback.unavailable && (
+              <HevcPlaybackUnavailable
+                onDownload={
+                  allowDownload && hevcDownloadKey
+                    ? () => void handleDownload(hevcDownloadKey)
+                    : undefined
+                }
+              />
             )}
           </div>
         </div>

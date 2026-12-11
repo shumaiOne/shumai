@@ -355,6 +355,7 @@ export class TeamService {
         settings.transcode.hlsResolutions = ['480p', '720p', '1080p']
       }
     }
+    settings.transcode.videoProxyMode ??= 'h264'
 
     if (!settings.appearance) {
       settings.appearance = { hideAgent: false }
@@ -429,6 +430,11 @@ export class TeamService {
         TeamSettingsResponse['transcode']
       >['videoResolutions']
       delete settings['transcode.videoResolutions']
+    } else if (key === 'transcode.videoProxyMode') {
+      settings.transcode ??= {}
+      settings.transcode.videoProxyMode = value as NonNullable<
+        TeamSettingsResponse['transcode']
+      >['videoProxyMode']
     } else if (key === 'transcode.hardwareAcceleration') {
       if (!settings.transcode) {
         settings.transcode = {}

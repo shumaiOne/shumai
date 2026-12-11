@@ -43,6 +43,11 @@ export class VideoTranscoder {
     return this
   }
 
+  setVideoProxyMode(mode: NonNullable<PrismaJson.TaskSpec['videoProxyMode']>): this {
+    this.spec.videoProxyMode = mode
+    return this
+  }
+
   withSprite(): this {
     this.spec.sprite = true
     return this

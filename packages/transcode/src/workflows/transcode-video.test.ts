@@ -515,7 +515,7 @@ describe('transcodeVideoWorkflow', () => {
     ).toBeLessThan(firstProxyOrder)
   })
 
-  it('should transcode only HDR proxies and HDR 180p preview when source is HDR', async () => {
+  it('tone maps HDR proxies and the 180p preview to SDR in H.264-only mode', async () => {
     const task: WorkflowTask = {
       id: 'task-hdr',
       assetId: 'asset-hdr',
@@ -593,32 +593,29 @@ describe('transcodeVideoWorkflow', () => {
       }),
     )
 
-    // 180p preview must be generated as HDR (hdr: true)
     expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
       expect.objectContaining({
+        toneMapToSdr: true,
         videoSpec: expect.objectContaining({
           resolution: '180p',
-          hdr: true,
+          hdr: false,
+          videoRange: 'sdr',
         }),
       }),
     )
 
-    // Main resolution (1080p) must be called as HDR (hdr: true)
     expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
       expect.objectContaining({
+        toneMapToSdr: true,
         videoSpec: expect.objectContaining({
           resolution: '1080p',
-          hdr: true,
+          hdr: false,
+          videoRange: 'sdr',
         }),
       }),
     )
 
-    // No calls should have been made with hdr: false for HDR source
-    const calls = mockActivities.transcodeVideoActivity.mock.calls
-    const sdrCalls = calls.filter(
-      (c: unknown[]) => (c[0] as { videoSpec: { hdr?: boolean } }).videoSpec.hdr === false,
-    )
-    expect(sdrCalls).toHaveLength(0)
+    expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledTimes(2)
 
     expect(mockActivities.updateTaskStatusActivity).toHaveBeenCalledWith({
       taskId: 'task-hdr',
