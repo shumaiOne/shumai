@@ -277,7 +277,7 @@ export async function testCliRelease(outdir: string, srt?: string) {
             installDir,
             ...(selectedVersion ? ['--version', selectedVersion] : []),
           ],
-      { env: installerEnv, timeout: 60000 },
+      { env: installerEnv, timeout: target === 'windows-arm64' ? 100_000 : 60_000 },
     )
   }
   const cliEnv: NodeJS.ProcessEnv = {
