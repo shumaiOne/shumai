@@ -33,6 +33,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       allowDownload,
       autoPlay,
       transcriptToggle,
+      commentTimeline,
     },
     ref,
   ) => {
@@ -1180,6 +1181,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             allowDownload={allowDownload}
             isLoading={isLoading}
             transcriptToggle={transcriptToggle}
+            commentTimeline={commentTimeline}
           />
         ) : (
           <VideoControlBar
@@ -1209,6 +1211,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
             allowDownload={allowDownload}
             isLoading={isLoading}
             transcriptToggle={transcriptToggle}
+            commentTimeline={commentTimeline}
           />
         )}
       </div>

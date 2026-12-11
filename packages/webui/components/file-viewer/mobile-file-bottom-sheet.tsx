@@ -1,3 +1,5 @@
+import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
+import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import { client } from '@/ui/api/client'
 import { MessageCard } from '@/ui/components/chat/message-card'
 import { ChatInput } from '@/ui/components/chat/message-input'
@@ -14,9 +16,8 @@ import type { MemberInfo } from '@/ui/stores/members'
 import type { Annotation } from '@/ui/types'
 import type { AssetInfo, CommentInfo, FieldValueInfo } from '@shumai/dtos'
 import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useInView } from 'react-intersection-observer'
 import { toast } from 'sonner'
 
 export interface MobileFileBottomSheetProps {
@@ -34,6 +35,7 @@ export interface MobileFileBottomSheetProps {
   currentTime?: number
   onTyping?: () => void
   selectedCommentId?: string | null
+  commentFocus?: CommentFocus | null
   heightPercent: number
   onHeightPercentChange: (height: number) => void
 }
@@ -53,13 +55,13 @@ export function MobileFileBottomSheet({
   currentTime,
   onTyping,
   selectedCommentId,
+  commentFocus,
   heightPercent,
   onHeightPercentChange,
 }: MobileFileBottomSheetProps) {
   const { canEdit } = usePermissions(projectId)
   const { fields, setFields } = useFieldStore()
   const queryClient = useQueryClient()
-  const { ref, inView } = useInView()
   const [replyingTo, setReplyingTo] = useState<CommentInfo | null>(null)
   const [isGuestPopupOpen, setIsGuestPopupOpen] = useState(false)
   const [pendingComment, setPendingComment] = useState<{
@@ -115,6 +117,7 @@ export function MobileFileBottomSheet({
   })
 
   const viewerDef = getViewerForFile(file)
+  const showCommentSort = !isPublic && file?.proxyType === 'video'
 
   useEffect(() => {
     if (publicFields) {
@@ -124,45 +127,16 @@ export function MobileFileBottomSheet({
     }
   }, [apiFields, publicFields, projectId, setFields])
 
-  const {
-    data: commentsData,
-    fetchNextPage,
-    hasNextPage,
-  } = useInfiniteQuery({
-    queryKey: isPublic
-      ? ['shares', shareId, 'files', file?.id, 'comments']
-      : ['files', file?.id, 'comments'],
-    queryFn: async ({ pageParam }) => {
-      if (isPublic) {
-        const password = localStorage.getItem(`share_pwd_${shareId}`) || ''
-        const res = await client.api.shares[':shareId'].files[':fileId'].comments.$get(
-          {
-            param: { shareId: shareId!, fileId: file!.id! },
-            query: { after: pageParam as string },
-          },
-          {
-            headers: {
-              'x-share-password': password,
-            },
-          },
-        )
-        if (!res.ok) throw new Error('Failed to fetch comments')
-        return await res.json()
-      } else {
-        const res = await client.api.files[':fileId'].comments.$get({
-          param: { fileId: file!.id! },
-          query: { after: pageParam as string },
-        })
-        if (!res.ok) throw new Error('Failed to fetch comments')
-        return await res.json()
-      }
-    },
-    enabled: !!file?.id && (!isPublic || !!shareId),
-    initialPageParam: '',
-    refetchInterval: 2000,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    getNextPageParam: (lastPage: any) => lastPage.pageInfo?.cursor || undefined,
-  })
+  const { totalComments, comments, nextPageRef, contentRef, sort, setSort, tab, setTab } =
+    useAssetCommentPanel({
+      fileId: file?.id,
+      teamId,
+      isPublic,
+      shareId,
+      showSort: showCommentSort,
+      focus: commentFocus,
+      selectedCommentId,
+    })
 
   const { mutate: createComment } = useMutation({
     mutationFn: async ({
@@ -229,17 +203,6 @@ export function MobileFileBottomSheet({
     },
   })
 
-  const totalComments =
-    commentsData?.pages?.[0]?.pageInfo?.total ??
-    commentsData?.pages.reduce((acc, page) => acc + (page.data?.length || 0), 0) ??
-    0
-
-  useEffect(() => {
-    if (inView && hasNextPage) {
-      fetchNextPage()
-    }
-  }, [inView, fetchNextPage, hasNextPage])
-
   const itemFieldValueMap = useMemo(() => {
     return (file?.fieldValues || []).reduce(
       (acc: Record<string, FieldValueInfo>, val: FieldValueInfo) => {
@@ -259,10 +222,6 @@ export function MobileFileBottomSheet({
       return 0
     })
   }, [fields])
-
-  const comments =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (commentsData?.pages.flatMap((page: any) => page.data ?? []) as CommentInfo[]) ?? []
 
   const handleSendMessage = (
     text: string,
@@ -346,7 +305,8 @@ export function MobileFileBottomSheet({
 
       {/* Tabs Header */}
       <Tabs
-        defaultValue="comments"
+        value={tab}
+        onValueChange={setTab}
         className="flex-1 flex flex-col min-h-0 px-2 pb-1 overflow-hidden"
       >
         <TabsList className="w-full shrink-0 h-9 bg-muted/60 p-1">
@@ -368,9 +328,10 @@ export function MobileFileBottomSheet({
         >
           <div className="flex items-center justify-between px-2 pb-1.5 shrink-0 border-b border-border/50">
             <span className="text-xs font-bold text-foreground">
-              {m.all_comments?.() || 'All comments'}
+              {m.all_comments()}
               {totalComments > 0 ? ` (${totalComments})` : ''}
             </span>
+            {showCommentSort && <CommentSortMenu sort={sort} onChange={setSort} />}
           </div>
 
           <ScrollArea className="flex-1 min-h-0 px-2 py-2 [&>div>div]:block!">
@@ -379,7 +340,7 @@ export function MobileFileBottomSheet({
                 {m.no_comments_yet()}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div ref={contentRef} className="space-y-3">
                 {comments.map((comment) => (
                   <div key={comment.id}>
                     <MessageCard
@@ -441,7 +402,7 @@ export function MobileFileBottomSheet({
                     ))}
                   </div>
                 ))}
-                <div ref={ref} />
+                <div ref={nextPageRef} />
               </div>
             )}
           </ScrollArea>

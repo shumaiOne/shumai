@@ -2,6 +2,8 @@ import { cn } from '@/ui/lib/utils'
 import type { MediaMetadata } from '@shumai/dtos'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+import { CommentTimeline, type CommentTimelineProps } from './comment-timeline'
+
 const formatTime = (seconds: number): string => {
   if (isNaN(seconds)) return '00:00'
   const date = new Date(seconds * 1000)
@@ -30,6 +32,7 @@ interface ProgressBarProps {
   scrub?: SeekbarScrubHandlers
   buffered?: number
   metadata?: MediaMetadata
+  commentTimeline?: CommentTimelineProps
 }
 
 const ProgressBar: React.FC<ProgressBarProps> = ({
@@ -41,6 +44,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   scrub,
   buffered = 0,
   metadata,
+  commentTimeline,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const previewVideoRef = useRef<HTMLVideoElement>(null)
@@ -277,7 +281,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
     }
   }
 
-  return (
+  const track = (
     <div
       ref={containerRef}
       className="group relative h-1.5 w-full cursor-pointer touch-none rounded-full bg-muted transition-colors duration-200"
@@ -351,6 +355,20 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
         />
       </div>
     </div>
+  )
+
+  return (
+    <>
+      {track}
+      {commentTimeline && (
+        <CommentTimeline
+          {...commentTimeline}
+          totalFrames={totalFrames}
+          fps={fps}
+          startTimecode={metadata?.startTimecode}
+        />
+      )}
+    </>
   )
 }
 

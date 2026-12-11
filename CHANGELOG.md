@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **video**: Preview timestamped comments beneath the seek bar and select one to jump to its frame and see its markup. Nearby comments share a marker, and the comments panel can remember your preferred sort by timecode or creation date.
 - **kanban**: Change a task's status from the task window with the new **Status** field, which also works on phones. The task moves to the end of the new column, the same as dropping it on that column on the board. Users who cannot change the status see it read-only.
 
 ### Fixed

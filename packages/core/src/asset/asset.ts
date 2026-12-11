@@ -7,6 +7,8 @@ import {
   ChildPreview,
   CommentInfo,
   CommentReactionCount,
+  CommentSort,
+  CommentTimelineMarker,
   CopyAssetsRequest,
   CreateAssetRequest,
   CreateCommentRequest,
@@ -2487,7 +2489,7 @@ export class AssetService {
 
   async listComments(
     assetId: string,
-    params: PaginationParams,
+    params: PaginationParams & { sort?: CommentSort },
     requestingUserId?: string,
     options?: { excludeInternal?: boolean },
   ): Promise<PaginatedData<CommentInfo[]>> {
@@ -2505,7 +2507,10 @@ export class AssetService {
           include: this.getCommentInclude(options),
           skip,
           take,
-          orderBy: { id: 'asc' },
+          orderBy:
+            params.sort === 'timecode'
+              ? [{ second: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
+              : { id: 'asc' },
         })
       },
       async () =>
@@ -2518,6 +2523,77 @@ export class AssetService {
     const infos = await Promise.all(comments.map((c) => this.toCommentInfo(c, requestingUserId)))
 
     return { data: infos, pageInfo }
+  }
+
+  async listCommentTimeline(assetId: string): Promise<CommentTimelineMarker[]> {
+    const resolvedAssetId = await this.resolveLatestVersionId(assetId)
+    const comments = await this.prismaClient.assetComment.findMany({
+      where: {
+        assetId: resolvedAssetId,
+        second: { gte: 0 },
+        OR: [{ replyToId: null }, { replyTo: { assetId: resolvedAssetId, replyToId: null } }],
+      },
+      select: {
+        id: true,
+        replyToId: true,
+        second: true,
+        message: true,
+        creator: { select: { id: true, name: true, image: true } },
+      },
+      orderBy: { id: 'desc' },
+    })
+
+    const mentionPattern = /<@([^>]+)>/g
+    const mentionedIds = new Set<string>()
+    for (const { message } of comments) {
+      for (const [, id] of (message ?? '').matchAll(mentionPattern)) {
+        if (id) mentionedIds.add(id)
+      }
+    }
+    const mentionedUsers = mentionedIds.size
+      ? await this.prismaClient.user.findMany({
+          where: { id: { in: [...mentionedIds] } },
+          select: { id: true, name: true },
+        })
+      : []
+    const mentionedNames = new Map(mentionedUsers.map(({ id, name }) => [id, name]))
+    const avatars = new Map<string, ReturnType<typeof getAvatarUrl>>()
+    const markers = await Promise.all(
+      comments.map(async ({ id, replyToId, second, message, creator }) => {
+        if (second === null || !Number.isFinite(second)) return null
+        if (creator && !avatars.has(creator.id)) {
+          avatars.set(creator.id, getAvatarUrl(creator.image))
+        }
+        return {
+          id,
+          threadId: replyToId ?? id,
+          second,
+          creator: creator
+            ? { id: creator.id, name: creator.name, image: await avatars.get(creator.id) }
+            : { id: '', name: '' },
+          preview:
+            message
+              ?.replace(mentionPattern, (_token, id: string) => `@${mentionedNames.get(id) || '…'}`)
+              .slice(0, 280) ?? null,
+        }
+      }),
+    )
+    return markers.filter((marker) => marker !== null)
+  }
+
+  async getCommentThread(
+    assetId: string,
+    threadId: string,
+    requestingUserId?: string,
+  ): Promise<CommentInfo> {
+    const resolvedAssetId = await this.resolveLatestVersionId(assetId)
+    const include = this.getCommentInclude()
+    const thread = await this.prismaClient.assetComment.findUnique({
+      where: { id: threadId, assetId: resolvedAssetId, replyToId: null },
+      include: { ...include, replies: { ...include.replies, where: { assetId: resolvedAssetId } } },
+    })
+    if (!thread) throw new HTTPException(404, { message: 'Comment thread not found' })
+    return this.toCommentInfo(thread, requestingUserId)
   }
 
   async listAllComments(

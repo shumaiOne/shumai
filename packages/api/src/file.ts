@@ -21,7 +21,7 @@ import {
   updateCommentRequestSchema,
   deleteFilesRequestSchema,
   batchGetFilesRequestSchema,
-  paginationParamsSchema,
+  listAssetCommentsQuerySchema,
   restoreArchivedAssetsRequestSchema,
   restoreFilesRequestSchema,
   updateAssetMetadataRequestSchema,
@@ -215,7 +215,7 @@ const route = new Hono<{ Variables: { user: User } }>()
       return c.json(comment, 201)
     },
   )
-  .get('/files/:fileId/comments', zValidator('query', paginationParamsSchema), async (c) => {
+  .get('/files/:fileId/comments', zValidator('query', listAssetCommentsQuerySchema), async (c) => {
     const fileId = c.req.param('fileId')
     const user = c.get('user')
     const req = c.req.valid('query')
@@ -229,6 +229,27 @@ const route = new Hono<{ Variables: { user: User } }>()
 
     const comments = await assetService.listComments(fileId, req, user.id)
     return c.json(comments)
+  })
+  .get('/files/:fileId/comments/timeline', async (c) => {
+    const fileId = c.req.param('fileId')
+    await authzService.hasPermission({
+      user: c.get('user'),
+      permission: Permission.Read,
+      type: ResourceType.Asset,
+      id: fileId,
+    })
+    return c.json(await assetService.listCommentTimeline(fileId))
+  })
+  .get('/files/:fileId/comments/threads/:threadId', async (c) => {
+    const { fileId, threadId } = c.req.param()
+    const user = c.get('user')
+    await authzService.hasPermission({
+      user,
+      permission: Permission.Read,
+      type: ResourceType.Asset,
+      id: fileId,
+    })
+    return c.json(await assetService.getCommentThread(fileId, threadId, user.id))
   })
   .post(
     '/files/:fileId/comments/export',

@@ -1,3 +1,5 @@
+import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
+import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import type { AssetInfo, CommentExportFormat, CommentInfo, FieldValueInfo } from '@shumai/dtos'
 import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
 import type { MemberInfo } from '@/ui/stores/members'
@@ -6,9 +8,8 @@ import { usePermissions } from '@/ui/hooks/use-permissions'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/components/ui/tabs'
 import { useFieldStore } from '@/ui/stores/fields'
 import type { Annotation } from '@/ui/types'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import React, { useEffect, useMemo, useState } from 'react'
-import { useInView } from 'react-intersection-observer'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
 import { MessageCard } from './chat/message-card'
 import { ChatInput } from './chat/message-input'
 import FieldRenderer from './field-renderer'
@@ -44,6 +45,7 @@ interface FileViewerRightSidebarProps {
   currentTime?: number
   onTyping?: () => void
   selectedCommentId?: string | null
+  commentFocus?: CommentFocus | null
 }
 
 const COMMENT_EXPORT_OPTIONS: {
@@ -72,11 +74,11 @@ export function FileViewerRightSidebar({
   currentTime,
   onTyping,
   selectedCommentId,
+  commentFocus,
 }: FileViewerRightSidebarProps) {
   const { canEdit } = usePermissions(projectId)
   const { fields, setFields } = useFieldStore()
   const queryClient = useQueryClient()
-  const { ref, inView } = useInView()
   const [replyingTo, setReplyingTo] = useState<CommentInfo | null>(null)
   const [isGuestPopupOpen, setIsGuestPopupOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -153,6 +155,7 @@ export function FileViewerRightSidebar({
   })
 
   const viewerDef = getViewerForFile(file)
+  const showCommentSort = !isPublic && file?.proxyType === 'video'
 
   useEffect(() => {
     if (publicFields) {
@@ -162,44 +165,14 @@ export function FileViewerRightSidebar({
     }
   }, [apiFields, publicFields, projectId, setFields])
 
-  const {
-    data: commentsData,
-    fetchNextPage,
-    hasNextPage,
-  } = useInfiniteQuery({
-    queryKey: isPublic
-      ? ['shares', shareId, 'files', file?.id, 'comments']
-      : ['files', file?.id, 'comments'],
-    queryFn: async ({ pageParam }) => {
-      if (isPublic) {
-        const password = localStorage.getItem(`share_pwd_${shareId}`) || ''
-        const res = await client.api.shares[':shareId'].files[':fileId'].comments.$get(
-          {
-            param: { shareId: shareId!, fileId: file!.id! },
-            query: { after: pageParam as string },
-          },
-          {
-            headers: {
-              'x-share-password': password,
-            },
-          },
-        )
-        if (!res.ok) throw new Error('Failed to fetch comments')
-        return await res.json()
-      } else {
-        const res = await client.api.files[':fileId'].comments.$get({
-          param: { fileId: file!.id! },
-          query: { after: pageParam as string },
-        })
-        if (!res.ok) throw new Error('Failed to fetch comments')
-        return await res.json()
-      }
-    },
-    enabled: !!file?.id && (!isPublic || !!shareId),
-    initialPageParam: '',
-    refetchInterval: 2000,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    getNextPageParam: (lastPage: any) => lastPage.pageInfo?.cursor || undefined,
+  const { comments, nextPageRef, contentRef, sort, setSort, tab, setTab } = useAssetCommentPanel({
+    fileId: file?.id,
+    teamId,
+    isPublic,
+    shareId,
+    showSort: showCommentSort,
+    focus: commentFocus,
+    selectedCommentId,
   })
 
   const { mutate: createComment } = useMutation({
@@ -264,12 +237,6 @@ export function FileViewerRightSidebar({
     },
   })
 
-  React.useEffect(() => {
-    if (inView && hasNextPage) {
-      fetchNextPage()
-    }
-  }, [inView, fetchNextPage, hasNextPage])
-
   const itemFieldValueMap = useMemo(() => {
     return (file?.fieldValues || []).reduce(
       (acc: Record<string, FieldValueInfo>, val: FieldValueInfo) => {
@@ -289,10 +256,6 @@ export function FileViewerRightSidebar({
       return 0
     })
   }, [fields])
-
-  const comments =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (commentsData?.pages.flatMap((page: any) => page.data ?? []) as CommentInfo[]) ?? []
 
   const handleSendMessage = async (
     text: string,
@@ -365,7 +328,7 @@ export function FileViewerRightSidebar({
 
   return (
     <div className="bg-background h-full flex flex-col overflow-hidden">
-      <Tabs defaultValue="comments" className="p-1 flex-1 flex flex-col px-2 min-h-0">
+      <Tabs value={tab} onValueChange={setTab} className="p-1 flex-1 flex flex-col px-2 min-h-0">
         <TabsList className="w-full shrink-0">
           <TabsTrigger value="comments" className="flex-1">
             {m.comments()}
@@ -377,48 +340,51 @@ export function FileViewerRightSidebar({
         <TabsContent value="comments" className="flex-1 flex flex-col overflow-hidden min-h-0 mt-0">
           <div className="flex items-center justify-between px-1 py-1.5 shrink-0 border-b border-border/50">
             <span className="text-xs font-semibold text-foreground">{m.all_comments()}</span>
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label={m.more_options()}
-                >
-                  <MoreHorizontal className="size-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {!isPublic && (
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="cursor-pointer">
-                      <span>{m.export_comments()}</span>
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-56">
-                      {COMMENT_EXPORT_OPTIONS.map((opt) => (
-                        <DropdownMenuItem
-                          key={opt.format}
-                          className="flex items-center justify-between cursor-pointer"
-                          disabled={isExporting}
-                          onClick={() => handleExportComments(opt.format)}
-                        >
-                          <span>{opt.label}</span>
-                          <span className="text-xs text-muted-foreground ml-auto pl-4">
-                            {opt.ext}
-                          </span>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                )}
-                <DropdownMenuItem className="cursor-pointer" onClick={handlePrintComments}>
-                  <span>{m.print_comments()}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex items-center gap-1">
+              {showCommentSort && <CommentSortMenu sort={sort} onChange={setSort} />}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
+                    aria-label={m.more_options()}
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {!isPublic && (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger className="cursor-pointer">
+                        <span>{m.export_comments()}</span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="w-56">
+                        {COMMENT_EXPORT_OPTIONS.map((opt) => (
+                          <DropdownMenuItem
+                            key={opt.format}
+                            className="flex items-center justify-between cursor-pointer"
+                            disabled={isExporting}
+                            onClick={() => handleExportComments(opt.format)}
+                          >
+                            <span>{opt.label}</span>
+                            <span className="text-xs text-muted-foreground ml-auto pl-4">
+                              {opt.ext}
+                            </span>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  )}
+                  <DropdownMenuItem className="cursor-pointer" onClick={handlePrintComments}>
+                    <span>{m.print_comments()}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
           <ScrollArea className="flex-1 min-h-0 [&>div>div]:block!">
-            <div className="space-y-4 pt-2">
+            <div ref={contentRef} className="space-y-4 pt-2">
               {comments.map((comment) => (
                 <div key={comment.id}>
                   <MessageCard
@@ -480,7 +446,7 @@ export function FileViewerRightSidebar({
                   ))}
                 </div>
               ))}
-              <div ref={ref} />
+              <div ref={nextPageRef} />
             </div>
           </ScrollArea>
           {(!readOnly || isPublic) && (

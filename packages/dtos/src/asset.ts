@@ -317,6 +317,22 @@ export const commentInfoSchema: z.ZodType<CommentInfo> = z.object({
   reactionCounts: z.array(commentReactionCountSchema),
 })
 
+export const commentSortSchema = z.enum(['created', 'timecode'])
+export type CommentSort = z.infer<typeof commentSortSchema>
+
+export const listAssetCommentsQuerySchema = paginationParamsSchema.extend({
+  sort: commentSortSchema.optional(),
+})
+
+export const commentTimelineMarkerSchema = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  second: z.number(),
+  creator: assetUserInfoSchema,
+  preview: z.string().nullable(),
+})
+export type CommentTimelineMarker = z.infer<typeof commentTimelineMarkerSchema>
+
 export const completeCommentRequestSchema = z.object({
   isCompleted: z.boolean(),
 })

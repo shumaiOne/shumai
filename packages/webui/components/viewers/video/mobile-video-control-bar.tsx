@@ -49,6 +49,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
   onMouseLeave,
   isLoading: propIsLoading,
   transcriptToggle,
+  commentTimeline,
 }) => {
   const isLoading = propIsLoading ?? state.isLoading ?? false
   const { videoTimeDisplayMode, setVideoTimeDisplayMode } = useUiStore()
@@ -78,7 +79,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
           : 'relative w-full bg-card border-t border-border px-3 py-2.5 z-10 transition-colors duration-200',
         isControlsVisible
           ? 'opacity-100 translate-y-0'
-          : 'opacity-0 translate-y-4 pointer-events-none',
+          : 'opacity-0 translate-y-4 pointer-events-none focus-within:pointer-events-auto focus-within:opacity-100 focus-within:translate-y-0',
       )}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
@@ -99,6 +100,7 @@ export const MobileVideoControlBar: React.FC<ControlBarProps> = ({
             previewUrl={data.media.videoPreview?.url}
             onSeek={seekToFrame}
             scrub={scrub}
+            commentTimeline={isAudio ? undefined : commentTimeline}
             metadata={{
               ...data.media.metadata,
               frameRate: frameRate,

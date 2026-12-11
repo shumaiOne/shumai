@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@/ui/components/ui/dialog'
 import { Input } from '@/ui/components/ui/input'
+import { useCommentTimeline } from '@/ui/hooks/use-asset-comments'
 import { usePermissions } from '@/ui/hooks/use-permissions'
 import { useVideoTranscript } from '@/ui/hooks/use-video-transcript'
 import { selectFileNameWithoutExtension } from '@/ui/lib/rename-utils'
@@ -111,6 +112,9 @@ export function MobileFileDetail({
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [currentTime, setCurrentTime] = useState(0)
   const [selectedCommentId, setSelectedCommentId] = useState<string | null>(null)
+  const timeline = useCommentTimeline(
+    !isPublic && file.proxyType === 'video' && file.id === activeFileId ? file.id : undefined,
+  )
 
   // Dialogs
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false)
@@ -171,16 +175,19 @@ export function MobileFileDetail({
   }, [file.media])
 
   const handlePlay = () => {
+    timeline.cancelSelection()
     setAnnotations([])
     setSelectedCommentId(null)
   }
 
   const handleSeek = () => {
+    timeline.cancelSelection()
     setAnnotations([])
     setSelectedCommentId(null)
   }
 
   const handleCommentSelect = (comment: CommentInfo) => {
+    timeline.cancelSelection()
     setSelectedCommentId(comment.id || null)
     const newAnnotations = comment.annotations as Annotation[]
     if (newAnnotations && newAnnotations.length > 0) {
@@ -275,6 +282,18 @@ export function MobileFileDetail({
           shareId={shareId}
           allowDownload={allowDownload}
           transcriptToggle={transcript?.toggle}
+          commentTimeline={
+            timeline.markers && {
+              markers: timeline.markers,
+              onSelect: (marker) => {
+                void timeline.select(marker, (comment) => {
+                  if (transcript?.panel) transcript.toggle.onToggle()
+                  setSheetHeightPercent((height) => (height <= 15 ? 50 : height))
+                  handleCommentSelect(comment)
+                })
+              },
+            }
+          }
         />
       </div>
 
@@ -304,6 +323,7 @@ export function MobileFileDetail({
           currentTime={currentTime}
           onTyping={() => mediaControllerRef.current?.pause()}
           selectedCommentId={selectedCommentId}
+          commentFocus={timeline.focus}
           heightPercent={sheetHeightPercent}
           onHeightPercentChange={setSheetHeightPercent}
         />
