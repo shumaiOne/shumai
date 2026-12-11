@@ -1,0 +1,80 @@
+import { expect, test } from '../../fixtures'
+
+test('owner can select and save the 10-bit proxy mode using the cards', async ({ owner }) => {
+  const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}/settings#transcode`)
+
+  await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
+    'MP4 Transcoding',
+    '10-bit video proxies',
+    'HLS Streaming',
+    'Hardware Acceleration',
+    'FFmpeg Threads',
+  ])
+
+  const cards = page.getByRole('radiogroup', { name: '10-bit video proxies' })
+  const avc = cards.getByRole('radio', { name: 'H.264 only (default)' })
+  const dual = cards.getByRole('radio', { name: 'H.264 + HEVC Main10' })
+  const main10 = cards.getByRole('radio', { name: 'HEVC Main10 only' })
+
+  await expect(cards.getByRole('radio')).toHaveCount(3)
+  await expect(avc).toBeChecked()
+  await expect(dual).not.toBeChecked()
+  await expect(main10).not.toBeChecked()
+
+  const savedModes: unknown[] = []
+  const firstSave = Promise.withResolvers<void>()
+  await page.route(`**/api/teams/${teamId}/settings`, async (route) => {
+    if (route.request().method() === 'PATCH') {
+      savedModes.push(route.request().postDataJSON().value)
+      if (savedModes.length === 1) await firstSave.promise
+    }
+    await route.continue()
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(() => cards.evaluate((group) => group.scrollWidth <= group.clientWidth))
+    .toBe(true)
+
+  try {
+    await cards.getByText('Create both copies.', { exact: false }).click()
+    await expect(dual).toBeChecked()
+    await expect.poll(() => savedModes).toEqual(['h264_hevc'])
+
+    await dual.press('ArrowDown')
+    await expect(main10).toBeFocused()
+    await expect(main10).toBeChecked()
+    await main10.press('ArrowUp')
+    await expect(dual).toBeFocused()
+    await expect(dual).toBeChecked()
+
+    expect(savedModes).toEqual(['h264_hevc'])
+    const lastSave = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/teams/${teamId}/settings`) &&
+        response.request().method() === 'PATCH' &&
+        savedModes.length === 3 &&
+        response.request().postDataJSON().value === 'h264_hevc',
+    )
+    firstSave.resolve()
+    expect((await lastSave).ok()).toBe(true)
+    expect(savedModes).toEqual(['h264_hevc', 'hevc', 'h264_hevc'])
+  } finally {
+    firstSave.resolve()
+  }
+
+  await page.reload()
+  await expect(dual).toBeChecked()
+  await expect(main10).not.toBeChecked()
+
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(cards.locator('label').filter({ hasText: 'H.264 + HEVC Main10' })).toHaveCSS(
+    'border-top-width',
+    '3px',
+  )
+  await expect(cards.locator('label').filter({ hasText: 'HEVC Main10 only' })).toHaveCSS(
+    'border-top-width',
+    '1px',
+  )
+})

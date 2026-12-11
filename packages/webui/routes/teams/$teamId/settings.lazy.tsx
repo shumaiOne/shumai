@@ -8,7 +8,6 @@ import {
   TeamSettingsResponse,
   HlsResolutionLadder,
   DEFAULT_HLS_RESOLUTIONS,
-  videoProxyModeSchema,
 } from '@shumai/dtos'
 import { Switch } from '@/ui/components/ui/switch'
 import { Checkbox } from '@/ui/components/ui/checkbox'
@@ -28,7 +27,14 @@ import { TurntableSettingsCard } from '@/ui/components/settings/TurntableSetting
 import { EmbeddingServerSettingsCard } from '@/ui/components/settings/EmbeddingServerSettingsCard'
 import { GotenbergSettingsCard } from '@/ui/components/settings/GotenbergSettingsCard'
 import { StorageSettings } from '@/ui/components/settings/StorageSettings'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/ui/components/ui/card'
 import { Slider } from '@/ui/components/ui/slider'
 import { cn } from '@/ui/lib/utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -104,6 +110,11 @@ const VALID_SETTINGS_TABS: readonly SettingsTab[] = [
 
 const ALL_VIDEO_LADDERS: VideoResolutionLadder[] = ['480p', '720p', '1080p', '1440p', '2160p']
 const ALL_HLS_LADDERS: HlsResolutionLadder[] = ['480p', '720p', '1080p', '1440p', '2160p']
+const VIDEO_PROXY_MODE_OPTIONS = [
+  { value: 'h264', title: m.video_proxy_h264, description: m.video_proxy_h264_description },
+  { value: 'h264_hevc', title: m.video_proxy_dual, description: m.video_proxy_dual_description },
+  { value: 'hevc', title: m.video_proxy_hevc, description: m.video_proxy_hevc_description },
+] as const
 
 function useCoalescedLadderSettings<TLadder extends VideoResolutionLadder | HlsResolutionLadder>({
   teamId,
@@ -412,7 +423,7 @@ export function TeamSettingsPage() {
     }
   }
 
-  const { mutate: updateSettings } = useMutation({
+  const settingsMutationOptions = {
     mutationFn: async (data: { teamId: string; data: UpdateTeamSettingsRequest }) => {
       const res = await client.api.teams[':teamId'].settings.$patch({
         param: { teamId: data.teamId },
@@ -421,8 +432,8 @@ export function TeamSettingsPage() {
       if (!res.ok) throw new Error('Failed to update settings')
       return await res.json()
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
         queryKey: ['teams', teamId, 'settings'],
       })
       toast.success(m.settings_updated())
@@ -430,6 +441,15 @@ export function TeamSettingsPage() {
     onError: () => {
       toast.error(m.failed_update_settings())
     },
+  }
+  const { mutate: updateSettings } = useMutation(settingsMutationOptions)
+  const {
+    mutate: updateVideoProxyMode,
+    variables: pendingVideoProxyMode,
+    isPending: isSavingVideoProxyMode,
+  } = useMutation({
+    ...settingsMutationOptions,
+    scope: { id: `video-proxy-mode:${teamId}` },
   })
 
   const handleVideoStrategyChange = (value: VideoTranscodeStrategy) => {
@@ -530,7 +550,10 @@ export function TeamSettingsPage() {
   const currentThreads = localThreads ?? serverThreads
   const currentHlsEnabled =
     (settings as TeamSettingsResponse | undefined)?.transcode?.hlsEnabled ?? false
-  const currentVideoProxyMode = settings?.transcode?.videoProxyMode ?? 'h264'
+  const currentVideoProxyMode =
+    isSavingVideoProxyMode && pendingVideoProxyMode?.data.key === 'transcode.videoProxyMode'
+      ? pendingVideoProxyMode.data.value
+      : (settings?.transcode?.videoProxyMode ?? 'h264')
 
   return (
     <div className="h-full bg-background font-sans selection:bg-primary/20 transition-colors duration-300">
@@ -979,183 +1002,200 @@ export function TeamSettingsPage() {
 
               {activeTab === 'transcode' && (
                 <div className="h-full overflow-y-auto space-y-6 pr-1 pb-8">
-                  {/* Transcode Policy Card */}
                   <Card>
                     <CardHeader>
-                      <CardTitle>{m.transcode_policy()}</CardTitle>
-                      <CardDescription>{m.transcode_policy_description()}</CardDescription>
+                      <CardTitle role="heading" aria-level={3}>
+                        {m.mp4_transcoding()}
+                      </CardTitle>
+                      <CardDescription>{m.mp4_transcoding_description()}</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                      {/* MP4 Transcoding */}
-                      <div className="space-y-4">
-                        <div className="space-y-0.5">
-                          <h3 className="text-lg font-medium">{m.mp4_transcoding()}</h3>
-                          <p className="text-sm text-muted-foreground">
-                            {m.mp4_transcoding_description()}
-                          </p>
-                        </div>
-                        <div className="space-y-3">
-                          <div
-                            className={cn(
-                              'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
-                              currentVideoStrategy === VideoTranscodeStrategy.best_match
-                                ? 'border-primary bg-primary/5'
-                                : 'border-border',
-                            )}
-                            onClick={() =>
-                              handleVideoStrategyChange(VideoTranscodeStrategy.best_match)
-                            }
-                          >
-                            <div className="font-semibold">{m.best_match()}</div>
-                            <div className="text-sm text-muted-foreground">
-                              {m.best_match_description()}
-                            </div>
-                          </div>
-
-                          <div
-                            className={cn(
-                              'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
-                              currentVideoStrategy === VideoTranscodeStrategy.multi
-                                ? 'border-primary bg-primary/5'
-                                : 'border-border',
-                            )}
-                            onClick={() => handleVideoStrategyChange(VideoTranscodeStrategy.multi)}
-                          >
-                            <div className="font-semibold">{m.multi_resolutions()}</div>
-                            <div className="text-sm text-muted-foreground">
-                              {m.multi_resolutions_description()}
-                            </div>
-                          </div>
-
-                          {currentVideoStrategy === VideoTranscodeStrategy.multi && (
-                            <div className="space-y-3 pt-2 pl-1">
-                              <div className="space-y-1">
-                                <h4 className="text-sm font-medium">
-                                  {m.video_resolution_ladders()}
-                                </h4>
-                                <p className="text-xs text-muted-foreground">
-                                  {m.video_resolution_ladders_description()}
-                                </p>
-                              </div>
-                              <div className="flex flex-wrap gap-4 pt-1">
-                                {ALL_VIDEO_LADDERS.map((ladder) => {
-                                  const checked = currentVideoResolutions.includes(ladder)
-                                  const isLastSelected =
-                                    checked && currentVideoResolutions.length === 1
-                                  return (
-                                    <label
-                                      key={ladder}
-                                      className={cn(
-                                        'flex items-center space-x-2 text-sm',
-                                        isLastSelected
-                                          ? 'cursor-not-allowed opacity-50'
-                                          : 'cursor-pointer',
-                                      )}
-                                    >
-                                      <Checkbox
-                                        checked={checked}
-                                        disabled={isLastSelected}
-                                        onCheckedChange={() => handleVideoLadderToggle(ladder)}
-                                      />
-                                      <span>{ladder}</span>
-                                    </label>
-                                  )
-                                })}
-                              </div>
-                            </div>
-                          )}
+                    <CardContent className="space-y-3">
+                      <div
+                        className={cn(
+                          'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
+                          currentVideoStrategy === VideoTranscodeStrategy.best_match
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border',
+                        )}
+                        onClick={() => handleVideoStrategyChange(VideoTranscodeStrategy.best_match)}
+                      >
+                        <div className="font-semibold">{m.best_match()}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {m.best_match_description()}
                         </div>
                       </div>
 
-                      <div className="space-y-3 border-t border-border pt-6">
-                        <div className="space-y-0.5">
-                          <label htmlFor="video-proxy-mode" className="text-lg font-medium">
-                            {m.video_proxy_mode()}
-                          </label>
-                          <p className="text-sm text-muted-foreground">
-                            {m.video_proxy_mode_description()}
-                          </p>
+                      <div
+                        className={cn(
+                          'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
+                          currentVideoStrategy === VideoTranscodeStrategy.multi
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border',
+                        )}
+                        onClick={() => handleVideoStrategyChange(VideoTranscodeStrategy.multi)}
+                      >
+                        <div className="font-semibold">{m.multi_resolutions()}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {m.multi_resolutions_description()}
                         </div>
-                        <Select
-                          value={currentVideoProxyMode}
-                          onValueChange={(value) => {
-                            const mode = videoProxyModeSchema.safeParse(value)
-                            if (mode.success) {
-                              updateSettings({
-                                teamId,
-                                data: { key: 'transcode.videoProxyMode', value: mode.data },
-                              })
-                            }
-                          }}
-                        >
-                          <SelectTrigger id="video-proxy-mode" className="w-full max-w-sm">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="h264">{m.video_proxy_h264()}</SelectItem>
-                            <SelectItem value="h264_hevc">{m.video_proxy_dual()}</SelectItem>
-                            <SelectItem value="hevc">{m.video_proxy_hevc()}</SelectItem>
-                          </SelectContent>
-                        </Select>
                       </div>
 
-                      {/* HLS Streaming */}
-                      <div className="space-y-4 pt-6 border-t border-border">
-                        <div className="flex items-center justify-between">
-                          <div className="space-y-0.5">
-                            <h3 className="text-lg font-medium">{m.hls_streaming()}</h3>
-                            <p className="text-sm text-muted-foreground">
-                              {m.hls_streaming_description()}
+                      {currentVideoStrategy === VideoTranscodeStrategy.multi && (
+                        <div className="space-y-3 pt-2 pl-1">
+                          <div className="space-y-1">
+                            <h4 className="text-sm font-medium">{m.video_resolution_ladders()}</h4>
+                            <p className="text-xs text-muted-foreground">
+                              {m.video_resolution_ladders_description()}
                             </p>
                           </div>
-                          <Switch
-                            checked={currentHlsEnabled}
-                            onCheckedChange={handleHlsEnabledChange}
-                          />
-                        </div>
-
-                        {currentHlsEnabled && (
-                          <div className="space-y-3 pt-2 pl-1">
-                            <div className="space-y-1">
-                              <h4 className="text-sm font-medium">{m.hls_resolution_ladders()}</h4>
-                              <p className="text-xs text-muted-foreground">
-                                {m.hls_resolution_ladders_description()}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap gap-4 pt-1">
-                              {ALL_HLS_LADDERS.map((ladder) => {
-                                const checked = currentHlsResolutions.includes(ladder)
-                                const isLastSelected = checked && currentHlsResolutions.length === 1
-                                return (
-                                  <label
-                                    key={ladder}
-                                    className={cn(
-                                      'flex items-center space-x-2 text-sm',
-                                      isLastSelected
-                                        ? 'cursor-not-allowed opacity-50'
-                                        : 'cursor-pointer',
-                                    )}
-                                  >
-                                    <Checkbox
-                                      checked={checked}
-                                      disabled={isLastSelected}
-                                      onCheckedChange={() => handleHlsLadderToggle(ladder)}
-                                    />
-                                    <span>{ladder}</span>
-                                  </label>
-                                )
-                              })}
-                            </div>
+                          <div className="flex flex-wrap gap-4 pt-1">
+                            {ALL_VIDEO_LADDERS.map((ladder) => {
+                              const checked = currentVideoResolutions.includes(ladder)
+                              const isLastSelected = checked && currentVideoResolutions.length === 1
+                              return (
+                                <label
+                                  key={ladder}
+                                  className={cn(
+                                    'flex items-center space-x-2 text-sm',
+                                    isLastSelected
+                                      ? 'cursor-not-allowed opacity-50'
+                                      : 'cursor-pointer',
+                                  )}
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    disabled={isLastSelected}
+                                    onCheckedChange={() => handleVideoLadderToggle(ladder)}
+                                  />
+                                  <span>{ladder}</span>
+                                </label>
+                              )
+                            })}
                           </div>
-                        )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle id="video-proxy-mode" role="heading" aria-level={3}>
+                        {m.video_proxy_mode()}
+                      </CardTitle>
+                      <CardDescription id="video-proxy-mode-description">
+                        {m.video_proxy_mode_description()}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div
+                        className="space-y-3"
+                        role="radiogroup"
+                        aria-labelledby="video-proxy-mode"
+                        aria-describedby="video-proxy-mode-description"
+                      >
+                        {VIDEO_PROXY_MODE_OPTIONS.map(({ value, title, description }) => {
+                          const id = `video-proxy-mode-${value}`
+                          return (
+                            <div key={value}>
+                              <input
+                                id={id}
+                                type="radio"
+                                name="video-proxy-mode"
+                                value={value}
+                                aria-labelledby={`${id}-title`}
+                                aria-describedby={`${id}-description`}
+                                className="peer sr-only"
+                                checked={currentVideoProxyMode === value}
+                                onChange={() =>
+                                  updateVideoProxyMode({
+                                    teamId,
+                                    data: { key: 'transcode.videoProxyMode', value },
+                                  })
+                                }
+                              />
+                              <label
+                                htmlFor={id}
+                                className={cn(
+                                  'block cursor-pointer rounded-lg border border-border p-4 transition-colors hover:border-primary',
+                                  'peer-checked:border-primary peer-checked:bg-primary/5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+                                  'forced-colors:peer-checked:border-[3px] forced-colors:peer-checked:p-3.5 forced-colors:peer-focus-visible:outline-2 forced-colors:peer-focus-visible:outline-offset-2',
+                                )}
+                              >
+                                <span id={`${id}-title`} className="block font-semibold">
+                                  {title()}
+                                </span>
+                                <span
+                                  id={`${id}-description`}
+                                  className="block text-sm text-muted-foreground"
+                                >
+                                  {description()}
+                                </span>
+                              </label>
+                            </div>
+                          )
+                        })}
                       </div>
                     </CardContent>
                   </Card>
 
-                  {/* Hardware Acceleration Card */}
                   <Card>
                     <CardHeader>
-                      <CardTitle>{m.hardware_acceleration()}</CardTitle>
+                      <CardTitle id="hls-streaming" role="heading" aria-level={3}>
+                        {m.hls_streaming()}
+                      </CardTitle>
+                      <CardDescription id="hls-streaming-description">
+                        {m.hls_streaming_description()}
+                      </CardDescription>
+                      <CardAction>
+                        <Switch
+                          aria-labelledby="hls-streaming"
+                          aria-describedby="hls-streaming-description"
+                          checked={currentHlsEnabled}
+                          onCheckedChange={handleHlsEnabledChange}
+                        />
+                      </CardAction>
+                    </CardHeader>
+                    {currentHlsEnabled && (
+                      <CardContent className="space-y-3">
+                        <div className="space-y-1">
+                          <h4 className="text-sm font-medium">{m.hls_resolution_ladders()}</h4>
+                          <p className="text-xs text-muted-foreground">
+                            {m.hls_resolution_ladders_description()}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-4 pt-1">
+                          {ALL_HLS_LADDERS.map((ladder) => {
+                            const checked = currentHlsResolutions.includes(ladder)
+                            const isLastSelected = checked && currentHlsResolutions.length === 1
+                            return (
+                              <label
+                                key={ladder}
+                                className={cn(
+                                  'flex items-center space-x-2 text-sm',
+                                  isLastSelected
+                                    ? 'cursor-not-allowed opacity-50'
+                                    : 'cursor-pointer',
+                                )}
+                              >
+                                <Checkbox
+                                  checked={checked}
+                                  disabled={isLastSelected}
+                                  onCheckedChange={() => handleHlsLadderToggle(ladder)}
+                                />
+                                <span>{ladder}</span>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      </CardContent>
+                    )}
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle role="heading" aria-level={3}>
+                        {m.hardware_acceleration()}
+                      </CardTitle>
                       <CardDescription>
                         {m.hardware_acceleration_section_description()}
                       </CardDescription>
@@ -1193,22 +1233,17 @@ export function TeamSettingsPage() {
                     </CardContent>
                   </Card>
 
-                  {/* FFmpeg Threads Card */}
                   <Card>
                     <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <CardTitle>{m.ffmpeg_threads()}</CardTitle>
-                          <CardDescription className="mt-1.5">
-                            {m.ffmpeg_threads_description()}
-                          </CardDescription>
-                        </div>
-                        <span className="font-mono text-sm font-semibold px-2.5 py-1 rounded bg-muted text-foreground border border-border">
-                          {currentThreads === 0
-                            ? m.threads_auto()
-                            : m.threads_count({ count: currentThreads })}
-                        </span>
-                      </div>
+                      <CardTitle role="heading" aria-level={3}>
+                        {m.ffmpeg_threads()}
+                      </CardTitle>
+                      <CardDescription>{m.ffmpeg_threads_description()}</CardDescription>
+                      <CardAction className="rounded border border-border bg-muted px-2.5 py-1 font-mono text-sm font-semibold text-foreground">
+                        {currentThreads === 0
+                          ? m.threads_auto()
+                          : m.threads_count({ count: currentThreads })}
+                      </CardAction>
                     </CardHeader>
                     <CardContent>
                       <div className="pt-2 px-1">

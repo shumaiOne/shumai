@@ -520,7 +520,7 @@ describe('TeamSettingsPage Transcode Settings', () => {
     expect(lastPatch.json.value).toEqual(['1080p', '1440p', '2160p'])
   })
 
-  it('renders individual cards for Transcode Policy, Hardware Acceleration, and FFmpeg Threads with updated labels', async () => {
+  it('shows each video transcoding setting in its own card', async () => {
     render(
       <QueryClientProvider client={queryClient}>
         <TeamSettingsPage />
@@ -535,26 +535,26 @@ describe('TeamSettingsPage Transcode Settings', () => {
     expect(screen.getByText('Team AI Settings')).toBeDefined()
     expect(screen.getByRole('button', { name: /Video Transcoding/i })).toBeDefined()
 
-    // Cards
-    expect(screen.getByText('Transcode Policy')).toBeDefined()
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual([
+      'MP4 Transcoding',
+      '10-bit video proxies',
+      'HLS Streaming',
+      'Hardware Acceleration',
+      'FFmpeg Threads',
+    ])
+    expect(screen.getByRole('switch', { name: 'HLS Streaming' })).toBeDefined()
     expect(
       screen.getByText(
-        'When HLS is disabled, both playback and download use MP4. When HLS is enabled, playback uses HLS streaming while download uses MP4. Note that enabling HLS may significantly increase storage usage.',
+        'Stream video with adaptive quality. Downloads use MP4. Enabling HLS can significantly increase storage use.',
       ),
     ).toBeDefined()
-    expect(screen.getByText('Hardware Acceleration')).toBeDefined()
-    expect(screen.getByText('FFmpeg Threads')).toBeDefined()
-
-    // MP4 Transcoding sub-section
-    expect(screen.getByText('MP4 Transcoding')).toBeDefined()
     expect(
       screen.getByText(
         'Generate web-compatible MP4 files for file downloads and standard video playback.',
       ),
     ).toBeDefined()
-
-    // Redundant "Transcode Settings" card title should not be rendered
-    expect(screen.queryByRole('heading', { level: 3, name: 'Transcode Settings' })).toBeNull()
   })
 
   it('redirects non-owners attempting to access storage tab to general', async () => {
