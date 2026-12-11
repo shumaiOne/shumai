@@ -1,63 +1,67 @@
 ---
 title: Video Transcoding
-description: Configure video transcode policies, MP4 and HLS streaming resolutions, hardware acceleration, and FFmpeg threads.
+description: Configure MP4 resolutions, 10-bit video proxies, HLS streaming, hardware acceleration, and FFmpeg threads.
 ---
 
 High-resolution camera formats and raw media files cannot be rendered natively in web browsers. Shumai transcodes video assets into web-friendly streaming and preview formats in the background.
 
-Team Owners can customize video transcoding behavior from the **Team Settings > Video Transcoding** page.
+Team Owners can configure transcoding under **Team Settings > Video Transcoding**. MP4 transcoding, 10-bit video proxies, HLS streaming, hardware acceleration, and FFmpeg threads each have a separate card.
 
 Regardless of the selected transcoding strategy, Shumai's pipeline will **always** generate at least one lightweight `180p` proxy version of the raw file to ensure fast scrubbing, thumbnail generation, and instant previews.
 
 ---
 
-## Transcode Policy
+![Video Transcoding settings showing all five cards](/transcode.webp)
 
-The **Transcode Policy** card configures both MP4 video transcoding and HLS adaptive streaming.
-
-### Playback and Download Behavior
-
-Shumai uses a dual-format strategy for video delivery:
-
-- **When HLS is disabled**: Both in-browser video playback and file downloads will use the generated MP4 file(s).
-- **When HLS is enabled**: In-browser video playback uses HLS (HTTP Live Streaming) for smooth, adaptive bitrate playback, while file downloads will use the generated MP4 file(s).
-
-<Warning>
-  **Storage Usage Notice**: Enabling HLS generates multi-bitrate segment files (`.ts` / `.m4s`) and
-  playlist manifests in addition to standard MP4 proxies. This can significantly increase storage
-  consumption on your storage bucket.
-</Warning>
-
-### MP4 Transcoding
+## MP4 Transcoding
 
 Generate web-compatible MP4 files for file downloads and standard video playback. Team Owners can select how MP4 transcodes are generated for uploaded files:
 
-#### 1. Best Match
+### Best Match
 
 - **Behavior**: Shumai checks the longest dimension of the uploaded video and generates a single optimal resolution matching or smaller than the source quality, preventing unnecessary upscaling.
 - **Output**: Generates the lightweight `180p` proxy and the calculated best-match MP4 file.
-- **Use Case**: Recommended default. Minimizes processing time and storage space while ensuring universal playback and download compatibility.
+- **Use Case**: Recommended default to reduce processing time and storage use.
 
-#### 2. Multi Resolutions
+### Multi Resolutions
 
 - **Behavior**: Select specific target resolution ladders to generate: `480p`, `720p`, `1080p`, `1440p`, and `2160p`. Resolutions are only generated up to the source video resolution (content is never upscaled).
 - **Output**: Generates the `180p` proxy plus all selected resolution ladders that do not exceed the source resolution.
 - **Use Case**: Ideal when users need to download multiple specific resolutions (e.g. 720p for fast sharing and 1080p for review).
 
-### HLS Streaming
+## 10-bit video proxies
+
+Choose a review format for sources with 10-bit color or higher. Shumai uses this setting for MP4 review copies and for HLS when streaming is enabled. Each new transcode job uses the settings in effect when it is queued.
+
+| Mode                     | When to use it                                                                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **H.264 only (default)** | Create an 8-bit review copy for broad browser compatibility.                                                                                                 |
+| **H.264 + HEVC Main10**  | Create both copies. Shumai automatically plays Main10 when supported and falls back to H.264. Generating both copies takes more processing time and storage. |
+| **HEVC Main10 only**     | Create only the 10-bit review copy when reviewers have Main10-capable browsers or local players.                                                             |
+
+Main10 retains 10-bit color precision, which can reduce banding in gradients. It preserves HDR10 and HLG, including HDR10 static metadata when present. The H.264 path tone-maps HDR10 and HLG to 8-bit Rec.709 SDR in both H.264-only and dual mode. Dolby Vision sources follow the H.264 path.
+
+In dual mode, Shumai checks browser support for Main10 and, for HDR, whether the browser and display can present HDR. The resolution selector shows the resolutions available for the codec Shumai chooses. If you use **HEVC Main10 only** and playback is unavailable, choose **Download video** when downloads are allowed and open the MP4 in a local player that supports HEVC Main10.
+
+## HLS Streaming
 
 When **HLS Streaming** is toggled on, Shumai produces an adaptive bitrate HLS package for uploaded videos:
 
 - **Resolution Ladders**: Configure which resolutions to generate for HLS streaming (`480p`, `720p`, `1080p`, `1440p`, `2160p`). Ladders are only generated up to the original video resolution.
 - **Player Integration**: The web player will automatically stream via HLS when available, dynamically switching bitrates based on client network bandwidth.
 
-![Video Transcoding](../transcode.webp)
+When HLS is disabled, both in-browser playback and downloads of review copies use MP4. When HLS is enabled, playback uses HLS and review copies are still downloaded as MP4.
+
+<Warning>
+  Enabling HLS creates streaming segments and playlists alongside MP4 copies. This can significantly
+  increase storage use.
+</Warning>
 
 ---
 
 ## Hardware Acceleration
 
-To offload encoding workloads from CPUs to GPUs, Shumai supports hardware-accelerated video encoding:
+Shumai supports hardware acceleration for H.264 encoding. HEVC Main10 review copies use software encoding.
 
 - **Disabled (Software)**: Uses the standard CPU `libx264` software encoder with Constant Rate Factor (CRF).
 - **Auto Detect**: Automatically probes and leverages available GPU/hardware acceleration (NVIDIA NVENC, Intel QuickSync, AMD/Intel VA-API, Apple VideoToolbox, Rockchip RKMPP).
