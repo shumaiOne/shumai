@@ -154,7 +154,9 @@ Use structured **pino** logging via `import { logger } from '@shumai/core/src/lo
 Use **Vitest** via `bun run test` (**never** use `bun test`).
 
 - **Bug Fixes**: Always write a test case that reproduces the bug (demonstrates failure) before applying a backend fix.
-- **Test Maintenance**: Never delete tests unless the tested feature is permanently removed; update existing tests when refactoring.
+- **Test Maintenance**: Check existing coverage before adding tests. Consolidate redundant cases when all distinct scenarios and assertions remain covered. Otherwise retain tests until their feature is permanently removed.
+- **Test design**: Prefer named table rows for repeated logic with different inputs. Check observable results, including side effects and failure paths. A nullable lookup needs an explicit presence check. Keep authorization, audit, data integrity and regression coverage.
+- **Browser tests**: Use E2E for behavior that needs a browser or integration across layers. Prefer observable readiness over fixed delays. Test usability, accessibility and output rather than CSS utilities or incidental pixel values. Keep measurements that verify requirements such as no overflow, keyboard clearance or media accuracy.
 - **Service & Operation Tests (`packages/core/src/**/*.test.ts`)**: Call `setupTestDbHooks()` from `@shumai/db` inside `describe` for per-test PostgreSQL transaction rollback, and use `prisma` from `@shumai/db`. Every Operation requires real-DB tests covering success, permission denial (no side effects), and audit entries.
 - **API Tests (`packages/api/src/**/*.test.ts`)**: Mock Core services using `vi.spyOn` or `vi.mock`.
 - **Workflow E2E Tests (`packages/e2e/workflow/**/*.test.ts`)**: Run via `bun run test:e2e:workflow`. Mandatory when adding/updating workflows or activities. Mock **only** AI API calls (spy on `AgentHarness.prototype.prompt`); do not mock S3, DB, or media/transcode services.
