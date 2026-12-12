@@ -456,9 +456,20 @@ describe('AutoArchiveJobService', () => {
     expect(refreshedFolder.status).toBe(AssetStatus.processed)
   })
 
-  it('can start and stop without errors', () => {
+  it('stops scheduling archive scans after stop', async () => {
+    vi.useFakeTimers()
     const job = new AutoArchiveJobService()
-    job.start(1000, 5000)
-    job.stop()
+    const scan = vi.spyOn(job, 'processAutoArchive').mockResolvedValue({ archivedCount: 0 })
+    try {
+      job.start(1000, 5000)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(scan).toHaveBeenCalledTimes(1)
+      job.stop()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(scan).toHaveBeenCalledTimes(1)
+    } finally {
+      job.stop()
+      vi.useRealTimers()
+    }
   })
 })

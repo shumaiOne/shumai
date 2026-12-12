@@ -106,18 +106,7 @@ describe('authMiddleware', () => {
       expect(res.status).toBe(200)
     })
 
-    it('allows POST for owner', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
-      vi.mocked(teamService.hasWritableRoleInAnyTeam).mockResolvedValue(true)
-
-      const res = await app.request('/test', { method: 'POST' })
-      expect(res.status).toBe(200)
-    })
-
-    it('allows POST for editor', async () => {
+    it('allows POST for a user with a writable role', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

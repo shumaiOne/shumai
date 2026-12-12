@@ -332,134 +332,48 @@ describe('UploadService', () => {
     expect(workflowTask).toBeNull()
   })
 
-  it('should confirm file upload and create transcode_pdf for office document when Gotenberg is available', async () => {
-    vi.spyOn(gotenbergService, 'isAvailable').mockResolvedValue(true)
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'document.docx',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key' },
-            create: { key: 'test-key' },
-          },
+  describe.each([
+    {
+      name: 'document.docx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    },
+    { name: 'index.html', mediaType: 'text/html' },
+  ])('confirming $name', ({ name, mediaType }) => {
+    async function confirmDocument(available: boolean) {
+      vi.spyOn(gotenbergService, 'isAvailable').mockResolvedValue(available)
+      const task = await prisma.task.create({
+        data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
+      })
+      const asset = await prisma.asset.create({
+        data: {
+          name,
+          mediaType,
+          type: AssetType.file,
+          project: { connect: { id: projectId } },
+          parent: { connect: { id: parentId } },
+          task: { connect: { id: task.id } },
+          status: AssetStatus.uploading,
+          storageKey: { create: { key: name } },
         },
-        mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      },
+      })
+      await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
+      const workflowTask = await prisma.workflowTask.findFirst({
+        where: { assetId: asset.id, type: WorkflowTaskType.transcode_pdf },
+      })
+      return { assetId: asset.id, workflowTask }
+    }
+
+    it('schedules PDF conversion when Gotenberg is available', async () => {
+      const { workflowTask } = await confirmDocument(true)
+      expect(workflowTask).not.toBeNull()
     })
 
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
-
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_pdf },
+    it('marks the document processed without conversion when Gotenberg is unavailable', async () => {
+      const { assetId, workflowTask } = await confirmDocument(false)
+      expect(workflowTask).toBeNull()
+      const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId } })
+      expect(asset.status).toBe(AssetStatus.processed)
     })
-    expect(workflowTask).toBeDefined()
-  })
-
-  it('should mark asset processed without creating transcode_pdf for office document when Gotenberg is unavailable', async () => {
-    vi.spyOn(gotenbergService, 'isAvailable').mockResolvedValue(false)
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'document.docx',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key' },
-            create: { key: 'test-key' },
-          },
-        },
-        mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      },
-    })
-
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
-
-    const updatedAsset = await prisma.asset.findUnique({ where: { id: asset.id } })
-    expect(updatedAsset?.status).toBe(AssetStatus.processed)
-
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_pdf },
-    })
-    expect(workflowTask).toBeNull()
-  })
-
-  it('should confirm file upload and create transcode_pdf for HTML document when Gotenberg is available', async () => {
-    vi.spyOn(gotenbergService, 'isAvailable').mockResolvedValue(true)
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'index.html',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key-html-1' },
-            create: { key: 'test-key-html-1' },
-          },
-        },
-        mediaType: 'text/html',
-      },
-    })
-
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
-
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_pdf },
-    })
-    expect(workflowTask).toBeDefined()
-  })
-
-  it('should mark asset processed without creating transcode_pdf for HTML document when Gotenberg is unavailable', async () => {
-    vi.spyOn(gotenbergService, 'isAvailable').mockResolvedValue(false)
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'index.html',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key-html-2' },
-            create: { key: 'test-key-html-2' },
-          },
-        },
-        mediaType: 'text/html',
-      },
-    })
-
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
-
-    const updatedAsset = await prisma.asset.findUnique({ where: { id: asset.id } })
-    expect(updatedAsset?.status).toBe(AssetStatus.processed)
-
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_pdf },
-    })
-    expect(workflowTask).toBeNull()
   })
 
   it('should create transcode_pdf for office documents when Gotenberg is configured in team settings without global env', async () => {
@@ -621,73 +535,40 @@ describe('UploadService', () => {
     expect(workflowTask).toBeNull()
   })
 
-  it('should confirm file upload and resolve empty mediaType using Bun resolver for audio', async () => {
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'audio.mp3',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key-audio-empty' },
-            create: { key: 'test-key-audio-empty' },
-          },
+  it.each([
+    { name: 'audio.mp3', mediaType: '', expected: 'audio/mpeg' },
+    { name: 'song.wav', mediaType: 'application/octet-stream', expected: 'audio/x-wav' },
+  ])(
+    'resolves $name with media type "$mediaType" and queues transcoding',
+    async ({ name, mediaType, expected }) => {
+      const task = await prisma.task.create({
+        data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
+      })
+      const asset = await prisma.asset.create({
+        data: {
+          name,
+          type: AssetType.file,
+          project: { connect: { id: projectId } },
+          parent: { connect: { id: parentId } },
+          task: { connect: { id: task.id } },
+          status: AssetStatus.uploading,
+          storageKey: { create: { key: name } },
+          mediaType,
         },
-        mediaType: '',
-      },
-    })
+      })
 
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
+      await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
 
-    const updatedAsset = await prisma.asset.findUnique({ where: { id: asset.id } })
-    expect(updatedAsset?.mediaType).toBe('audio/mpeg')
-    expect(updatedAsset?.status).toBe(AssetStatus.uploaded)
+      const updatedAsset = await prisma.asset.findUnique({ where: { id: asset.id } })
+      expect(updatedAsset?.mediaType).toBe(expected)
+      expect(updatedAsset?.status).toBe(AssetStatus.uploaded)
 
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_video },
-    })
-    expect(workflowTask).toBeDefined()
-  })
-
-  it('should confirm file upload and resolve application/octet-stream mediaType using Bun resolver for audio', async () => {
-    const task = await prisma.task.create({
-      data: { creatorId: userId, total: 1, uploaded: 0, type: 'upload' },
-    })
-    const asset = await prisma.asset.create({
-      data: {
-        name: 'song.wav',
-        type: AssetType.file,
-        project: { connect: { id: projectId } },
-        parent: { connect: { id: parentId } },
-        task: { connect: { id: task.id } },
-        status: AssetStatus.uploading,
-        storageKey: {
-          connectOrCreate: {
-            where: { key: 'test-key-audio-octet' },
-            create: { key: 'test-key-audio-octet' },
-          },
-        },
-        mediaType: 'application/octet-stream',
-      },
-    })
-
-    await uploadService.confirmFileUpload(userId, task.id, { fileId: asset.id })
-
-    const updatedAsset = await prisma.asset.findUnique({ where: { id: asset.id } })
-    expect(updatedAsset?.mediaType).toBe('audio/x-wav')
-    expect(updatedAsset?.status).toBe(AssetStatus.uploaded)
-
-    const workflowTask = await prisma.workflowTask.findFirst({
-      where: { assetId: asset.id, type: WorkflowTaskType.transcode_video },
-    })
-    expect(workflowTask).toBeDefined()
-  })
+      const workflowTask = await prisma.workflowTask.findFirst({
+        where: { assetId: asset.id, type: WorkflowTaskType.transcode_video },
+      })
+      expect(workflowTask).not.toBeNull()
+    },
+  )
 
   it('should create a version stack when parentId is a file', async () => {
     // Create an existing file
