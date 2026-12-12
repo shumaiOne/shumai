@@ -292,8 +292,7 @@ export interface ServiceJoinTeamRequest {
 
 export interface ServiceGetMeRequest {
   teamId: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  user: any
+  user: { id: string }
 }
 
 export interface ServiceGetTeamMembersRequest {

@@ -5,8 +5,12 @@ import { PrismaTestingHelper } from './prisma-testing-helper'
 import { generateNgrams } from './utils/ngram'
 
 // Ensure BigInt serializes to JSON number gracefully for DBOS/HTTP payloads
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-;(BigInt.prototype as any).toJSON = function () {
+declare global {
+  interface BigInt {
+    toJSON(): number
+  }
+}
+BigInt.prototype.toJSON = function () {
   return Number(this)
 }
 
@@ -38,12 +42,12 @@ export async function cancelWorkflowTask(taskId: string): Promise<void> {
 
 const isTest = process.env.NODE_ENV === 'test'
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined
+declare global {
+  var prisma: PrismaClient | undefined
 }
+const globalForPrisma = globalThis
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let prismaTestingHelper: PrismaTestingHelper<any> | null = null
+let prismaTestingHelper: PrismaTestingHelper<ReturnType<typeof createPrismaClient>> | null = null
 
 function sanitizeArrayFields<T>(data: T): T {
   if (data && typeof data === 'object') {
@@ -68,6 +72,12 @@ function sanitizeArrayFields<T>(data: T): T {
   return data
 }
 
+// Better Auth treats null as unrestricted. PostgreSQL stores the value as an
+// empty array. Normalize on reads without mutating Prisma's result objects.
+function normalizeResource<T extends { allowedScopes?: string[] } | null>(resource: T) {
+  return resource?.allowedScopes?.length === 0 ? { ...resource, allowedScopes: null } : resource
+}
+
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL
   const pool = new Pool({ connectionString })
@@ -77,6 +87,15 @@ function createPrismaClient() {
   return client.$extends({
     query: {
       oauthResource: {
+        async findFirst({ args, query }) {
+          return normalizeResource(await query(args))
+        },
+        async findUnique({ args, query }) {
+          return normalizeResource(await query(args))
+        },
+        async findMany({ args, query }) {
+          return (await query(args)).map(normalizeResource)
+        },
         async create({ args, query }) {
           sanitizeArrayFields(args.data)
           try {
@@ -105,34 +124,6 @@ function createPrismaClient() {
           sanitizeArrayFields(args.create)
           sanitizeArrayFields(args.update)
           return query(args)
-        },
-        async findUnique({ args, query }) {
-          const result = await query(args)
-          if (result && Array.isArray(result.allowedScopes) && result.allowedScopes.length === 0) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ;(result as any).allowedScopes = null
-          }
-          return result
-        },
-        async findFirst({ args, query }) {
-          const result = await query(args)
-          if (result && Array.isArray(result.allowedScopes) && result.allowedScopes.length === 0) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ;(result as any).allowedScopes = null
-          }
-          return result
-        },
-        async findMany({ args, query }) {
-          const results = await query(args)
-          if (Array.isArray(results)) {
-            for (const r of results) {
-              if (r && Array.isArray(r.allowedScopes) && r.allowedScopes.length === 0) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                ;(r as any).allowedScopes = null
-              }
-            }
-          }
-          return results
         },
       },
       oauthClient: {
@@ -207,6 +198,7 @@ function createPrismaClient() {
   })
 }
 
+// eslint-disable-next-line no-restricted-syntax -- Query extensions preserve model delegates but Prisma omits client methods from the extended type.
 export const prisma = (isTest
   ? getPrismaTestingHelper().getProxyClient()
   : (globalForPrisma.prisma ?? createPrismaClient())) as unknown as PrismaClient

@@ -41,9 +41,7 @@ export class PrismaTestingHelper<
           return prismaTestingHelper.transactionProxyFunction.bind(prismaTestingHelper)
         }
 
-        // accessing arbitrary properties on transaction client requires any cast
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if ((prismaTestingHelper.currentPrismaTransactionClient as any)[prop] != null) {
+        if (Reflect.get(prismaTestingHelper.currentPrismaTransactionClient, prop) != null) {
           const ret = Reflect.get(
             prismaTestingHelper.currentPrismaTransactionClient,
             prop,
@@ -79,9 +77,7 @@ export class PrismaTestingHelper<
           const catchCallbacks: Array<(reason: unknown) => unknown> = []
           const finallyCallbacks: Array<() => unknown> = []
           const returnedPromise = {
-            // reject must be any per Promise signature
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            then: async (resolve: PromiseResolveFunction, reject: any) => {
+            then: async (resolve: (value: unknown) => void, reject?: (reason: unknown) => void) => {
               try {
                 const isInTransaction =
                   prismaTestingHelper.asyncLocalStorage.getStore()?.transactionSavepoint != null
@@ -89,15 +85,11 @@ export class PrismaTestingHelper<
                   const value = await prismaTestingHelper.wrapInSavepoint(() =>
                     originalFunction.apply(prismaDelegateProxy, args),
                   )
-                  // resolve requires any cast to match expected type
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  return resolve(value as any)
+                  return resolve(value)
                 }
 
                 const value = await originalFunction.apply(prismaDelegateProxy, args)
-                // resolve requires any cast to match expected type
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                return resolve(value as any)
+                return resolve(value)
               } catch (e) {
                 try {
                   let error = e
