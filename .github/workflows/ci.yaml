@@ -103,19 +103,19 @@ jobs:
           retention-days: 7
 
   e2e_app:
-    name: App E2E (${{ matrix.project }})
-    runs-on: ${{ matrix.os }}
+    name: App E2E (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.total }})
+    # Each shard needs a separate runner for its database and local storage.
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        project: [firefox, webkit]
+        shard: [1, 2]
+        total: [2]
         include:
-          - os: ubuntu-latest
-            project: chromium
-          - os: ubuntu-latest
-            project: firefox
-          # App E2E needs Docker for testcontainers, run webkit on Ubuntu
-          - os: ubuntu-latest
-            project: webkit
+          - project: chromium
+            shard: 1
+            total: 1
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -140,13 +140,13 @@ jobs:
         run: bunx playwright install --with-deps ${{ matrix.project }}
 
       - name: Run app E2E tests
-        run: bunx playwright test --project=app-${{ matrix.project }} --no-deps
+        run: bunx playwright test --project=app-${{ matrix.project }} --no-deps --shard=${{ matrix.shard }}/${{ matrix.total }}
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-app-${{ matrix.project }}
+          name: playwright-report-app-${{ matrix.project }}-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
 
