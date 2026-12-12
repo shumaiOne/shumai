@@ -120,23 +120,10 @@ async function run() {
 
   const port = process.env.SHUMAI_SERVER_PORT ? parseInt(process.env.SHUMAI_SERVER_PORT) : 3000
 
-  interface HtmlBundleFile {
-    input: string
-    path: string
-    loader: string
-    isEntry: boolean
-    headers: Record<string, string>
-  }
-
-  interface HtmlBundle {
-    index: string
-    files: HtmlBundleFile[]
-  }
-
-  // Bun's native Serve config routes require specific handler types that are hard
-  // to dynamically construct without using 'any'.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const routes: Record<string, any> = {
+  const routes: Record<
+    string,
+    typeof app.fetch | ReturnType<typeof createStaticFileHandler> | typeof index
+  > = {
     '/api/*': app.fetch,
     '/files/*': app.fetch,
     '/.well-known/*': app.fetch,
@@ -145,7 +132,7 @@ async function run() {
   }
 
   if (isProd) {
-    const bundle = index as unknown as HtmlBundle
+    const bundle = index
     if (bundle && typeof bundle === 'object' && 'files' in bundle && Array.isArray(bundle.files)) {
       for (const file of bundle.files) {
         const routePath = file.path.startsWith('.') ? file.path.slice(1) : file.path

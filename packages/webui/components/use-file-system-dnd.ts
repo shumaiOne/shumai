@@ -107,7 +107,7 @@ export function useFileSystemDnd({
     mutationFn: async (req) => {
       const res = await $reparent(req)
       if (!res.ok) throw new Error('Failed to move assets')
-      return null as unknown as InferResponseType<typeof $reparent, 204>
+      return null
     },
   })
 
@@ -120,7 +120,7 @@ export function useFileSystemDnd({
     mutationFn: async (req) => {
       const res = await $reorderFolder(req)
       if (!res.ok) throw new Error('Failed to reorder folder')
-      return (await res.json()) as unknown as InferResponseType<typeof $reorderFolder, 200>
+      return await res.json()
     },
   })
 
@@ -133,7 +133,7 @@ export function useFileSystemDnd({
     mutationFn: async (req) => {
       const res = await $reorderFile(req)
       if (!res.ok) throw new Error('Failed to reorder file')
-      return (await res.json()) as unknown as InferResponseType<typeof $reorderFile, 200>
+      return await res.json()
     },
   })
 
@@ -190,7 +190,8 @@ export function useFileSystemDnd({
 
     if (target && dragState) {
       const targetId = (target.id as string).split(':').pop()!
-      const targetData = target.data as { type: string; item: AssetInfo } | undefined
+      const targetData = target.data as
+        { type: string; item: AssetInfo; position?: unknown } | undefined
 
       if (targetData?.type === 'chatbot-sidebar') {
         const draggedItems = [...folders, ...files].filter((item) =>
@@ -254,9 +255,10 @@ export function useFileSystemDnd({
       }
 
       if (targetData?.type === 'reorder') {
-        const { position, item: targetItem } = targetData as unknown as {
-          position: 'before' | 'after'
-          item: AssetInfo
+        const { position, item: targetItem } = targetData
+        if (position !== 'before' && position !== 'after') {
+          setDragState(undefined)
+          return
         }
 
         const isFolder = dragState.hasFolders

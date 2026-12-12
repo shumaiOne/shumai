@@ -46,10 +46,7 @@ describe('linkStorage service', () => {
     localStorage.clear()
     vi.restoreAllMocks()
     // Reset global require
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).require
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).window
+    vi.unstubAllGlobals()
   })
 
   const sampleLink: LinkedSequenceAsset = {
@@ -140,13 +137,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const mockSeq = { guid: 'seq-guid-1' }
       const mockProj = { guid: 'proj-1' }
@@ -174,13 +170,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const mockSeq = { guid: 'seq-guid-1' }
       const mockProj = {
@@ -217,13 +212,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const mockSeq = { guid: 'seq-guid-1' }
       const mockProj = {
@@ -284,13 +278,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const mockSeq = { guid: 'seq-guid-1' }
       const mockProj = {
@@ -379,13 +372,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const mockSeq = { guid: 'seq-guid-1' }
       const mockProj = {
@@ -434,13 +426,12 @@ describe('linkStorage service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       let txCount = 0
       const mockProj = {

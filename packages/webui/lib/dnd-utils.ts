@@ -61,8 +61,7 @@ export async function getAllFilesFromEntries(dataTransfer: DataTransfer): Promis
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
       if (item.kind === 'file') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const entry = (item as any).webkitGetAsEntry?.() as SafeFileSystemEntry | null
+        const entry = item.webkitGetAsEntry?.() as SafeFileSystemEntry | null
         if (entry) {
           queue.push({ entry, path: '' })
         }

@@ -66,7 +66,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $createFolder(request)
       if (!res.ok) throw new Error('Failed to create')
-      return (await res.json()) as unknown as InferResponseType<typeof $createFolder, 200>
+      return await res.json()
     },
   })
 
@@ -79,7 +79,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $renameFolder(request)
       if (!res.ok) throw new Error('Failed to rename')
-      return (await res.json()) as unknown as InferResponseType<typeof $renameFolder, 200>
+      return await res.json()
     },
   })
 
@@ -92,7 +92,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $renameFile(request)
       if (!res.ok) throw new Error('Failed to rename')
-      return (await res.json()) as unknown as InferResponseType<typeof $renameFile, 200>
+      return await res.json()
     },
   })
 
@@ -113,7 +113,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $deleteFolders(request)
       if (!res.ok) throw new Error('Failed to delete')
-      return null as unknown as InferResponseType<typeof $deleteFolders>
+      return null
     },
   })
 
@@ -136,7 +136,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $restoreFolders(request)
       if (!res.ok) throw new Error('Failed to restore')
-      return null as unknown as InferResponseType<typeof $restoreFolders>
+      return null
     },
   })
 
@@ -149,7 +149,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await $getDownloadLinks(request)
       if (!res.ok) throw new Error('Failed to get download links')
-      return (await res.json()) as unknown as InferResponseType<typeof $getDownloadLinks, 200>
+      return await res.json()
     },
   })
 
@@ -162,7 +162,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await client.api.files.archive.$post(request)
       if (!res.ok) throw new Error(m.archive_failed_toast())
-      return (await res.json()) as unknown as InferResponseType<ArchiveFilesPost, 200>
+      return await res.json()
     },
   })
 
@@ -175,7 +175,7 @@ export function useFileActions({
     mutationFn: async (request) => {
       const res = await client.api.files['restore-archive'].$post(request)
       if (!res.ok) throw new Error(m.restore_archive_failed_toast())
-      return (await res.json()) as unknown as InferResponseType<RestoreArchiveFilesPost, 200>
+      return await res.json()
     },
   })
 

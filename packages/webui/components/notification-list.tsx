@@ -8,7 +8,6 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { CheckCheckIcon, Loader2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useInView } from 'react-intersection-observer'
-import type { InferResponseType } from 'hono/client'
 import type { GetMeResponse } from '@shumai/dtos'
 
 export const NotificationList = () => {
@@ -39,8 +38,7 @@ export const NotificationList = () => {
         return res.json()
       },
       initialPageParam: undefined as string | undefined,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      getNextPageParam: (lastPage: any) => lastPage.pageInfo?.cursor || undefined,
+      getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,
       enabled: !!teamId,
     })
 
@@ -51,11 +49,7 @@ export const NotificationList = () => {
   }, [inView, hasNextPage, fetchNextPage])
 
   // Flatten data
-  const notifications = useMemo(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    () => data?.pages.flatMap((page: any) => page.data || []) || [],
-    [data],
-  )
+  const notifications = useMemo(() => data?.pages.flatMap((page) => page.data || []) || [], [data])
 
   useEffect(() => {
     if (teamId) {
@@ -66,18 +60,13 @@ export const NotificationList = () => {
   }, [teamId, notifications.length, queryClient])
 
   const $post = client.api.teams[':teamId'].notifications.read.$post
-  const markReadMutation = useMutation<
-    InferResponseType<typeof $post>,
-    Error,
-    { teamId: string; notificationId: string }
-  >({
+  const markReadMutation = useMutation<void, Error, { teamId: string; notificationId: string }>({
     mutationFn: async ({ teamId, notificationId }) => {
       const res = await $post({
         param: { teamId: teamId },
         json: { notificationId: notificationId },
       })
       if (!res.ok) throw new Error('failed to mark read')
-      return null as unknown as InferResponseType<typeof $post>
     },
   })
 

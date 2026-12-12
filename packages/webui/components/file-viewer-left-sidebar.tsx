@@ -1,6 +1,6 @@
 import { client } from '@/ui/api/client'
 import { cn } from '@/ui/lib/utils'
-import type { AssetInfo, AssetInfoPaginatedList } from '@shumai/dtos'
+import type { AssetInfo } from '@shumai/dtos'
 import { Link } from '@tanstack/react-router'
 import { File, Loader2, AudioLines } from 'lucide-react'
 import type { FC } from 'react'
@@ -85,7 +85,7 @@ export const FileViewerLeftSidebar: FC<FileViewerLeftSidebarProps> = ({
           },
         })
         if (!res.ok) throw new Error('Failed to fetch next page')
-        const result = (await res.json()) as unknown as AssetInfoPaginatedList
+        const result = await res.json()
         const batchFiles = (result.data || []) as AssetInfo[]
 
         setFiles((prev) => [...prev, ...batchFiles])

@@ -40,8 +40,7 @@ type FileBrowserToolbarProps = {
   isRecentlyDeleted?: boolean
   isRecents?: boolean
   collection?: CollectionInfo
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onUpdateCollection?: (updates: { name?: string; filter?: any }) => void
+  onUpdateCollection?: (updates: import('@shumai/dtos').UpdateCollectionRequest) => void
   rootFolderId?: string
   onNewFolder?: () => void
   onUploadFile?: () => void
@@ -86,7 +85,7 @@ export function FileBrowserToolbar({
         param: { folderId: assetId },
       })
       if (!res.ok) throw new Error('failed to fetch folder')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!assetId && !isRecentlyDeleted,
   })

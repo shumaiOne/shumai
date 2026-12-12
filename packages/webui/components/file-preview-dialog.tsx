@@ -77,7 +77,7 @@ export function FilePreviewDialog({
             param: { fileId: targetFileId },
           })
       if (!res.ok) throw new Error('Failed to fetch file detail')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: isOpen && !isFolder && !!targetFileId,
   })

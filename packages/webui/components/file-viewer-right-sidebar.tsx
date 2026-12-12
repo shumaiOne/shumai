@@ -161,7 +161,7 @@ export function FileViewerRightSidebar({
     if (publicFields) {
       setFields(publicFields, projectId)
     } else if (apiFields) {
-      setFields(apiFields as unknown as MetadataFieldInfo[], projectId)
+      setFields(apiFields, projectId)
     }
   }, [apiFields, publicFields, projectId, setFields])
 

@@ -29,7 +29,7 @@ interface FileListItemProps {
   isEditing: boolean
   onSelect: (item: AssetInfo, event: React.MouseEvent, meta?: { isCheckbox?: boolean }) => void
   onDoubleClick: (item: AssetInfo) => void
-  onContextMenu: (e: React.MouseEvent, item: AssetInfo) => void
+  onContextMenu: (e: React.MouseEvent | MouseEvent, item: AssetInfo) => void
   onDragStart: (item: AssetInfo) => void
   onDrop: (target: AssetInfo) => void
   onRename: (newName: string) => void
@@ -89,7 +89,7 @@ export function FileListItem({
         param: { fileId: item.id || '' },
       })
       if (!res.ok) throw new Error('failed to fetch file')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: false,
   })
@@ -413,7 +413,7 @@ export function FileListItem({
                   cancelable: true,
                   clientX: rect.left,
                   clientY: rect.bottom,
-                }) as unknown as React.MouseEvent<Element, MouseEvent>
+                })
                 onContextMenu(contextEvent, displayItem)
               }}
               className="opacity-0 shrink-0 transition-opacity group-hover:opacity-100 ml-2"

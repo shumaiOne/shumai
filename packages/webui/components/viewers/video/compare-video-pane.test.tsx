@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { act, cleanup, render } from '@testing-library/react'
 import React, { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -84,7 +85,7 @@ describe('CompareVideoPane', () => {
     )
 
     try {
-      const hlsVideo: AssetInfo = {
+      const hlsVideo: AssetInfo = assetFixture({
         id: 'hls-compare',
         name: 'hls-compare.m3u8',
         proxyType: 'video',
@@ -106,7 +107,7 @@ describe('CompareVideoPane', () => {
             totalFrames: 300,
           },
         },
-      } as unknown as AssetInfo
+      })
 
       const reportedStates: PaneReportedState[] = []
       const ref = createRef<ComparePaneHandle>()
@@ -144,7 +145,7 @@ describe('CompareVideoPane', () => {
   it('switches HLS resolution immediately using currentLevel and does not hijack subsequent seeks', async () => {
     vi.useFakeTimers()
     try {
-      const hlsVideo: AssetInfo = {
+      const hlsVideo: AssetInfo = assetFixture({
         id: 'hls-compare-switch',
         name: 'hls-compare-switch.m3u8',
         proxyType: 'video',
@@ -166,7 +167,7 @@ describe('CompareVideoPane', () => {
             totalFrames: 300,
           },
         },
-      } as unknown as AssetInfo
+      })
 
       const reportedStates: PaneReportedState[] = []
       const ref = createRef<ComparePaneHandle>()
@@ -218,7 +219,7 @@ describe('CompareVideoPane', () => {
   it('reports 2160p instead of 3840p for 4K vertical video when HLS switches level on Auto', () => {
     mockHlsInstance.levels = [{ height: 3840, width: 2160, bitrate: 10000000 }]
 
-    const hlsVideo: AssetInfo = {
+    const hlsVideo: AssetInfo = assetFixture({
       id: 'video-hls-compare-vertical-4k',
       name: 'vertical-4k.m3u8',
       proxyType: 'video',
@@ -237,7 +238,7 @@ describe('CompareVideoPane', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const ref = createRef<ComparePaneHandle>()
     const reportedStates: PaneReportedState[] = []
@@ -267,7 +268,7 @@ describe('CompareVideoPane', () => {
   })
 
   it('derives resolution from long side for legacy portrait MP4 transcode without explicit resolution', () => {
-    const legacyPortraitVideo: AssetInfo = {
+    const legacyPortraitVideo: AssetInfo = assetFixture({
       id: 'legacy-portrait-compare-mp4',
       name: 'portrait.mp4',
       proxyType: 'video',
@@ -289,7 +290,7 @@ describe('CompareVideoPane', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const reportedStates: PaneReportedState[] = []
     render(
@@ -307,7 +308,7 @@ describe('CompareVideoPane', () => {
   })
 
   it('sets poster on video element from file.preview.thumbnailUrl', () => {
-    const videoWithThumb: AssetInfo = {
+    const videoWithThumb: AssetInfo = assetFixture({
       id: 'compare-thumb',
       name: 'thumb.mp4',
       proxyType: 'video',
@@ -331,7 +332,7 @@ describe('CompareVideoPane', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(
       <CompareVideoPane
@@ -358,7 +359,7 @@ describe('CompareVideoPane', () => {
   })
 
   it('shows loading spinner initially, transitions on loadeddata, and blocks play while loading', () => {
-    const testVideo: AssetInfo = {
+    const testVideo: AssetInfo = assetFixture({
       id: 'compare-loading-test',
       name: 'loading.mp4',
       proxyType: 'video',
@@ -379,7 +380,7 @@ describe('CompareVideoPane', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const onRequestTogglePlay = vi.fn()
     const { container } = render(
@@ -425,7 +426,7 @@ describe('CompareVideoPane', () => {
   it('does not cancel waiting stall debounce when progress events fire during stall', () => {
     vi.useFakeTimers()
     try {
-      const testVideo: AssetInfo = {
+      const testVideo: AssetInfo = assetFixture({
         id: 'compare-stall-progress-test',
         name: 'compare-stall-progress.mp4',
         proxyType: 'video',
@@ -446,7 +447,7 @@ describe('CompareVideoPane', () => {
             },
           ],
         },
-      } as unknown as AssetInfo
+      })
 
       const { container } = render(
         <CompareVideoPane

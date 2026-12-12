@@ -152,7 +152,7 @@ export async function fetchVideoProxies(
       }
     }
 
-    if (url) {
+    if (url && t.key) {
       const label = formatResolutionLabel(t.width, t.height)
       proxies.push({
         id: t.id || t.key,
@@ -206,7 +206,7 @@ export async function getFolderEntryNames(folder: UxpFolderEntry): Promise<strin
       const entries = await folder.getEntries()
       return entries.map((e) => e.name)
     }
-    const folderRecord = folder as unknown as Record<string, unknown>
+    const folderRecord = folder
     if (typeof folderRecord.getFiles === 'function') {
       const files = await (folderRecord.getFiles as () => Promise<Array<{ name: string }>>)()
       return files.map((f) => f.name)

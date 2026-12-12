@@ -195,10 +195,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       const teamId = await resolveTeamIdFromPath(pathname)
 
       if (teamId) {
-        const { fetchMetadata, getMetadata } = useUserMetadataStore.getState()
+        const { fetchMetadata, getStringMetadata } = useUserMetadataStore.getState()
         try {
           await fetchMetadata(teamId)
-          const savedLocale = getMetadata<string>('locale')
+          const savedLocale = getStringMetadata('locale')
           if (
             (savedLocale === 'en' || savedLocale === 'zh' || savedLocale === 'ko') &&
             savedLocale !== getLocale()

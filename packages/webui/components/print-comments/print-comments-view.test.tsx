@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -264,7 +265,7 @@ describe('PrintCommentsView', () => {
   })
 
   it('reuses image proxy URL directly for image assets without calling frame API', () => {
-    const imageAsset = {
+    const imageAsset = assetFixture({
       ...videoAsset,
       id: 'asset-img-1',
       name: 'poster.png',
@@ -283,7 +284,7 @@ describe('PrintCommentsView', () => {
         ],
         videoTranscodes: [],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(
       <PrintCommentsView
@@ -299,13 +300,13 @@ describe('PrintCommentsView', () => {
   })
 
   it('supports PDF page formatting, 3D angle formatting, and audio without frame column', () => {
-    const pdfAsset = {
+    const pdfAsset = assetFixture({
       ...videoAsset,
       id: 'asset-pdf-1',
       name: 'script.pdf',
       proxyType: 'pdf',
       media: { proxyType: 'pdf', imageTranscodes: [], videoTranscodes: [] },
-    } as unknown as AssetInfo
+    })
 
     const { rerender } = render(
       <PrintCommentsView
@@ -317,13 +318,13 @@ describe('PrintCommentsView', () => {
     expect(screen.getByText('Sorted by page')).toBeDefined()
     expect(screen.getByTestId('print-comment-timestamp').textContent).toBe('P3')
 
-    const modelAsset = {
+    const modelAsset = assetFixture({
       ...videoAsset,
       id: 'asset-3d-1',
       name: 'chair.glb',
       proxyType: '3d',
       media: { proxyType: '3d', imageTranscodes: [], videoTranscodes: [] },
-    } as unknown as AssetInfo
+    })
 
     rerender(
       <PrintCommentsView
@@ -335,7 +336,7 @@ describe('PrintCommentsView', () => {
     expect(screen.getByText('Sorted by angle')).toBeDefined()
     expect(screen.getByTestId('print-comment-timestamp').textContent).toBe('270°')
 
-    const audioAsset = {
+    const audioAsset = assetFixture({
       ...videoAsset,
       id: 'asset-audio-1',
       name: 'mix.wav',
@@ -347,7 +348,7 @@ describe('PrintCommentsView', () => {
         videoTranscodes: [],
         metadata: { frameRate: 30 },
       },
-    } as unknown as AssetInfo
+    })
 
     rerender(
       <PrintCommentsView

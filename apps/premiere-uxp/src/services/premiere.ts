@@ -8,8 +8,7 @@ export function getPremiereModule(): premierepro | null {
     // In UXP, host modules are available via require()
     if (typeof window !== 'undefined' && 'require' in window) {
       // Dynamic runtime property injected on window by Adobe UXP
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (window as any).require('premierepro')
+      return window.require('premierepro')
     }
     if (typeof require !== 'undefined') {
       // Adobe UXP host modules must be resolved dynamically at runtime via CommonJS require
@@ -29,8 +28,7 @@ export function getUxpModule(): UxpModule | null {
   try {
     if (typeof window !== 'undefined' && 'require' in window) {
       // Dynamic runtime property injected on window by Adobe UXP
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (window as any).require('uxp')
+      return window.require('uxp')
     }
     if (typeof require !== 'undefined') {
       // Adobe UXP host modules must be resolved dynamically at runtime via CommonJS require

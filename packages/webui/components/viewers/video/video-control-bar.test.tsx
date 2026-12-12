@@ -46,14 +46,14 @@ describe('VideoControlBar', () => {
       height: 1080,
       resolution: '1080p',
       hdr: false,
-    } as unknown as DisplayTranscode,
+    },
     {
       key: '1080-hdr.mp4',
       width: 1920,
       height: 1080,
       resolution: '1080p',
       hdr: true,
-    } as unknown as DisplayTranscode,
+    },
   ]
 
   it('renders download menu with HDR badge on HDR download items', async () => {

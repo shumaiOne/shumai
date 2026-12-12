@@ -19,12 +19,7 @@ import {
 } from '@/ui/components/ui/select'
 import { formatSize } from '@/ui/lib/format'
 import { m } from '@/ui/paraglide/messages.js'
-import type {
-  AssetInfo,
-  AssetInfoPaginatedList,
-  KanbanTaskAssetInfo,
-  ProjectInfo,
-} from '@shumai/dtos'
+import type { AssetInfo, AssetInfoPaginatedList, KanbanTaskAssetInfo } from '@shumai/dtos'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Check, File, Folder, Loader2, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -60,7 +55,7 @@ export function AssetPickerDialog({
         query: { first: '100' },
       })
       if (!res.ok) throw new Error('Failed to fetch projects')
-      return (await res.json()) as unknown as { data: ProjectInfo[] }
+      return await res.json()
     },
     enabled: !!teamId && isOpen,
   })
@@ -86,7 +81,7 @@ export function AssetPickerDialog({
         query: { assetType: 'folder', after: pageParam as string, first: '20' },
       })
       if (!res.ok) throw new Error('Failed to fetch folders')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,
@@ -108,7 +103,7 @@ export function AssetPickerDialog({
         query: { assetType: 'file', after: pageParam as string, first: '20' },
       })
       if (!res.ok) throw new Error('Failed to fetch files')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,

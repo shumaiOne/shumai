@@ -29,7 +29,7 @@ if (typeof window !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
         ? pdfworker.startsWith('/')
           ? pdfworker
           : '/' + pdfworker.replace(/^\.\//, '')
-        : (pdfworker as unknown as string)
+        : undefined
     if (typeof workerPath === 'string') {
       pdfjsLib.GlobalWorkerOptions.workerSrc = workerPath
     }
