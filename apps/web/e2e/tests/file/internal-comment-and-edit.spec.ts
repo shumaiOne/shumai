@@ -1,3 +1,4 @@
+import { seekToCommentTime } from '../../helpers/media'
 import { expect, test } from '../../fixtures'
 import { apiAddAssetsToShare, apiCreateShare, fileCard } from '../../helpers/files'
 
@@ -103,15 +104,7 @@ test.describe('author edits comment with timestamp and attachments', () => {
 
     await page.goto(`/projects/${projectId}/files/${fileId}`)
 
-    const mediaEl = page.locator('audio, video').first()
-    await expect(mediaEl).toBeVisible({ timeout: 30_000 })
-
-    // Seek to non-zero timestamp
-    await page.evaluate(() => {
-      const el = document.querySelector('audio, video') as HTMLMediaElement | null
-      if (el) el.currentTime = 1
-    })
-    await page.waitForTimeout(500)
+    await seekToCommentTime(page.locator('audio, video').first())
 
     // Attach initial file in composer
     const composerFileInput = page.locator('input[type="file"]').last()

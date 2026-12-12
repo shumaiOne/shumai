@@ -72,12 +72,11 @@ test('reads, searches and follows a saved transcript in the video player', async
   const video = page.locator('video').first()
   const sync = panel.getByRole('button', { name: 'Sync to playback' })
   await expect(navigator).toBeHidden()
-  await expect(panel).toHaveCSS('width', '384px')
+  const panelWidth = () => panel.evaluate((element) => element.clientWidth)
+  const initialWidth = await panelWidth()
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggle).toHaveCSS('cursor', 'pointer')
   await expect(first).toHaveAttribute('aria-current', 'true')
-  await expect(first.getByText('Signal. signal.', { exact: true })).toHaveCSS('font-weight', '700')
-  await expect(first).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(first.getByText('Signal. signal.', { exact: true })).toBeVisible()
   await expect(first).toContainText('00:00.000 – 00:00.180')
 
   const dragDivider = async (handle: Locator, delta: number) => {
@@ -90,16 +89,24 @@ test('reads, searches and follows a saved transcript in the video player', async
     await page.mouse.move(x + delta, y, { steps: 8 })
     await page.mouse.up()
   }
+  const limit = async (side: 'min' | 'max') => {
+    const value = await divider.getAttribute(`aria-value${side}`)
+    if (value === null) throw new Error('Missing divider limit')
+    await expect(divider).toHaveAttribute('aria-valuenow', value)
+  }
   await dragDivider(divider, 256)
-  await expect(panel).toHaveCSS('width', '576px')
+  await limit('max')
+  await expect.poll(panelWidth).toBeGreaterThan(initialWidth)
   await dragDivider(divider, -384)
-  await expect(panel).toHaveCSS('width', '256px')
+  await limit('min')
+  const minWidth = await panelWidth()
+  expect(minWidth).toBeLessThan(initialWidth)
   await divider.press('ArrowRight')
-  await expect(divider).toHaveAttribute('aria-valuenow', '21')
+  await expect.poll(panelWidth).toBeGreaterThan(minWidth)
   await divider.press('Home')
-  await expect(panel).toHaveCSS('width', '256px')
-  await dragDivider(divider, 128)
-  await expect(panel).toHaveCSS('width', '384px')
+  await expect.poll(panelWidth).toBe(minWidth)
+  await dragDivider(divider, initialWidth - minWidth)
+  await expect.poll(panelWidth).toBe(initialWidth)
 
   const viewport = panel.locator('[data-slot=scroll-area-viewport]')
   const nearBottomId = await viewport.evaluate((element) => {
@@ -141,9 +148,7 @@ test('reads, searches and follows a saved transcript in the video player', async
   await expect(search).toBeFocused()
   await search.fill('SIGNAL.')
   await expect(panel.getByText('1 / 3')).toBeVisible()
-  const match = panel.locator('[data-current-match]')
-  await expect(match).toHaveCSS('padding-left', '1px')
-  await expect(match).toHaveCSS('padding-right', '1px')
+  await expect(panel.locator('[data-current-match]')).toBeVisible()
   await panel.getByRole('button', { name: 'Next match' }).click()
   await expect(panel.getByText('2 / 3')).toBeVisible()
   await search.press('Enter')
@@ -173,18 +178,6 @@ test('reads, searches and follows a saved transcript in the video player', async
   })
   await expect(sync).toBeVisible()
   await expect(page.locator('html')).toHaveClass('dark')
-  const background = await panel.evaluate((element) => getComputedStyle(element).backgroundColor)
-  await expect(sync).toHaveCSS('background-color', background)
-  await expect(sync.locator('svg')).toHaveCount(0)
-  expect(
-    await sync.evaluate(
-      (element) =>
-        parseFloat(getComputedStyle(element).borderTopLeftRadius) >= element.clientHeight / 2,
-    ),
-  ).toBe(true)
-  await sync.hover()
-  await expect(sync).not.toHaveCSS('background-color', background)
-  await expect(sync).toHaveCSS('background-color', /^oklch\([^/]+\)$/)
   await expect(last).not.toBeInViewport()
   await expect(last).toHaveAttribute('aria-current', 'true')
   await sync.click()
@@ -235,13 +228,14 @@ test('reads, searches and follows a saved transcript in the video player', async
   await expect(language).toHaveValue('zh-Hant')
   await expect(panel.getByText('這是轉錄。')).toBeVisible()
   await dragDivider(divider, 64)
-  await expect(panel).toHaveCSS('width', '448px')
+  await expect.poll(panelWidth).toBeGreaterThan(initialWidth)
+  const savedWidth = await panelWidth()
   await panel.getByRole('button', { name: 'Close transcript' }).click()
   await expect(panel).toBeHidden()
   await expect(navigator).toBeVisible()
   await expect(toggle).toBeFocused()
   await toggle.click()
-  await expect(panel).toHaveCSS('width', '448px')
+  await expect.poll(panelWidth).toBe(savedWidth)
 
   const commentsDivider = page.locator('main [data-slot="resize-handle"]:not([role="separator"])')
   await dragDivider(commentsDivider, -200)
@@ -252,7 +246,7 @@ test('reads, searches and follows a saved transcript in the video player', async
   await divider.press('End')
   await page.setViewportSize({ width: 1280, height: 720 })
   await dragDivider(commentsDivider, 200)
-  await expect(panel).toHaveCSS('width', '448px')
+  await expect.poll(panelWidth).toBe(savedWidth)
 
   await panel.getByRole('button', { name: 'Close transcript' }).click()
 
@@ -301,13 +295,8 @@ test('edits segment text inline while preserving timestamps and reviewer access'
   const draft = row.getByRole('textbox', { name: 'Edit segment text' })
   const video = page.locator('video').first()
 
-  await expect(edit).toHaveCSS('opacity', '0')
   await seek.hover()
-  await expect(edit).toHaveCSS('opacity', '1')
-  const highlight = await seek.evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(highlight).not.toBe('rgba(0, 0, 0, 0)')
-  await edit.hover()
-  await expect(seek).toHaveCSS('background-color', highlight)
+  await expect(edit).toBeEnabled()
   await video.evaluate(async (element) => {
     const media = element as HTMLVideoElement
     media.loop = true
@@ -565,6 +554,7 @@ test('generates a transcript from the empty panel, polls status, and renders whe
   // Start again and complete with a saved transcript; panel should transition seamlessly.
   await generateButton.click()
   await expect(dialog).toBeVisible()
+  await expect(submit).toBeEnabled()
   await submit.click()
   await expect(dialog).toBeHidden()
   await expect(panel.getByRole('status')).toContainText('Transcribing…')

@@ -9,39 +9,41 @@ test('owner manages versions: removes a version from a 3-version stack', async (
 }) => {
   const { page, projectId, rootFolderId } = project
 
-  const fileA = await seedFile(prisma, projectId, rootFolderId, `e2e-mng-a-${Date.now()}`)
-  const fileB = await seedFile(prisma, projectId, rootFolderId, `e2e-mng-b-${Date.now()}`)
-  const fileC = await seedFile(prisma, projectId, rootFolderId, `e2e-mng-c-${Date.now()}`)
-
-  await page.goto(`/projects/${projectId}`)
-  await expect(fileCard(page, fileA.name)).toBeVisible()
-  await expect(fileCard(page, fileB.name)).toBeVisible()
-  await expect(fileCard(page, fileC.name)).toBeVisible()
-
-  // 1. Create a 3-version stack: B on A -> stack (v2), then C on stack -> stack (v3)
-  await dragCard(page, fileCard(page, fileB.name), fileCard(page, fileA.name))
-  await expect(page.getByText('v2', { exact: true })).toBeVisible()
-
-  await dragCard(page, fileCard(page, fileC.name), fileCard(page, fileB.name))
-  await expect(page.getByText('v3', { exact: true })).toBeVisible()
-
-  const stack = await prisma.asset.findFirstOrThrow({
-    where: { projectId, parentId: rootFolderId, type: 'version_stack' },
+  const stack = await prisma.asset.create({
+    data: {
+      type: 'version_stack',
+      name: '',
+      status: 'processed',
+      projectId,
+      parentId: rootFolderId,
+      fileCount: 3,
+      sizeByte: 30,
+    },
   })
-  expect(stack.fileCount).toBe(3)
+  const [fileC, fileB, fileA] = await Promise.all(
+    ['latest.bin', 'middle.bin', 'oldest.bin'].map((name, index) =>
+      prisma.asset.create({
+        data: {
+          name,
+          projectId,
+          parentId: stack.id,
+          type: 'file',
+          status: 'processed',
+          sizeByte: 10,
+          sortIndex: `a${index}`,
+        },
+      }),
+    ),
+  )
 
-  // 2. Navigate to file viewer for the stack
+  // Navigate to file viewer for the stack
   await page.goto(`/projects/${projectId}/files/${stack.id}`)
 
-  // 3. Open breadcrumb menu and click "Manage versions..."
-  // Click on the asset name / badge dropdown trigger
-  await page.getByRole('button', { name: new RegExp(fileC.name) }).click()
-  // Hover or click on Versions sub-menu trigger
-  await page.getByRole('menuitem', { name: 'Versions', exact: true }).hover()
-  // Click "Manage versions..."
-  await page.getByRole('button', { name: /manage versions$/i }).click()
+  await page.getByRole('button', { name: fileC.name }).click()
+  await page.getByRole('menuitem', { name: 'Versions', exact: true }).press('ArrowRight')
+  await page.getByRole('button', { name: /manage versions$/i }).press('Enter')
 
-  // 4. Verify Manage versions dialog is visible with all 3 versions
+  // Verify Manage versions dialog is visible with all 3 versions
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByText('Manage versions')).toBeVisible()
@@ -49,14 +51,14 @@ test('owner manages versions: removes a version from a 3-version stack', async (
   await expect(dialog.getByText(fileB.name)).toBeVisible()
   await expect(dialog.getByText(fileC.name)).toBeVisible()
 
-  // 5. Remove fileB from stack: hover its row and click Remove from stack
+  // Remove fileB from stack: hover its row and click Remove from stack
   const rowB = dialog.locator('div.group', { hasText: fileB.name })
   await rowB.hover()
   const moreButton = rowB.getByRole('button', { name: 'More options' })
   await moreButton.click()
   await page.getByRole('menuitem', { name: /remove from stack/i }).click()
 
-  // 6. Verify toast and that fileB is removed from dialog
+  // Verify toast and that fileB is removed from dialog
   await expect(page.getByText(/version removed from stack/i)).toBeVisible()
   await expect(dialog.getByText(fileB.name)).not.toBeVisible()
   await expect(dialog.getByText(fileA.name)).toBeVisible()
@@ -74,14 +76,19 @@ test('owner manages versions: removes a version from a 3-version stack', async (
   expect(updatedFileB?.parentId).toBe(rootFolderId)
 })
 
-test('owner removes version from 2-version stack dissolving the stack into standalone files', async ({
+test('owner can reach the menu on a long version name and dissolve a two-version stack', async ({
   project,
   prisma,
 }) => {
   const { page, projectId, rootFolderId } = project
 
   const fileA = await seedFile(prisma, projectId, rootFolderId, `e2e-dis-a-${Date.now()}`)
-  const fileB = await seedFile(prisma, projectId, rootFolderId, `e2e-dis-b-${Date.now()}`)
+  const fileB = await seedFile(
+    prisma,
+    projectId,
+    rootFolderId,
+    `long-${'version-'.repeat(16)}name.mp4`,
+  )
 
   await page.goto(`/projects/${projectId}`)
   await dragCard(page, fileCard(page, fileB.name), fileCard(page, fileA.name))
@@ -94,19 +101,32 @@ test('owner removes version from 2-version stack dissolving the stack into stand
   // Open file view
   await page.goto(`/projects/${projectId}/files/${stack.id}`)
 
-  // Open breadcrumb menu and click "Manage versions..."
-  await page.getByRole('button', { name: new RegExp(fileB.name) }).click()
-  await page.getByRole('menuitem', { name: 'Versions', exact: true }).hover()
-  await page.getByRole('button', { name: /manage versions$/i }).click()
+  await page.getByRole('button', { name: fileB.name }).click()
+  await page.getByRole('menuitem', { name: 'Versions', exact: true }).press('ArrowRight')
+  await page.getByRole('button', { name: /manage versions$/i }).press('Enter')
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
 
-  // Remove fileB -> stack dissolves -> only fileA remains
-  const rowB = dialog.locator('div.group', { hasText: fileB.name })
-  await rowB.hover()
-  const moreButton = rowB.getByRole('button', { name: 'More options' })
-  await moreButton.click()
+  await test.step('keep the long-name row and its menu inside the dialog', async () => {
+    const row = dialog.locator('div.group', { hasText: fileB.name })
+    await row.hover()
+    const more = row.getByRole('button', { name: 'More options' })
+    await expect(more).toBeVisible()
+    for (const element of [dialog, row]) {
+      await expect.poll(() => element.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    await expect
+      .poll(() =>
+        more.evaluate((el) => {
+          const bounds = el.closest('[role="dialog"]')?.getBoundingClientRect()
+          const button = el.getBoundingClientRect()
+          return bounds && button.right <= bounds.right && button.left >= bounds.left
+        }),
+      )
+      .toBe(true)
+    await more.click()
+  })
   await page.getByRole('menuitem', { name: /remove from stack/i }).click()
 
   // Dialog should close automatically when stack dissolves
@@ -154,14 +174,14 @@ test('dissolving a shared version stack renders the remaining standalone file na
 
   const share = await prisma.shareLink.findFirstOrThrow({
     where: { projectId },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { id: 'desc' },
   })
 
   // Open file viewer for the stack
   await page.goto(`/projects/${projectId}/files/${stack.id}`)
 
   // Open breadcrumb menu and click "Manage versions"
-  await page.getByRole('button', { name: new RegExp(fileB.name) }).click()
+  await page.getByRole('button', { name: fileB.name }).click()
   await page.getByRole('menuitem', { name: 'Versions', exact: true }).press('ArrowRight')
   const manageVersions = page.getByRole('button', { name: /manage versions$/i })
   await expect(manageVersions).toBeVisible()
@@ -205,7 +225,7 @@ test('moving a shared file into a shared version stack leaves only 1 stack card 
     where: { projectId, parentId: rootFolderId, type: 'version_stack' },
   })
 
-  // 2. Create a share link and add both stack AB and file C to it
+  // Create a share link and add both stack AB and file C to it
   const share = await apiCreateShare(project.context.request, projectId, `Test Share ${Date.now()}`)
   await apiAddAssetsToShare(project.context.request, share.id, [stack.id, fileC.id])
 
@@ -214,12 +234,12 @@ test('moving a shared file into a shared version stack leaves only 1 stack card 
   await expect(fileCard(page, fileB.name)).toBeVisible()
   await expect(fileCard(page, fileC.name)).toBeVisible()
 
-  // 3. In project page, drop file C onto stack card (displays file B)
+  // In project page, drop file C onto stack card (displays file B)
   await page.goto(`/projects/${projectId}`)
   await dragCard(page, fileCard(page, fileC.name), fileCard(page, fileB.name))
   await expect(page.getByText('v3', { exact: true })).toBeVisible()
 
-  // 4. Return to public share page: now only 1 card exists (the stack showing file C with v3)
+  // Return to public share page: now only 1 card exists (the stack showing file C with v3)
   await page.goto(`/share/${share.id}`)
   await expect(page.getByText('v3', { exact: true })).toBeVisible()
   await expect(fileCard(page, fileC.name)).toBeVisible()
@@ -234,77 +254,4 @@ test('moving a shared file into a shared version stack leaves only 1 stack card 
 
   const updatedShareRoot = await prisma.asset.findUnique({ where: { id: share.rootFolderId } })
   expect(updatedShareRoot?.fileCount).toBe(1)
-})
-
-test('manage versions dialog constrains card width and truncates long file names without dialog overflow', async ({
-  project,
-  prisma,
-}) => {
-  const { page, projectId, rootFolderId } = project
-
-  const longName =
-    'super-extremely-long-asset-name-for-testing-manage-versions-dialog-card-overflow-issue-that-keeps-expanding-without-truncating-properly.mp4'
-  const fileA = await seedFile(prisma, projectId, rootFolderId, longName)
-  const fileB = await seedFile(prisma, projectId, rootFolderId, `short-${Date.now()}.mp4`)
-
-  await page.goto(`/projects/${projectId}`)
-  await expect(fileCard(page, fileA.name)).toBeVisible()
-  await expect(fileCard(page, fileB.name)).toBeVisible()
-
-  // Create version stack: drag B on A
-  await dragCard(page, fileCard(page, fileB.name), fileCard(page, fileA.name))
-  await expect(page.getByText('v2', { exact: true })).toBeVisible()
-
-  const stack = await prisma.asset.findFirstOrThrow({
-    where: { projectId, parentId: rootFolderId, type: 'version_stack' },
-  })
-
-  // Navigate to file viewer for the stack
-  await page.goto(`/projects/${projectId}/files/${stack.id}`)
-
-  // Open breadcrumb menu and click "Manage versions..."
-  await page.getByRole('button', { name: new RegExp(fileB.name) }).click()
-  await page.getByRole('menuitem', { name: 'Versions', exact: true }).hover()
-  await page.getByRole('button', { name: /manage versions$/i }).click()
-
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-
-  const rowA = dialog.locator('div.group', { hasText: longName })
-  await expect(rowA).toBeVisible()
-
-  // Measure the dialog and version row
-  const metrics = await page.evaluate(() => {
-    const dialogEl = document.querySelector('[role="dialog"]') as HTMLElement | null
-    if (!dialogEl) return null
-    const row = dialogEl.querySelector('div.group') as HTMLElement | null
-    return {
-      dialogScrollWidth: dialogEl.scrollWidth,
-      dialogClientWidth: dialogEl.clientWidth,
-      dialogOffsetWidth: dialogEl.offsetWidth,
-      rowScrollWidth: row?.scrollWidth,
-      rowClientWidth: row?.clientWidth,
-    }
-  })
-
-  expect(metrics).not.toBeNull()
-  // Dialog should not horizontally scroll or overflow
-  expect(metrics!.dialogScrollWidth).toBeLessThanOrEqual(metrics!.dialogClientWidth)
-  // Row clientWidth should be bounded within the dialog
-  expect(metrics!.rowClientWidth).toBeLessThanOrEqual(metrics!.dialogClientWidth)
-  expect(metrics!.rowScrollWidth).toBeLessThanOrEqual(metrics!.rowClientWidth!)
-
-  // Hover over the row and verify the more-options button is visible and within bounds
-  await rowA.hover()
-  const moreButton = rowA.getByRole('button', { name: 'More options' })
-  await expect(moreButton).toBeVisible()
-  const moreBtnBox = await moreButton.boundingBox()
-  const dialogBox = await dialog.boundingBox()
-  expect(moreBtnBox).not.toBeNull()
-  expect(dialogBox).not.toBeNull()
-  expect(moreBtnBox!.x + moreBtnBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width)
-
-  // Click more options button and verify menu opens
-  await moreButton.click()
-  await expect(page.getByRole('menuitem', { name: /remove from stack/i })).toBeVisible()
 })

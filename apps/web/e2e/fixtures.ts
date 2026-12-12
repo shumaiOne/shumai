@@ -114,16 +114,18 @@ export const test = base.extend<{
       const adapter = new PrismaPg(pool)
       const prisma = new PrismaClient({ adapter })
 
-      // Reset database state before the test runs
-      await prisma.$executeRawUnsafe(`
-      DO $$ DECLARE
-          r RECORD;
-      BEGIN
-          FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations') LOOP
-              EXECUTE 'TRUNCATE TABLE ' || quote_ident(r.tablename) || ' CASCADE;';
-          END LOOP;
-      END $$;
-    `)
+      // Reset each table once, even when several foreign keys cascade to it.
+      await prisma.$executeRaw`
+        DO $$
+        BEGIN
+          EXECUTE (
+            SELECT 'TRUNCATE TABLE ' ||
+              string_agg(format('%I.%I', schemaname, tablename), ', ') || ' CASCADE'
+            FROM pg_tables
+            WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'
+          );
+        END $$;
+      `
 
       // Provide the clean prisma instance to the test
       await use(prisma)
@@ -137,7 +139,7 @@ export const test = base.extend<{
   /**
    * Sets up an authenticated team owner through the API (fast, no UI): creates
    * the user, stores the session cookie in the browser context, injects the
-   * persisted auth state, and opens the team page.
+   * persisted auth state, and leaves navigation to the test.
    */
   owner: async ({ browser }, use) => {
     const context = await browser.newContext({
@@ -152,9 +154,7 @@ export const test = base.extend<{
       await injectAuthState(context, user)
       const teamId = await resolveTeamId(context.request)
 
-      // Open the app already logged in on the team page
       const page = await context.newPage()
-      await page.goto(`/teams/${teamId}`)
 
       await use({ page, context, teamId, email, password })
     } finally {

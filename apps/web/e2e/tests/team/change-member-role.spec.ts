@@ -10,8 +10,7 @@ test('owner changes a team member role in the members dialog and permissions upd
   const { page, teamId, context } = owner
   const member = await seedTeamMember(prisma, teamId, 'reviewer', browser, context)
 
-  // Reload so the members dialog fetches the newly seeded member
-  await page.reload()
+  await page.goto(`/teams/${teamId}`)
   const dialog = await openMembersDialog(page)
 
   const memberRow = dialog

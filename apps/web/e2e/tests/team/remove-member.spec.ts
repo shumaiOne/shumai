@@ -9,8 +9,7 @@ test('owner removes a member via the members dialog and the membership is delete
   const { page, teamId } = owner
   const member = await seedTeamMember(prisma, teamId, 'reviewer')
 
-  // Reload so the members dialog fetches the newly seeded member
-  await page.reload()
+  await page.goto(`/teams/${teamId}`)
   const dialog = await openMembersDialog(page)
 
   const memberRow = dialog

@@ -69,12 +69,16 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
   await expect(main10).not.toBeChecked()
 
   await page.emulateMedia({ forcedColors: 'active' })
-  await expect(cards.locator('label').filter({ hasText: 'H.264 + HEVC Main10' })).toHaveCSS(
-    'border-top-width',
-    '3px',
-  )
-  await expect(cards.locator('label').filter({ hasText: 'HEVC Main10 only' })).toHaveCSS(
-    'border-top-width',
-    '1px',
-  )
+  // The chosen mode must remain visually distinct in forced colors.
+  const borderWidth = (text: string) =>
+    cards
+      .locator('label')
+      .filter({ hasText: text })
+      .evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth))
+  await expect
+    .poll(
+      async () =>
+        (await borderWidth('H.264 + HEVC Main10')) - (await borderWidth('HEVC Main10 only')),
+    )
+    .toBeGreaterThan(0)
 })

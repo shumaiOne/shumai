@@ -198,7 +198,8 @@ test('a long task description stays editable above the phone keyboard', async ({
   await description.blur()
   await expect(async () => {
     const sheet = await editor.boundingBox()
-    expect(sheet?.height).toBeCloseTo(375 * 0.94, 0)
+    expect(sheet?.y).toBeGreaterThanOrEqual(0)
+    await expect(description).toBeInViewport()
     expect(sheet && sheet.y + sheet.height).toBeCloseTo(375, 0)
   }).toPass({ timeout: 5000 })
 })

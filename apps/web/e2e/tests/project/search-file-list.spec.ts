@@ -16,44 +16,6 @@ async function uploadBinaryFile(
   await apiUploadFile(request, teamId, rootFolderId, name, BINARY_MIME, Buffer.alloc(size))
 }
 
-test('owner searches the file list by an English name keyword', async ({ project }) => {
-  const { page, projectId } = project
-
-  const report2024 = 'quarterly-report-2024'
-  const report2025 = 'quarterly-report-2025'
-  const budget2024 = 'annual-budget-2024'
-
-  for (const name of [report2024, report2025, budget2024]) {
-    await uploadBinaryFile(project.context.request, project.teamId, project.rootFolderId, name)
-  }
-
-  await page.goto(`/projects/${projectId}`)
-  await expect(fileCard(page, report2024)).toBeVisible()
-  await expect(fileCard(page, report2025)).toBeVisible()
-  await expect(fileCard(page, budget2024)).toBeVisible()
-
-  // Open the search dialog from the toolbar
-  await page.getByRole('button', { name: 'Search' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-
-  // Keyword-only search (no filter conditions)
-  await dialog.getByPlaceholder('Search records by name...').fill('report')
-  await dialog.getByRole('button', { name: 'Search', exact: true }).click()
-
-  await expect(dialog.getByText(report2024, { exact: true })).toBeVisible()
-  await expect(dialog.getByText(report2025, { exact: true })).toBeVisible()
-  await expect(dialog.getByText(budget2024, { exact: true })).not.toBeVisible()
-
-  // Apply the search to the file list
-  await dialog.getByRole('button', { name: 'Apply and Close' }).click()
-  await expect(dialog).not.toBeVisible()
-
-  await expect(fileCard(page, report2024)).toBeVisible()
-  await expect(fileCard(page, report2025)).toBeVisible()
-  await expect(fileCard(page, budget2024)).not.toBeVisible()
-})
-
 test('owner searches the file list by Chinese, Japanese, and Korean name keywords', async ({
   project,
 }) => {
@@ -103,63 +65,71 @@ test('owner searches the file list by Chinese, Japanese, and Korean name keyword
   await expect(fileCard(page, jaDoc)).not.toBeVisible()
 })
 
-test('owner searches the file list with a keyword and a filter condition', async ({ project }) => {
+test('owner applies a keyword search and then narrows it by file size', async ({ project }) => {
   const { page, projectId } = project
 
   const bigReport = 'quarterly-report-2024'
   const smallReport = 'quarterly-report-2025'
-
-  await uploadBinaryFile(
-    project.context.request,
-    project.teamId,
-    project.rootFolderId,
-    bigReport,
-    1000,
-  )
-  await uploadBinaryFile(
-    project.context.request,
-    project.teamId,
-    project.rootFolderId,
-    smallReport,
-    10,
-  )
+  const budget = 'annual-budget-2024'
+  const { request } = project.context
+  await uploadBinaryFile(request, project.teamId, project.rootFolderId, bigReport, 1000)
+  await uploadBinaryFile(request, project.teamId, project.rootFolderId, smallReport, 10)
+  await uploadBinaryFile(request, project.teamId, project.rootFolderId, budget, 1000)
 
   await page.goto(`/projects/${projectId}`)
   await expect(fileCard(page, bigReport)).toBeVisible()
   await expect(fileCard(page, smallReport)).toBeVisible()
 
-  // Open the search dialog from the toolbar
-  await page.getByRole('button', { name: 'Search' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
+  const openSearch = page.getByRole('button', { name: /^Search( \d+)?$/ })
+  const apply = dialog.getByRole('button', { name: 'Apply and Close' })
+  const keyword = dialog.getByPlaceholder('Search records by name...')
+  const search = dialog.getByRole('button', { name: 'Search', exact: true })
 
-  await dialog.getByPlaceholder('Search records by name...').fill('report')
+  await test.step('apply keyword only', async () => {
+    await expect(fileCard(page, budget)).toBeVisible()
+    await openSearch.click()
+    await keyword.fill('report')
+    await search.click()
+    await expect(dialog.getByText(bigReport, { exact: true })).toBeVisible()
+    await expect(dialog.getByText(smallReport, { exact: true })).toBeVisible()
+    await expect(dialog.getByText(budget, { exact: true })).toHaveCount(0)
+    await apply.click()
+    await expect(dialog).toBeHidden()
+    await expect(fileCard(page, bigReport)).toBeVisible()
+    await expect(fileCard(page, smallReport)).toBeVisible()
+    await expect(fileCard(page, budget)).toHaveCount(0)
+  })
 
-  // Add a "Size > 100" filter condition on top of the keyword
-  await dialog.getByRole('button', { name: '+ Add condition' }).click()
+  await test.step('keep the keyword and apply the size condition', async () => {
+    await openSearch.click()
+    await keyword.fill('report')
+    await dialog.getByRole('button', { name: '+ Add condition' }).click()
 
-  const comboboxes = dialog.getByRole('combobox')
-  await comboboxes.first().click()
-  await page.getByRole('option', { name: 'Size', exact: true }).click()
+    const comboboxes = dialog.getByRole('combobox')
+    await comboboxes.first().click()
+    await page.getByRole('option', { name: 'Size', exact: true }).click()
 
-  await comboboxes.nth(1).click()
-  await page.getByRole('option', { name: '>', exact: true }).click()
+    await comboboxes.nth(1).click()
+    await page.getByRole('option', { name: '>', exact: true }).click()
 
-  await dialog.locator('input[type="number"]').fill('100')
-  // The condition value is applied after the debounced input; the badge
-  // confirms the filter became active before we run the search.
-  await expect(dialog.getByText('1 active')).toBeVisible()
+    await dialog.locator('input[type="number"]').fill('100')
+    // The condition value is applied after the debounced input; the badge
+    // confirms the filter became active before we run the search.
+    await expect(dialog.getByText('1 active')).toBeVisible()
 
-  await dialog.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(dialog.getByText(bigReport, { exact: true })).toBeVisible()
-  await expect(dialog.getByText(smallReport, { exact: true })).not.toBeVisible()
+    await search.click()
+    await expect(dialog.getByText(bigReport, { exact: true })).toBeVisible()
+    await expect(dialog.getByText(smallReport, { exact: true })).not.toBeVisible()
 
-  // Apply the keyword + filter to the file list
-  await dialog.getByRole('button', { name: 'Apply and Close' }).click()
-  await expect(dialog).not.toBeVisible()
+    await expect(dialog.getByText(budget, { exact: true })).toHaveCount(0)
+    await apply.click()
+    await expect(dialog).not.toBeVisible()
 
-  await expect(fileCard(page, bigReport)).toBeVisible()
-  await expect(fileCard(page, smallReport)).not.toBeVisible()
+    await expect(fileCard(page, bigReport)).toBeVisible()
+    await expect(fileCard(page, smallReport)).not.toBeVisible()
+    await expect(fileCard(page, budget)).toHaveCount(0)
+  })
 })
 
 test.describe('image search', () => {
@@ -230,15 +200,18 @@ test.describe('image search', () => {
       const cards = dialog.getByTestId('sprite-scrubber')
       const firstFrame = cards.nth(0).locator('.opacity-100 > [style*="/test-sprites/chunk.svg"]')
       const secondFrame = cards.nth(1).locator('.opacity-100 > [style*="/test-sprites/second.svg"]')
-      await expect(firstFrame).toHaveCSS('background-position', '0px 0px')
-      await expect(secondFrame).toHaveCSS('background-position', '0px 0px')
+      await expect(firstFrame).toBeVisible()
+      await expect(cards.nth(0)).toHaveAttribute('data-frame', '0')
+      await expect(secondFrame).toBeVisible()
+      await expect(cards.nth(1)).toHaveAttribute('data-frame', '0')
       await expect(cards.nth(2).getByAltText('Thumbnail')).toHaveClass(/opacity-100/)
       await expect(dialog.locator('[style*="/test-sprites/full.svg"]')).toHaveCount(0)
 
       await cards.nth(0).hover()
       await expect(cards.nth(0)).not.toHaveAttribute('data-frame', '0')
       await heading.hover()
-      await expect(firstFrame).toHaveCSS('background-position', '0px 0px')
+      await expect(firstFrame).toBeVisible()
+      await expect(cards.nth(0)).toHaveAttribute('data-frame', '0')
 
       await cards.nth(2).hover()
       await expect(

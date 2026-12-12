@@ -14,6 +14,7 @@ apps/web/e2e/
 ├── helpers/
 │   ├── auth.ts          # signup / auth-state injection helpers
 │   ├── project.ts       # project creation helpers
+│   ├── media.ts         # seeking and drawing assertions
 │   ├── files.ts         # share link API helpers
 │   ├── team.ts          # team member seeding helpers
 │   └── ui.ts            # common UI flows (signup, login, members dialog)
@@ -25,7 +26,7 @@ apps/web/e2e/
 - `prisma` — auto fixture that truncates all tables before each test. Also the
   direct way to read/write DB state for assertions and seeding.
 - `owner` — an authenticated team owner (seeded through the API), with the session
-  cookie and auth state injected into the browser context, opened on the team page.
+  cookie and auth state injected into the browser context, ready for the test to navigate to its starting page.
 - `project` — `owner` plus a project created through the API (`projectId`,
   `projectName`).
 - `file` — `project` plus a seeded processed file asset in the project root
@@ -98,16 +99,13 @@ apps/web/e2e/
 | Owner adds team member to project with role override and permissions enforce project role | `tests/project/role-override.spec.ts` |
 | Owner deletes a member from project via the members dialog and project access is revoked | `tests/project/remove-member.spec.ts` |
 | Owner drags a file into a folder and a folder into another folder | `tests/project/move-folder-file.spec.ts` |
-| Owner drags a file onto a file to create a version stack | `tests/project/version-stack-create.spec.ts` |
-| Owner drags a file onto a version stack to add a new version | `tests/project/version-stack-add-version.spec.ts` |
+| Owner drags a file onto another file to create a version stack, then adds a third version | `tests/project/version-stack-add-version.spec.ts` |
 | Owner manages version stack: removes version from 3-version stack | `tests/project/version-stack-manage.spec.ts` |
-| Owner removes version from 2-version stack which dissolves into standalone files | `tests/project/version-stack-manage.spec.ts` |
+| Owner opens the menu for a long filename without overflow and removes a version, dissolving the two-version stack | `tests/project/version-stack-manage.spec.ts` |
 | Dissolving a shared version stack renders the remaining standalone file name on the share page | `tests/project/version-stack-manage.spec.ts` |
 | Moving a shared file into a shared version stack leaves only 1 stack card on the share page | `tests/project/version-stack-manage.spec.ts` |
-| Manage versions dialog constrains card width and truncates long file names without dialog overflow | `tests/project/version-stack-manage.spec.ts` |
-| Owner searches the file list by an English name keyword | `tests/project/search-file-list.spec.ts` |
 | Owner searches the file list by Chinese, Japanese, and Korean name keywords | `tests/project/search-file-list.spec.ts` |
-| Owner searches the file list with a keyword and a filter condition | `tests/project/search-file-list.spec.ts` |
+| Owner searches by English keyword, then narrows results by size | `tests/project/search-file-list.spec.ts` |
 | Owner finds similar media and filters the results by type | `tests/project/search-file-list.spec.ts` |
 | Owner previews matched video ranges in both search dialogs | `tests/project/search-file-list.spec.ts` |
 | Owner submits a resized image with filters and can remove the attachment | `tests/project/search-file-list.spec.ts` |
@@ -132,8 +130,7 @@ apps/web/e2e/
 | Upload an audio file, wait for transcode, and create a comment at a non-zero timestamp | `tests/file/audio-timestamp-comment.spec.ts` |
 | Create internal and public comments, verify internal comments are hidden on public share links | `tests/file/internal-comment-and-edit.spec.ts` |
 | Author edits comment text, switches to internal, removes timestamp, and updates attachments | `tests/file/internal-comment-and-edit.spec.ts` |
-| Show a breathing poster preview and "Preparing..." while a video is still transcoding | `tests/file/processing-preview.spec.ts` |
-| Show a preparing circle before the poster is generated | `tests/file/processing-preview.spec.ts` |
+| Show preparing cards both before and after the video poster is available | `tests/file/processing-preview.spec.ts` |
 
 ## Conventions
 
@@ -141,5 +138,5 @@ apps/web/e2e/
 - Seed data via fixtures/API/DB; use the UI only for the flow under test.
 - Each test truncates all tables via the auto `prisma` fixture, so fixtures must
   create their data per-test.
-- App projects run with `workers: 1` because all tests share a single database.
+- App projects run with `workers: 1` because all tests on a runner share one database. CI splits Firefox and WebKit across two isolated runners each, with one job for Chromium.
 - Every new test case MUST be documented in this README.
