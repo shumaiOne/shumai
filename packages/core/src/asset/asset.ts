@@ -595,7 +595,13 @@ export class AssetService {
 
   private async copyCommentRecursive(
     tx: Prisma.TransactionClient,
-    comment: any, // eslint-disable-line @typescript-eslint/no-explicit-any
+    comment: Prisma.AssetCommentGetPayload<{
+      include: { attachments: { include: { asset: true } } }
+    }> & {
+      replies?: Prisma.AssetCommentGetPayload<{
+        include: { attachments: { include: { asset: true } } }
+      }>[]
+    },
     newAssetId: string,
     newReplyToId: string | null,
     projectId: string | null,
@@ -606,6 +612,7 @@ export class AssetService {
     const newComment = await tx.assetComment.create({
       data: {
         ...data,
+        annotation: data.annotation ?? Prisma.DbNull,
         assetId: newAssetId,
         replyToId: newReplyToId,
         creatorId: creatorId || comment.creatorId,
@@ -1148,12 +1155,14 @@ export class AssetService {
     if (info.media) {
       if (info.media.imageTranscodes) {
         for (const t of info.media.imageTranscodes) {
-          t.url = await s3Service.presign(process.env.S3_BUCKET || 'shumai', t.key, 'GET')
+          if (t.key)
+            t.url = await s3Service.presign(process.env.S3_BUCKET || 'shumai', t.key, 'GET')
         }
       }
       if (info.media.videoTranscodes) {
         for (const t of info.media.videoTranscodes) {
-          t.url = await s3Service.presign(process.env.S3_BUCKET || 'shumai', t.key, 'GET')
+          if (t.key)
+            t.url = await s3Service.presign(process.env.S3_BUCKET || 'shumai', t.key, 'GET')
         }
       }
     }
@@ -1377,34 +1386,11 @@ export class AssetService {
 
     const asset = await this.prismaClient.asset.findUnique({
       where: { id: req.id },
-      include: {
-        creator: true,
-        metadataValues: true,
-        target: {
-          include: {
-            creator: true,
-            metadataValues: true,
-            storageKey: true,
-            children: {
-              where: { isDeleted: false },
-              include: { creator: true, metadataValues: true, storageKey: true },
-              take: 3,
-              orderBy: { sortIndex: 'asc' },
-            },
-          },
-        },
-        children: {
-          where: { isDeleted: false },
-          include: { creator: true, metadataValues: true, storageKey: true },
-          take: 3,
-          orderBy: { sortIndex: 'asc' },
-        },
-        storageKey: true,
-      },
+      include: assetInclude,
     })
     if (!asset) throw new Error('Asset not found')
 
-    const infos = await this.toAssetInfos([asset as unknown as AssetWithIncludes])
+    const infos = await this.toAssetInfos([asset])
     return infos[0]
   }
 
@@ -2956,8 +2942,8 @@ export class AssetService {
         latestVersion.status === AssetStatus.restoring ||
         Boolean(latestVersion.storageKey?.isArchived)
 
-      let media = latestVersion.media
-        ? (structuredClone(latestVersion.media) as PrismaJson.MediaInfo)
+      let media: AssetInfo['media'] = latestVersion.media
+        ? structuredClone(latestVersion.media)
         : null
       if (media && media.videoPreview?.key) {
         media.videoPreview.url = await s3Service.presign(
@@ -2991,7 +2977,7 @@ export class AssetService {
             original: null,
             videoTranscodes: [],
             imageTranscodes: [],
-          } as unknown as PrismaJson.MediaInfo
+          }
         }
         media.original = {
           key,
@@ -3000,8 +2986,7 @@ export class AssetService {
         }
       }
 
-      const proxyType = (media?.proxyType || null) as
-        'image' | 'video' | 'audio' | 'pdf' | '3d' | null
+      const proxyType = media?.proxyType ?? null
 
       result.push({
         id: a.id,
@@ -3032,7 +3017,7 @@ export class AssetService {
         sortIndex: a.sortIndex,
         hasAgentsMd: hasAgentMdSet.has(a.id),
         commentsCount: commentCountMap.get(latestVersion.id) ?? 0,
-        media: media as unknown as AssetInfo['media'],
+        media,
         versionStack,
       })
     }

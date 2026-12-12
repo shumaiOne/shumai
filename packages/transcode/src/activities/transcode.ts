@@ -1177,8 +1177,7 @@ export const updateAssetMediaActivity = defineStep(async function updateAssetMed
       id: params.assetId,
       status: { not: AssetStatus.pending_purge },
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    data: { media: params.mediaInfo as any, hasJpegPreview: false },
+    data: { media: params.mediaInfo, hasJpegPreview: false },
   })
   if (count === 0) {
     logger.info(

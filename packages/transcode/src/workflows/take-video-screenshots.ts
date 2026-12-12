@@ -18,7 +18,7 @@ export async function takeVideoScreenshotsWorkflow(task: WorkflowTask): Promise<
     const { asset, key } = await fetchAssetWithKey(task.assetId)
     let targetKey = key
     if (asset?.media) {
-      const mediaInfo = asset.media as unknown as PrismaJson.MediaInfo
+      const mediaInfo = asset.media
       if (mediaInfo.videoTranscodes && mediaInfo.videoTranscodes.length > 0) {
         const sorted = [...mediaInfo.videoTranscodes]
           .filter((t) => t.key)

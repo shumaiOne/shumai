@@ -42,8 +42,8 @@ describe('transcodePdfWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
     updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
-    getMediaInfoActivity: vi.mocked(getMediaInfoActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
+    getMediaInfoActivity: vi.mocked(getMediaInfoActivity, { partial: true, deep: true }),
     generateSpriteActivity: vi.mocked(generateSpriteActivity),
     updateAssetMediaActivity: vi.mocked(updateAssetMediaActivity),
     downloadMediaToTmpActivity: vi.mocked(downloadMediaToTmpActivity),
@@ -95,8 +95,7 @@ describe('transcodePdfWorkflow', () => {
       id: 'asset-pdf',
       storageKey: { key: 'document.pdf' },
       mediaType: 'application/pdf',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.getMediaInfoActivity.mockResolvedValue({
       proxyType: 'pdf',
@@ -113,8 +112,7 @@ describe('transcodePdfWorkflow', () => {
       },
       videoTranscodes: [],
       imageTranscodes: [],
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.generateSpriteActivity.mockResolvedValue({
       sprite: { key: 'sprite.webp', frames: 100, tileX: 10, tileY: 10 },

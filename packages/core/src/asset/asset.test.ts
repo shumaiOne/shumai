@@ -1,6 +1,6 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import { assert, describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { getPrismaTestingHelper, prisma } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { HTTPException } from 'hono/http-exception'
 
 import { AssetType, AssetStatus, Prisma, WorkflowTaskType, WorkflowTaskStatus } from '@shumai/db'
@@ -270,11 +270,12 @@ describe('AssetService', () => {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const verifyAsset = async (id: string, expected: any) => {
+  const verifyAsset = async (
+    id: string,
+    expected: { name?: string; type: AssetType; fileCount: number; size: number },
+  ) => {
     const a = await prisma.asset.findUnique({ where: { id } })
-    expect(a).toBeDefined()
-    if (!a) return
+    assert(a)
 
     if (expected.name !== undefined) expect(a.name).toBe(expected.name)
     expect(a.type).toBe(expected.type)
@@ -2060,8 +2061,7 @@ describe('AssetService', () => {
       },
     })
     expect(peTasks.length).toBe(1)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((peTasks[0].payload as any)?.agent?.userId).toBe(projEditor.id)
+    expect(peTasks[0].payload).toMatchObject({ agent: { userId: projEditor.id } })
   })
 
   it('updates asset order correctly', async () => {
@@ -2286,12 +2286,11 @@ describe('AssetService', () => {
           sizeByte: 123456,
           mediaType: 'video/mp4',
           status: 'processed',
-          media: {
+          media: mediaFixture({
             proxyType: 'video',
             poster: { key: 'poster-key' },
             metadata: { duration: 262 },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2314,12 +2313,11 @@ describe('AssetService', () => {
           sizeByte: 5000,
           mediaType: 'image/png',
           status: 'processed',
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'thumb-key' },
-            metadata: { originalWidth: 100, originalHeight: 80 },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+            metadata: null,
+          }),
         },
       })
 
@@ -2341,13 +2339,12 @@ describe('AssetService', () => {
           sizeByte: 8000,
           mediaType: 'model/gltf-binary',
           status: 'processed',
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             poster: { key: 'poster-key' },
             sprite: { key: 'sprite-key', frames: 100, tileX: 10, tileY: 10 },
             metadata: { originalWidth: 1080, originalHeight: 1080, duration: 4 },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2357,6 +2354,27 @@ describe('AssetService', () => {
       expect(info.preview?.proxyType).toBe('3d')
       expect(info.preview?.duration).toBeUndefined()
       expect(info.preview?.spriteUrl).toBeDefined()
+    })
+
+    it('preserves direct transcode URLs when no storage key is available', async () => {
+      const { project, user } = await setupBasicAssets()
+      const video = await prisma.asset.create({
+        data: {
+          name: 'legacy.mp4',
+          type: AssetType.file,
+          projectId: project.id,
+          creatorId: user.id,
+          status: 'processed',
+          mediaType: 'video/mp4',
+          media: mediaFixture({
+            videoTranscodes: [{ url: 'https://example.test/clip.mp4' }],
+            imageTranscodes: [{ url: 'https://example.test/preview.webp' }],
+          }),
+        },
+      })
+      const { media } = await assetService.getAsset({ assetId: video.id })
+      expect(media?.videoTranscodes?.[0].url).toBe('https://example.test/clip.mp4')
+      expect(media?.imageTranscodes?.[0].url).toBe('https://example.test/preview.webp')
     })
 
     it('converts webp thumbnail to jpeg on demand when hasJpegPreview is false', async () => {
@@ -2373,11 +2391,10 @@ describe('AssetService', () => {
           mediaType: 'image/webp',
           status: 'processed',
           hasJpegPreview: false,
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'shumai/files/1/thumb.webp' },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2413,11 +2430,10 @@ describe('AssetService', () => {
           mediaType: 'image/webp',
           status: 'processed',
           hasJpegPreview: true,
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'shumai/files/2/thumb.webp' },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2446,11 +2462,10 @@ describe('AssetService', () => {
           mediaType: 'image/webp',
           status: 'processed',
           hasJpegPreview: false,
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'shumai/files/3/thumb.webp' },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2481,11 +2496,10 @@ describe('AssetService', () => {
           mediaType: 'image/webp',
           status: 'processed',
           hasJpegPreview: false,
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'shumai/files/4/thumb.webp' },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2513,11 +2527,10 @@ describe('AssetService', () => {
           sizeByte: 5000,
           mediaType: 'image/png',
           status: 'processed',
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'thumb-key' },
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any,
+          }),
         },
       })
 
@@ -2541,8 +2554,7 @@ describe('AssetService', () => {
       expect(info.sizeByte).toBe(5000)
       expect(info.proxyType).toBe('image')
       expect(info.media).toBeDefined()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((info.media as any).thumbnail?.key).toBe('thumb-key')
+      expect(info.media).toMatchObject({ thumbnail: { key: 'thumb-key' } })
     })
 
     it('listChildren includes symlinks by target type', async () => {
@@ -2833,15 +2845,12 @@ describe('AssetService', () => {
       }
 
       // 3. Trigger the purge job
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgePendingAssets()
+      await assetService['purgePendingAssets']()
 
       // 6. Trigger GC job to physically delete files
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgeUnreferencedStorageKeys()
+      await assetService['purgeUnreferencedStorageKeys']()
       // Call it again to process the remaining items (batch size is 100)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgeUnreferencedStorageKeys()
+      await assetService['purgeUnreferencedStorageKeys']()
 
       // 6. Verify S3 deletion was called for EVERY child
       for (let i = 0; i < childCount; i++) {
@@ -2876,12 +2885,10 @@ describe('AssetService', () => {
       })
 
       // 1. Purge the asset record
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgePendingAssets()
+      await assetService['purgePendingAssets']()
 
       // 2. Trigger GC job
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgeUnreferencedStorageKeys()
+      await assetService['purgeUnreferencedStorageKeys']()
 
       // Verify deletePrefix was called with the correct prefix instead of just deleteObject
       expect(s3Service.deletePrefix).toHaveBeenCalledWith(
@@ -2941,8 +2948,7 @@ describe('AssetService', () => {
         },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (assetService as any).purgePendingAssets()
+      await assetService['purgePendingAssets']()
 
       expect(await prisma.asset.findUnique({ where: { id: asset.id } })).toBeNull()
 
@@ -5204,6 +5210,9 @@ describe('AssetService — natural sort by name', () => {
         id: agent.id,
         name: 'AssetBot',
       })
+
+      const renamed = await assetService.updateAssetName({ id: fileInfo.id, name: 'renamed.png' })
+      expect(renamed.agent).toEqual({ id: agent.id, name: 'AssetBot' })
     })
 
     it('rejects if metadata contains invalid keys', async () => {

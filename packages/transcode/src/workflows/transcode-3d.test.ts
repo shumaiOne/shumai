@@ -44,7 +44,7 @@ describe('transcode3dWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
     updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
     start3dRenderActivity: vi.mocked(start3dRenderActivity),
     waitFor3dVideoRenderActivity: vi.mocked(waitFor3dVideoRenderActivity),
     generate3dSpriteActivity: vi.mocked(generate3dSpriteActivity),
@@ -95,9 +95,8 @@ describe('transcode3dWorkflow', () => {
       name: 'robot.glb',
       storageKey: { key: 'files/asset-3d/robot.glb' },
       mediaType: 'model/gltf-binary',
-      sizeByte: BigInt(1024),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+      sizeByte: 1024,
+    })
 
     mockActivities.start3dRenderActivity.mockResolvedValue({
       renderTaskId: 'task_render_1',
@@ -244,9 +243,8 @@ describe('transcode3dWorkflow', () => {
       name: 'corrupt.glb',
       storageKey: { key: 'files/corrupt.glb' },
       mediaType: 'model/gltf-binary',
-      sizeByte: BigInt(512),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+      sizeByte: 512,
+    })
 
     mockActivities.start3dRenderActivity.mockRejectedValue(new Error('Renderer crashed'))
 

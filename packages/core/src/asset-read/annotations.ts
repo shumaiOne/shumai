@@ -1,6 +1,6 @@
 import { degreeToSecond } from '@shumai/core/src/utils/model3d'
 import { prisma } from '@shumai/db'
-import { getShumaiMessage } from '@shumai/dtos'
+import { commentAnnotationsSchema, getShumaiMessage } from '@shumai/dtos'
 import { HTTPException } from 'hono/http-exception'
 import { agentSessionService } from '../agent/session-service'
 
@@ -28,8 +28,7 @@ export async function resolveAnnotationsById(
       })
     }
     const list = comment.annotation
-    const annotations =
-      Array.isArray(list) && list.length > 0 ? (list as PrismaJson.AnnotationList) : null
+    const annotations = Array.isArray(list) && list.length > 0 ? list : null
     return { annotations, timestamp: comment.second }
   }
 
@@ -45,9 +44,8 @@ export async function resolveAnnotationsById(
         message: `Annotation "${annotationId}" belongs to asset "${entryAssetId}", not target asset "${assetId}".`,
       })
     }
-    const list = details?.annotations
-    const annotations =
-      Array.isArray(list) && list.length > 0 ? (list as unknown as PrismaJson.AnnotationList) : null
+    const parsed = commentAnnotationsSchema.safeParse(details?.annotations)
+    const annotations = parsed.success && parsed.data.length ? parsed.data : null
     let timestamp: number | null = null
     if (details?.position?.type === 'time') {
       timestamp = details.position.seconds

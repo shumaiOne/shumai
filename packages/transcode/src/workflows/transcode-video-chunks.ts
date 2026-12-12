@@ -30,7 +30,7 @@ export async function transcodeVideoChunksWorkflow(task: WorkflowTask): Promise<
     let targetKey = payload.videoChunks.assetKey || key
 
     if (!payload.videoChunks.assetKey && asset?.media) {
-      const mediaInfo = asset.media as unknown as PrismaJson.MediaInfo
+      const mediaInfo = asset.media
       if (mediaInfo.videoTranscodes && mediaInfo.videoTranscodes.length > 0) {
         const transcode = mediaInfo.videoTranscodes[0]
         if (transcode?.key) {

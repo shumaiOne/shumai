@@ -183,6 +183,17 @@ export interface UploadStreamParams {
 const SINGLE_PUT_MAX_BYTES = 64 * 1024 * 1024 // 64 MB
 const MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024 // 16 MB
 
+function isAsyncIterable(body: object): body is AsyncIterable<unknown> {
+  return Symbol.asyncIterator in body && typeof body[Symbol.asyncIterator] === 'function'
+}
+
+function toNodeStream(body: unknown): Readable {
+  if (body instanceof Readable) return body
+  if (body && typeof body === 'object' && isAsyncIterable(body))
+    return Readable.from(body, { objectMode: false })
+  throw new TypeError('Unsupported storage body')
+}
+
 export function bodyToWebReadableStream(body: unknown): ReadableStream<Uint8Array> {
   if (!body) {
     throw new Error('NoSuchKey: The specified key returned an empty body.')
@@ -190,19 +201,16 @@ export function bodyToWebReadableStream(body: unknown): ReadableStream<Uint8Arra
   if (
     typeof body === 'object' &&
     'transformToWebStream' in body &&
-    typeof (body as { transformToWebStream: unknown }).transformToWebStream === 'function'
+    typeof body.transformToWebStream === 'function'
   ) {
-    return (
-      body as { transformToWebStream: () => ReadableStream<Uint8Array> }
-    ).transformToWebStream()
+    const stream: unknown = body.transformToWebStream()
+    if (stream instanceof ReadableStream) return stream
+    throw new TypeError('Invalid storage web stream')
   }
-  if (typeof body === 'object' && 'getReader' in body) {
-    return body as ReadableStream<Uint8Array>
-  }
-  // Convert Node.js Readable or AsyncIterable to Web ReadableStream
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const nodeReadable = 'pipe' in (body as any) ? (body as Readable) : Readable.from(body as any)
-  return Readable.toWeb(nodeReadable) as unknown as ReadableStream<Uint8Array>
+  if (body instanceof ReadableStream) return body
+  // Bun's DOM declaration and node:stream/web disagree on BYOB reader overloads.
+  // eslint-disable-next-line no-restricted-syntax -- Node and Bun declare incompatible BYOB overloads for the same byte stream.
+  return Readable.toWeb(toNodeStream(body)) as unknown as ReadableStream<Uint8Array>
 }
 
 export function isS3NotFoundError(err: unknown): boolean {
@@ -234,8 +242,7 @@ export async function writeStreamToLocalFile(
   }
   const tempPath = `${targetPath}.tmp-${ulid()}`
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const nodeStream = Readable.fromWeb(stream as any)
+    const nodeStream = toNodeStream(stream)
     await pipeline(nodeStream, fs.createWriteStream(tempPath))
     await fs.promises.rename(tempPath, targetPath)
   } catch (err) {
@@ -277,14 +284,12 @@ export async function uploadStreamToS3Client(
       return
     }
     // Convert Web ReadableStream to Node stream without buffering into memory
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const nodeStream = Readable.fromWeb(stream as any)
+    const nodeStream = toNodeStream(stream)
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        Body: nodeStream as any,
+        Body: nodeStream,
         ContentLength: contentLength,
         ContentType: contentType,
         // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -499,13 +504,12 @@ export class S3StorageService implements S3Service {
     size: number,
     contentType?: string,
   ): Promise<void> {
-    let payload: string | Uint8Array | Buffer | NodeJS.ReadableStream = ''
+    let payload: string | Uint8Array | Buffer | Readable = ''
     if (body && typeof body === 'object' && 'getReader' in body) {
       // Convert web ReadableStream to Node stream without buffering into memory
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      payload = Readable.fromWeb(body as any)
+      payload = toNodeStream(body)
     } else if (body && typeof body === 'object' && 'pipe' in body) {
-      payload = body as NodeJS.ReadableStream
+      payload = toNodeStream(body)
     } else if (body instanceof ArrayBuffer) {
       payload = Buffer.from(body)
     } else if (typeof body === 'string' || body instanceof Uint8Array || Buffer.isBuffer(body)) {
@@ -516,8 +520,7 @@ export class S3StorageService implements S3Service {
         Bucket: bucket,
         Key: key,
         // AWS SDK v3 PutObjectCommandInput types differ slightly between Node and Web streams
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        Body: payload as any,
+        Body: payload,
         ContentLength: size > 0 ? size : undefined,
         ContentType: contentType,
       }),
@@ -587,7 +590,7 @@ export class S3StorageService implements S3Service {
 
     const writeStream = fs.createWriteStream(filePath)
     try {
-      await pipeline(res.Body as unknown as NodeJS.ReadableStream, writeStream)
+      await pipeline(toNodeStream(res.Body), writeStream)
     } catch (err) {
       if (!writeStream.closed) {
         await new Promise((resolve) => writeStream.once('close', resolve))
@@ -894,7 +897,7 @@ export class LocalStorageService implements S3Service {
       ('pipe' in body || 'getReader' in body || Symbol.asyncIterator in body)
     ) {
       try {
-        await pipeline(body as unknown as NodeJS.ReadableStream, fs.createWriteStream(filePath))
+        await pipeline(toNodeStream(body), fs.createWriteStream(filePath))
       } catch (err) {
         await fs.promises.unlink(filePath).catch(() => {})
         throw err
@@ -926,7 +929,7 @@ export class LocalStorageService implements S3Service {
       const stats = await fs.promises.stat(filePath)
       const nodeStream = fs.createReadStream(filePath)
       return {
-        stream: Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>,
+        stream: bodyToWebReadableStream(nodeStream),
         contentLength: stats.size,
         contentType: Bun.file(filePath).type || 'application/octet-stream',
       }
