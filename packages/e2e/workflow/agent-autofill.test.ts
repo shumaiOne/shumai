@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { initAgentWorkflows } from '@shumai/agent'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { prisma } from '@shumai/db'
@@ -219,8 +220,7 @@ describe('Workflow E2E - agentAutofillMedia', () => {
         type: 'file',
         status: 'uploaded',
         mediaType: 'image/png',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial MediaInfo mock for testing
-        media: { proxyType: 'image' } as any,
+        media: mediaFixture({ proxyType: 'image' }),
         projectId: project.id,
         storageKeyId: storageKey.id,
       },

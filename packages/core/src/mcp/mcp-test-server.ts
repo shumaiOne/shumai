@@ -54,6 +54,7 @@ export async function startTestMcpServer(
   )
   // registerTool has overloads with incompatible zod type resolutions; bind a
   // narrow local signature so tool registration stays type-safe and simple.
+  // eslint-disable-next-line no-restricted-syntax -- The test server and MCP SDK resolve different Zod overloads.
   const registerTool = server.registerTool.bind(server) as unknown as (
     name: string,
     config: { description?: string; inputSchema?: ZodRawShape },

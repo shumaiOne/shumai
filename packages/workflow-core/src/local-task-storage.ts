@@ -2,8 +2,11 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { LocalTaskContext } from './workflow-utils'
 
 // Store AsyncLocalStorage on globalThis to share with workflow-utils.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const globalObj = globalThis as any
+declare global {
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- shared global key
+  var __localTaskStorage: AsyncLocalStorage<LocalTaskContext> | undefined
+}
+const globalObj = globalThis
 if (!globalObj.__localTaskStorage) {
   globalObj.__localTaskStorage = new AsyncLocalStorage<LocalTaskContext>()
 }

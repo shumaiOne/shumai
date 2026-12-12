@@ -14,6 +14,7 @@ import {
   workflowService,
 } from '@shumai/workflow-core'
 import sharp from 'sharp'
+import { embeddingResponse } from '@shumai/core/src/search/embedding-response'
 
 export interface Usage {
   inputTokens: number
@@ -87,22 +88,17 @@ async function callGemmaEmbeddingServer(
     })
   }
 
-  const json = (await response.json()) as {
-    model?: string
-    data?: Array<{ embedding?: number[] }>
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenAI response field
-    usage?: { prompt_tokens?: number }
-  }
-  const embedding = json.data?.[0]?.embedding
-  if (!embedding || !Array.isArray(embedding)) {
+  const result = embeddingResponse.safeParse(await response.json())
+  if (!result.success) {
     throw ApplicationFailure.create({
       message: 'Invalid embedding returned from embedding server',
       nonRetryable: false,
     })
   }
 
+  const json = result.data
   return {
-    embedding,
+    embedding: json.data[0].embedding,
     usage: {
       model: json.model || LOCAL_EMBEDDING_PROVIDER,
       inputTokens: json.usage?.prompt_tokens ?? 0,

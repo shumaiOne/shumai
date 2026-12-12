@@ -77,6 +77,7 @@ export async function openSessionCache(sessionId: string) {
       const writes = commits.map(({ data }) => {
         if (data.version !== 1 || !Array.isArray(data.writes))
           throw new Error('Unsupported session commit format')
+        // eslint-disable-next-line no-restricted-syntax -- Version 1 stores the opaque writes produced by pi-durable, which exports no decoder.
         return data.writes as unknown as StorageWrite[]
       })
       const receipts: Array<{ index: number; seq: Seq }> = []

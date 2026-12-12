@@ -1,3 +1,4 @@
+import { embeddingResponse } from './embedding-response'
 import { createHash } from 'node:crypto'
 import { GoogleGenAI } from '@google/genai'
 import { LruTtlCache } from '@shumai/core/src/cache/lru-ttl-cache'
@@ -98,8 +99,8 @@ export class ImageEmbeddingService {
     })
     if (!response.ok) throw new Error(`Embedding server returned status ${response.status}`)
 
-    const result = (await response.json()) as { data?: { embedding?: number[] }[] }
-    return result.data?.[0]?.embedding
+    const result = embeddingResponse.safeParse(await response.json())
+    return result.success ? result.data.data[0].embedding : undefined
   }
 }
 

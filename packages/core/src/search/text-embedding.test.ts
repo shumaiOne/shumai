@@ -31,6 +31,7 @@ describe('TextEmbeddingService', () => {
   afterEach(() => {
     process.env = originalEnv
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('throws an error if text is empty or whitespace', async () => {
@@ -206,6 +207,18 @@ describe('TextEmbeddingService', () => {
       'http://custom-host:9379/v1/embeddings',
       expect.anything(),
     )
+  })
+
+  it('rejects malformed vectors without caching the response', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: [{ embedding: [1, 'two'] }] }))
+      .mockResolvedValueOnce(Response.json({ data: [{ embedding: [1, 2] }] }))
+    vi.stubGlobal('fetch', fetchMock)
+    const generate = () =>
+      service.generateEmbedding('vector test', { provider: 'gemma-embedding-2-openai' })
+    await expect(generate()).rejects.toThrow('Invalid embedding')
+    await expect(generate()).resolves.toMatchObject({ embedding: [1, 2] })
   })
 
   it('throws descriptive error when Gemma server returns non-ok status', async () => {

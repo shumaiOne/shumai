@@ -36,30 +36,63 @@ vi.mock('../activities/agent', async () => {
 describe('Agent Chat Workflow', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mockActivities holds mock functions cast to expected types
-  let mockActivities: any
+  const mockActivities = {
+    updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getCommentActivity: vi.mocked(agentActivities.getCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    createCommentActivity: vi.mocked(agentActivities.createCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAssetActivity: vi.mocked(agentActivities.getAssetActivity, { partial: true, deep: true }),
+    initializeAgentSessionActivity: vi.mocked(agentActivities.initializeAgentSessionActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAgentChatContextActivity: vi.mocked(agentActivities.getAgentChatContextActivity, {
+      partial: true,
+      deep: true,
+    }),
+    agentChatActivity: vi.mocked(agentActivities.agentChatActivity, { partial: true, deep: true }),
+    updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity, {
+      partial: true,
+      deep: true,
+    }),
+    deleteCommentActivity: vi.mocked(agentActivities.deleteCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAssetPathHierarchyActivity: vi.mocked(agentActivities.getAssetPathHierarchyActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAssetPathContextActivity: vi.mocked(agentActivities.getAssetPathContextActivity, {
+      partial: true,
+      deep: true,
+    }),
+    generateSessionNameActivity: vi.mocked(agentActivities.generateSessionNameActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getUserTeamInfoActivity: vi.mocked(agentActivities.getUserTeamInfoActivity, {
+      partial: true,
+      deep: true,
+    }),
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()
 
-    mockActivities = {
-      updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity),
-      getCommentActivity: vi.mocked(agentActivities.getCommentActivity),
-      createCommentActivity: vi.mocked(agentActivities.createCommentActivity),
-      getAssetActivity: vi.mocked(agentActivities.getAssetActivity),
-      initializeAgentSessionActivity: vi.mocked(agentActivities.initializeAgentSessionActivity),
-      getAgentChatContextActivity: vi.mocked(agentActivities.getAgentChatContextActivity),
-      agentChatActivity: vi.mocked(agentActivities.agentChatActivity),
-      updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity),
-      updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity),
-      deleteCommentActivity: vi.mocked(agentActivities.deleteCommentActivity),
-      getAssetPathHierarchyActivity: vi.mocked(agentActivities.getAssetPathHierarchyActivity),
-      getAssetPathContextActivity: vi.mocked(agentActivities.getAssetPathContextActivity),
-      generateSessionNameActivity: vi.mocked(agentActivities.generateSessionNameActivity),
-      getUserTeamInfoActivity: vi.mocked(agentActivities.getUserTeamInfoActivity),
-    }
-
-    mockActivities.updateTaskStatusActivity.mockResolvedValue({})
+    mockActivities.updateTaskStatusActivity.mockResolvedValue(undefined)
     mockActivities.createCommentActivity.mockResolvedValue({ id: 'comment-placeholder-id' })
     mockActivities.generateSessionNameActivity.mockResolvedValue(undefined)
     mockActivities.getUserTeamInfoActivity.mockResolvedValue({ name: 'Test User', role: 'owner' })
@@ -332,8 +365,7 @@ describe('Agent Chat Workflow', () => {
       mediaType: 'video/mp4',
       media: {
         duration: 10,
-        height: 1080,
-        width: 1920,
+        metadata: { originalHeight: 1080, originalWidth: 1920 },
       },
     })
 

@@ -297,7 +297,7 @@ export async function synchronizeCommentContext(params: {
       ...(annotation
         ? {
             annotation: true,
-            annotations: c.annotation as unknown as ShumaiMessageContext['annotations'],
+            annotations: c.annotation?.map((item) => ({ ...item })),
           }
         : {}),
       ...(attachedFiles.length > 0 ? { attachedFiles } : {}),

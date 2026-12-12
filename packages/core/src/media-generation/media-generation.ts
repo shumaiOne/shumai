@@ -47,6 +47,15 @@ export interface BuiltinMediaProviderDef {
   curatedModels: CuratedModelItem[]
 }
 
+// Older providers can return mimeType instead of mediaType.
+function generatedMediaType(file: { mediaType?: string }, fallback: string) {
+  return (
+    file.mediaType ||
+    ('mimeType' in file && typeof file.mimeType === 'string' && file.mimeType) ||
+    fallback
+  )
+}
+
 export const BUILTIN_MEDIA_PROVIDERS: Record<string, BuiltinMediaProviderDef> = {
   openai: {
     provider: 'openai',
@@ -660,65 +669,35 @@ export class MediaGenerationService {
   getImageModel(provider: string, modelId: string, apiKey: string) {
     switch (provider) {
       case 'openai':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createOpenAI({ apiKey }).image(modelId as any)
+        return createOpenAI({ apiKey }).image(modelId)
       case 'google':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createGoogleGenerativeAI({ apiKey }).image(modelId as any)
+        return createGoogleGenerativeAI({ apiKey }).image(modelId)
       case 'google-vertex':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createGoogleVertex({ apiKey }).image(modelId as any)
+        return createGoogleVertex({ apiKey }).image(modelId)
       case 'xai':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createXai({ apiKey }).image(modelId as any)
+        return createXai({ apiKey }).image(modelId)
       case 'fal':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createFal({ apiKey }).image(modelId as any)
+        return createFal({ apiKey }).image(modelId)
       case 'replicate':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createReplicate({ apiToken: apiKey }).image(modelId as any)
+        return createReplicate({ apiToken: apiKey }).image(modelId)
       case 'black-forest-labs':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createBlackForestLabs({ apiKey }).image(modelId as any)
+        return createBlackForestLabs({ apiKey }).image(modelId)
       case 'togetherai':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createTogetherAI({ apiKey }).image(modelId as any)
+        return createTogetherAI({ apiKey }).image(modelId)
       case 'fireworks':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createFireworks({ apiKey }).image(modelId as any)
+        return createFireworks({ apiKey }).image(modelId)
       case 'deepinfra':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createDeepInfra({ apiKey }).image(modelId as any)
+        return createDeepInfra({ apiKey }).image(modelId)
       case 'luma':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createLuma({ apiKey }).image(modelId as any)
+        return createLuma({ apiKey }).image(modelId)
       case 'amazon-bedrock':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createAmazonBedrock({ apiKey }).image(modelId as any)
+        return createAmazonBedrock({ apiKey }).image(modelId)
       case 'bytedance':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createByteDance({ apiKey }).image(modelId as any)
+        return createByteDance({ apiKey }).image(modelId)
       case 'prodia':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createProdia({ apiKey }).image(modelId as any)
+        return createProdia({ apiKey }).image(modelId)
       case 'azure':
-        // AI SDK provider image method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createAzure({ apiKey }).image(modelId as any)
+        return createAzure({ apiKey }).image(modelId)
       default:
         throw new Error(`Unsupported image provider: "${provider}"`)
     }
@@ -727,49 +706,27 @@ export class MediaGenerationService {
   getVideoModel(provider: string, modelId: string, apiKey: string) {
     switch (provider) {
       case 'google':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createGoogleGenerativeAI({ apiKey }).video(modelId as any)
+        return createGoogleGenerativeAI({ apiKey }).video(modelId)
       case 'google-vertex':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createGoogleVertex({ apiKey }).video(modelId as any)
+        return createGoogleVertex({ apiKey }).video(modelId)
       case 'xai':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createXai({ apiKey }).video(modelId as any)
+        return createXai({ apiKey }).video(modelId)
       case 'fal':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createFal({ apiKey }).video(modelId as any)
+        return createFal({ apiKey }).video(modelId)
       case 'replicate':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createReplicate({ apiToken: apiKey }).video(modelId as any)
+        return createReplicate({ apiToken: apiKey }).video(modelId)
       case 'black-forest-labs':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createBlackForestLabs({ apiKey }).video(modelId as any)
+        return createBlackForestLabs({ apiKey }).video(modelId)
       case 'klingai':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createKlingAI({ apiKey }).video(modelId as any)
+        return createKlingAI({ apiKey }).video(modelId)
       case 'alibaba':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createAlibaba({ apiKey }).video(modelId as any)
+        return createAlibaba({ apiKey }).video(modelId)
       case 'bytedance':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createByteDance({ apiKey }).video(modelId as any)
+        return createByteDance({ apiKey }).video(modelId)
       case 'minimax':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createMiniMax({ apiKey }).video(modelId as any)
+        return createMiniMax({ apiKey }).video(modelId)
       case 'prodia':
-        // AI SDK provider video method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return createProdia({ apiKey }).video(modelId as any)
+        return createProdia({ apiKey }).video(modelId)
       default:
         throw new Error(`Unsupported video provider: "${provider}"`)
     }
@@ -789,7 +746,7 @@ export class MediaGenerationService {
         text: params.prompt,
         images: params.images || [],
         mask: params.mask,
-      } as unknown as GenerateImageOptions['prompt']
+      }
     }
 
     const { image, warnings } = await aiGenerateImage({
@@ -809,8 +766,7 @@ export class MediaGenerationService {
       throw new Error('No image binary data returned by provider')
     }
 
-    const imageInfo = image as unknown as { mediaType?: string; mimeType?: string }
-    const mimeType = imageInfo.mediaType || imageInfo.mimeType || 'image/png'
+    const mimeType = generatedMediaType(image, 'image/png')
 
     return {
       buffer,
@@ -839,20 +795,20 @@ export class MediaGenerationService {
       promptPayload = {
         text: params.prompt || '',
         image: params.image,
-      } as unknown as GenerateVideoOptions['prompt']
+      }
     } else if (params.mode === 'first_last_frame') {
       const frames: NonNullable<GenerateVideoOptions['frameImages']> = []
       if (params.firstFrame) {
         frames.push({
           image: params.firstFrame,
           frameType: 'first_frame',
-        } as unknown as NonNullable<GenerateVideoOptions['frameImages']>[number])
+        })
       }
       if (params.lastFrame) {
         frames.push({
           image: params.lastFrame,
           frameType: 'last_frame',
-        } as unknown as NonNullable<GenerateVideoOptions['frameImages']>[number])
+        })
       }
       if (frames.length > 0) {
         frameImages = frames
@@ -862,7 +818,7 @@ export class MediaGenerationService {
       params.inputReferences &&
       params.inputReferences.length > 0
     ) {
-      inputReferences = params.inputReferences as unknown as GenerateVideoOptions['inputReferences']
+      inputReferences = params.inputReferences
     }
 
     const { video, warnings } = await aiGenerateVideo({
@@ -887,8 +843,7 @@ export class MediaGenerationService {
       throw new Error('No video binary data returned by provider')
     }
 
-    const videoInfo = video as unknown as { mediaType?: string; mimeType?: string }
-    const mimeType = videoInfo.mediaType || videoInfo.mimeType || 'video/mp4'
+    const mimeType = generatedMediaType(video, 'video/mp4')
 
     return {
       buffer,
@@ -903,9 +858,7 @@ export class MediaGenerationService {
     warnings?: unknown
   }> {
     const google = createGoogleGenerativeAI({ apiKey: params.apiKey })
-    // AI SDK provider interactions method is typed with literal unions, while Shumai supports dynamic model IDs from team configuration
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const model = google.interactions(params.modelId as any)
+    const model = google.interactions(params.modelId)
 
     const content: Array<
       | { type: 'text'; text: string }

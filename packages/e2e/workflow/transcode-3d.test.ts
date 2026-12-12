@@ -1,3 +1,4 @@
+import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -14,8 +15,7 @@ const fixturesDir = path.resolve(currentDir, '../fixtures')
 describe('Workflow E2E - 3D Asset Transcode', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let mockTurntableServer: any = null
+  let mockTurntableServer: ReturnType<typeof Bun.serve> | null = null
 
   beforeAll(async () => {
     process.env.S3_BUCKET = 'shumai-e2e-test-bucket-3d'
@@ -169,12 +169,9 @@ describe('Workflow E2E - 3D Asset Transcode', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      videoPreview?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('3d')
     expect(mediaInfo.videoPreview?.key).toBe('projects/e2e/turntable.mp4')

@@ -1,3 +1,4 @@
+import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -122,13 +123,9 @@ describe('Workflow E2E - Real Gotenberg Transcode', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      pdfTranscode?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-      frames?: number
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
     expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')
@@ -203,13 +200,9 @@ describe('Workflow E2E - Real Gotenberg Transcode', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      pdfTranscode?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-      frames?: number
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
     expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')
@@ -284,13 +277,9 @@ describe('Workflow E2E - Real Gotenberg Transcode', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      pdfTranscode?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-      frames?: number
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
     expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')

@@ -1,3 +1,4 @@
+import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus, AssetType } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -367,20 +368,17 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
     // Verify media info contains videoTranscodes, poster, sprite, and duration details
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      duration: number
-      videoTranscodes: { key: string }[]
-      poster: unknown
-      sprite: unknown
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('video')
     expect(mediaInfo.duration).toBeCloseTo(1.0, 1)
     expect(mediaInfo.videoTranscodes).toBeDefined()
     expect(mediaInfo.videoTranscodes.length).toBeGreaterThan(0)
-    expect(mediaInfo.poster).toBeDefined()
-    expect(mediaInfo.sprite).toBeDefined()
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
+    assert.isDefined(mediaInfo.poster)
+    assert.isDefined(mediaInfo.sprite)
   }, 50000)
 
   it('should run transcodeMedia workflow for an audio asset successfully', async () => {
@@ -450,14 +448,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      videoTranscodes: { key: string }[]
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('audio')
     expect(mediaInfo.videoTranscodes).toBeDefined()
     expect(mediaInfo.videoTranscodes.length).toBeGreaterThan(0)
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
     // Audio proxy key should end with -audio-proxy.mp4
     expect(mediaInfo.videoTranscodes[0].key).toContain('-audio-proxy.mp4')
   }, 50000)
@@ -541,7 +539,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
 
     const mediaInfo = updatedAsset?.media as PrismaJson.MediaInfo
     expect(mediaInfo.isHls).toBe(true)
-    expect(mediaInfo.hls).toBeDefined()
+    assert.isDefined(mediaInfo.hls)
     expect(mediaInfo.hls?.key).toBe('projects/e2e/hls/master.m3u8')
     expect(mediaInfo.hls?.resolutions).toBeDefined()
     expect(mediaInfo.hls?.resolutions?.length).toBeGreaterThan(0)
@@ -705,18 +703,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      metadata: { videoStreamIndex: number }
-      poster: { key: string }
-      sprite: { key: string }
-      videoTranscodes: { key: string }[]
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo.proxyType).toBe('video')
-    expect(mediaInfo.metadata.videoStreamIndex).toBe(0)
+    expect(mediaInfo.metadata?.videoStreamIndex).toBe(0)
 
     // Verify poster is Green (not Red attached pic)
-    expect(mediaInfo.poster?.key).toBeDefined()
+    assert.isDefined(mediaInfo.poster)
     const posterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.poster.key,
@@ -728,6 +722,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
 
     // Verify MP4 proxy is Green
     expect(mediaInfo.videoTranscodes.length).toBeGreaterThan(0)
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
     const videoObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.videoTranscodes[0].key,
@@ -738,7 +733,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     expect(videoColor.b).toBeLessThan(50)
 
     // Verify sprite sheet exists
-    expect(mediaInfo.sprite?.key).toBeDefined()
+    assert.isDefined(mediaInfo.sprite)
     await s3Service.headObject('shumai-e2e-test-bucket-transcode', mediaInfo.sprite.key)
   }, 60000)
 
@@ -855,16 +850,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      metadata: { videoStreamIndex: number }
-      poster: { key: string }
-      videoTranscodes: { key: string }[]
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo.proxyType).toBe('video')
     // Stream 1 (Blue, 2000k) should be selected over Stream 0 (Red, 200k)
-    expect(mediaInfo.metadata.videoStreamIndex).toBe(1)
+    expect(mediaInfo.metadata?.videoStreamIndex).toBe(1)
 
+    assert.isDefined(mediaInfo.poster)
     const posterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.poster.key,
@@ -874,6 +867,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     expect(posterColor.r).toBeLessThan(50)
     expect(posterColor.g).toBeLessThan(50)
 
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
     const videoObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.videoTranscodes[0].key,
@@ -997,16 +991,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      metadata: { videoStreamIndex: number }
-      poster: { key: string }
-      videoTranscodes: { key: string }[]
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo.proxyType).toBe('video')
     // Stream 0 (Yellow, default: 1) should win over Stream 1 (Blue, 10x higher bitrate but default: 0)
-    expect(mediaInfo.metadata.videoStreamIndex).toBe(0)
+    expect(mediaInfo.metadata?.videoStreamIndex).toBe(0)
 
+    assert.isDefined(mediaInfo.poster)
     const posterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.poster.key,
@@ -1016,6 +1008,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     expect(posterColor.g).toBeGreaterThan(100)
     expect(posterColor.b).toBeLessThan(50)
 
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
     const videoObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.videoTranscodes[0].key,
@@ -1115,16 +1108,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      poster?: unknown
-      sprite?: unknown
-      videoTranscodes: { key: string }[]
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo.proxyType).toBe('audio')
     expect(mediaInfo.poster).toBeUndefined()
     expect(mediaInfo.sprite).toBeUndefined()
     expect(mediaInfo.videoTranscodes.length).toBeGreaterThan(0)
+    assert.isDefined(mediaInfo.videoTranscodes[0].key)
     expect(mediaInfo.videoTranscodes[0].key).toContain('-audio-proxy.mp4')
     await s3Service.headObject('shumai-e2e-test-bucket-transcode', mediaInfo.videoTranscodes[0].key)
   }, 60000)
@@ -1273,17 +1264,14 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      metadata: { videoStreamIndex: number }
-      poster: { key: string }
-      isHls: boolean
-      hls: { key: string; resolutions: { resolution: string }[] }
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo.proxyType).toBe('video')
     // Stream 2 (Blue, 1500k) should be selected
-    expect(mediaInfo.metadata.videoStreamIndex).toBe(2)
+    expect(mediaInfo.metadata?.videoStreamIndex).toBe(2)
 
+    assert.isDefined(mediaInfo.poster)
     const posterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.poster.key,
@@ -1294,6 +1282,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     expect(posterColor.g).toBeLessThan(50)
 
     expect(mediaInfo.isHls).toBe(true)
+    assert.isDefined(mediaInfo.hls)
     const masterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
       mediaInfo.hls.key,
