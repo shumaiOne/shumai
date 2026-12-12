@@ -3,6 +3,26 @@ title: "Changelog"
 description: "Recent updates, new features, and improvements in Shumai"
 ---
 
+<Update label="v0.7.4" description="December 12, 2026">
+
+### Added
+
+- **video**: Choose H.264, HEVC Main10, or both for new high bit-depth review copies under **Team Settings → Video Transcoding → 10-bit video proxies**. Main10 reduces banding in SDR footage and preserves HDR10 and HLG. When both copies are available, the player selects a compatible format automatically.
+- **video**: Preview timestamped comments beneath the seek bar and select one to jump to its frame and see its markup. Nearby comments share a marker, and the comments panel can remember your preferred sort by timecode or creation date.
+- **kanban**: Change a task's status from the task window with the new **Status** field, which also works on phones. The task moves to the end of the new column, the same as dropping it on that column on the board. Users who cannot change the status see it read-only.
+
+### Fixed
+
+- **security**: Security improvements.
+- **settings**: Fix Settings and the Team Dashboard on phones, where the section menu filled the whole screen and tapping a section showed nothing. On small screens the sections now appear as a row of tabs you can swipe through, with the section content below.
+- **navigation**: Fix the phone menu staying open when you tap the page you are already on.
+
+### Changed
+
+- **kanban**: On phones, tasks open in a bottom sheet with Details, Comments, and Activity tabs. Switch tabs without losing edits or comment drafts. The sheet fills the space above the keyboard so you can keep editing and scrolling the task description.
+
+</Update>
+
 <Update label="v0.7.3" description="December 6, 2026">
 
 ### Added

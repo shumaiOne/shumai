@@ -1,6 +1,6 @@
 {
   "name": "@shumai/premiere-uxp",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "private": true,
   "type": "commonjs",
   "scripts": {
