@@ -15,20 +15,8 @@ describe('LongTextField Component', () => {
     type: 'longText' as const,
   }
 
-  it('renders collapsed placeholder with fixed 2-row height and whitespace-pre-wrap', () => {
-    render(<LongTextField value="Line 1\nLine 2\nLine 3" config={dummyConfig} onSave={vi.fn()} />)
-    const collapsed = screen.getByTestId('long-text-placeholder')
-    expect(collapsed).toBeTruthy()
-    expect(collapsed.title).toBe('Click to edit')
-    expect(collapsed.className).toContain('h-[48px]')
-    expect(collapsed.className).toContain('line-clamp-2')
-    expect(collapsed.className).toContain('whitespace-pre-wrap')
-  })
-
-  it('renders Empty state inside 2-row container when value is empty', () => {
+  it('shows Empty for a missing value', () => {
     render(<LongTextField value="" config={dummyConfig} onSave={vi.fn()} />)
-    const collapsed = screen.getByTestId('long-text-placeholder')
-    expect(collapsed.className).toContain('h-[48px]')
     expect(screen.getByText('Empty')).toBeTruthy()
   })
 
@@ -36,6 +24,8 @@ describe('LongTextField Component', () => {
     const text = 'Line 1\nLine 2\nLine 3'
     render(<LongTextField value={text} config={dummyConfig} onSave={vi.fn()} />)
     const collapsed = screen.getByTestId('long-text-placeholder')
+    expect(collapsed.title).toBe('Click to edit')
+    expect(collapsed.textContent).toBe(text)
     fireEvent.click(collapsed)
 
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
@@ -43,7 +33,6 @@ describe('LongTextField Component', () => {
     expect(textarea.value).toBe(text)
     expect(textarea.selectionStart).toBe(text.length)
     expect(textarea.selectionEnd).toBe(text.length)
-    expect(collapsed.className).toContain('invisible')
   })
 
   it('saves updated content on blur', () => {

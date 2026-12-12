@@ -208,7 +208,7 @@ describe('FileBrowserContextMenu', () => {
     expect(screen.queryByText(/Manage versions|管理版本/i)).toBeNull()
   })
 
-  it('renders Copy submenu trigger for regular file item with aligned gap-2 and w-52 menu width', () => {
+  it('opens the Copy submenu for a single file', () => {
     renderWithMenu(fileItem)
 
     fireEvent.contextMenu(screen.getByTestId('context-trigger'))
@@ -216,10 +216,7 @@ describe('FileBrowserContextMenu', () => {
     const copyOption = screen.getByText(/^Copy$|^复制$/i)
     expect(copyOption).toBeTruthy()
 
-    const trigger = copyOption.closest('[data-slot="context-menu-sub-trigger"]')
-    expect(trigger?.className).toContain('gap-2')
-
-    const menuContent = copyOption.closest('[data-slot="context-menu-content"]')
-    expect(menuContent?.className).toContain('w-52')
+    fireEvent.click(copyOption)
+    expect(screen.getByRole('menuitem', { name: /^(Name|名称)$/i })).toBeTruthy()
   })
 })

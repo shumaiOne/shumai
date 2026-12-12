@@ -91,12 +91,8 @@ describe('FileViewerLeftSidebar', () => {
 
     const links = container.querySelectorAll('[data-testid="carousel-link"]')
     expect(links.length).toBe(3)
-    // Active item (file-2) has w-[62px] h-[62px] opacity-100 class
-    expect(links[1].className).toContain('w-[62px]')
-    expect(links[1].className).toContain('opacity-100')
-    // Inactive items have w-[52px] h-[52px] opacity-60 class
-    expect(links[0].className).toContain('w-[52px]')
-    expect(links[0].className).toContain('opacity-60')
+    expect(links[1].className).not.toBe(links[0].className)
+    expect(links[2].className).toBe(links[0].className)
   })
 
   it('uses behavior auto and block center on initial mount', () => {

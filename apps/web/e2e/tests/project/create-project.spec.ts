@@ -21,6 +21,7 @@ test.afterAll(async () => {
 
 test('owner should create a project with a cover image', async ({ owner, prisma }) => {
   const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}`)
   const projectName = `My Project ${Date.now()}`
 
   // Open the create project dialog

@@ -117,7 +117,7 @@ describe('FileBrowserToolbar - Plus Button', () => {
     onSortChange: vi.fn(),
   }
 
-  it('renders plus button with hidden md:inline-flex and triggers actions from dropdown', async () => {
+  it('triggers actions from the Add dropdown', async () => {
     const onNewFolder = vi.fn()
     const onUploadFile = vi.fn()
     const onUploadFolder = vi.fn()
@@ -135,8 +135,6 @@ describe('FileBrowserToolbar - Plus Button', () => {
 
     const addButton = screen.getByRole('button', { name: /Add/i })
     expect(addButton).toBeDefined()
-    expect(addButton.className).toContain('hidden')
-    expect(addButton.className).toContain('md:inline-flex')
 
     // Click plus button to open dropdown menu
     fireEvent.pointerDown(addButton, { button: 0, ctrlKey: false })

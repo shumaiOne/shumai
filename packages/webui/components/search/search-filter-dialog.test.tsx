@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { AssetInfo } from '@shumai/dtos'
+import type { AssetInfo, SearchCondition } from '@shumai/dtos'
+import { m } from '@/ui/paraglide/messages.js'
 import { SearchFilterDialog } from './search-filter-dialog'
 
 vi.mock('@dnd-kit/react', () => ({
@@ -105,7 +106,45 @@ describe('SearchFilterDialog', () => {
     expect(screen.getByText(/Ready to search|准备搜索/i)).toBeTruthy()
   })
 
-  it('renders search results in a responsive grid using FileCard and FolderCard without checkboxes or action menus', async () => {
+  it('keeps an unfinished date filter out of keyword previews and applied results', async () => {
+    const keyword: SearchCondition = { field: 'name', operator: 'contains', value: 'report' }
+    mockSearchPost.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [] }) })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SearchFilterDialog {...defaultProps} initialConditions={[keyword]} />
+      </QueryClientProvider>,
+    )
+
+    await screen.findByText(m.no_records_matched())
+    fireEvent.click(screen.getByRole('button', { name: m.add_condition() }))
+    expect(screen.getByText(m.field_created_at())).toBeTruthy()
+    expect(mockSearchPost).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: m.apply_and_close() }))
+    expect(defaultProps.onApply).toHaveBeenCalledWith([keyword])
+  })
+
+  it('previews zero, false and operators that need no value without a keyword', async () => {
+    const filters: SearchCondition[] = [
+      { field: 'sizeByte', operator: 'eq', value: 0 },
+      { field: 'isArchived', operator: 'eq', value: false },
+      { field: 'createdAt', operator: 'isEmpty', value: '' },
+      { field: 'updatedAt', operator: 'isNotEmpty', value: '' },
+    ]
+    mockSearchPost.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [] }) })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SearchFilterDialog {...defaultProps} initialConditions={filters} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() =>
+      expect(mockSearchPost).toHaveBeenCalledWith(
+        expect.objectContaining({ json: expect.objectContaining({ conditions: filters }) }),
+      ),
+    )
+  })
+
+  it('renders search results using FileCard and FolderCard without checkboxes or action menus', async () => {
     const mockFile: AssetInfo = {
       id: 'file-101',
       name: 'video_clip.mp4',
@@ -157,11 +196,8 @@ describe('SearchFilterDialog', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /more/i })).toBeNull()
 
-    // Grid container is present
     const fileCard = screen.getByText('video_clip.mp4').closest('[data-testid="file-card"]')
     expect(fileCard).toBeTruthy()
-    const gridContainer = fileCard?.parentElement
-    expect(gridContainer?.className).toContain('grid')
   })
 
   it('single-clicking a file opens detail page in a new tab seeking to startTime without closing dialog', async () => {

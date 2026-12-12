@@ -3211,61 +3211,38 @@ describe('AssetService — natural sort by name', () => {
     return { root }
   }
 
-  it('sorts files with numeric suffixes in natural order (asc)', async () => {
-    // Insert in non-natural lexicographic order to prove the collation does the work
-    const { root } = await setupNaturalSortAssets(['file10', 'file2', 'file20', 'file1'])
-
+  it.each([
+    {
+      order: 'asc' as const,
+      names: ['file10', 'file2', 'file20', 'file1'],
+      expected: ['file1', 'file2', 'file10', 'file20'],
+    },
+    {
+      order: 'desc' as const,
+      names: ['file10', 'file2', 'file20', 'file1'],
+      expected: ['file20', 'file10', 'file2', 'file1'],
+    },
+    {
+      order: 'asc' as const,
+      names: ['asset 100', 'asset 9', 'asset 10', 'asset 2'],
+      expected: ['asset 2', 'asset 9', 'asset 10', 'asset 100'],
+    },
+    {
+      order: 'asc' as const,
+      names: ['banana', 'apple', 'cherry', 'apricot'],
+      expected: ['apple', 'apricot', 'banana', 'cherry'],
+    },
+  ])('sorts $names by name ($order)', async ({ names, order, expected }) => {
+    const { root } = await setupNaturalSortAssets(names)
     const result = await assetService.listChildren({
       assetId: root.id,
       assetType: AssetType.file,
       sort: 'name',
-      order: 'asc',
+      order,
       first: 20,
     })
 
-    expect(result.data.map((a) => a.name)).toEqual(['file1', 'file2', 'file10', 'file20'])
-  })
-
-  it('sorts files with numeric suffixes in natural order (desc)', async () => {
-    const { root } = await setupNaturalSortAssets(['file10', 'file2', 'file20', 'file1'])
-
-    const result = await assetService.listChildren({
-      assetId: root.id,
-      assetType: AssetType.file,
-      sort: 'name',
-      order: 'desc',
-      first: 20,
-    })
-
-    expect(result.data.map((a) => a.name)).toEqual(['file20', 'file10', 'file2', 'file1'])
-  })
-
-  it('sorts mixed alpha-numeric names correctly', async () => {
-    const { root } = await setupNaturalSortAssets(['asset 100', 'asset 9', 'asset 10', 'asset 2'])
-
-    const result = await assetService.listChildren({
-      assetId: root.id,
-      assetType: AssetType.file,
-      sort: 'name',
-      order: 'asc',
-      first: 20,
-    })
-
-    expect(result.data.map((a) => a.name)).toEqual(['asset 2', 'asset 9', 'asset 10', 'asset 100'])
-  })
-
-  it('does not regress lexicographic ordering for purely alphabetical names', async () => {
-    const { root } = await setupNaturalSortAssets(['banana', 'apple', 'cherry', 'apricot'])
-
-    const result = await assetService.listChildren({
-      assetId: root.id,
-      assetType: AssetType.file,
-      sort: 'name',
-      order: 'asc',
-      first: 20,
-    })
-
-    expect(result.data.map((a) => a.name)).toEqual(['apple', 'apricot', 'banana', 'cherry'])
+    expect(result.data.map((a) => a.name)).toEqual(expected)
   })
 
   describe('getDownloadLinks', () => {

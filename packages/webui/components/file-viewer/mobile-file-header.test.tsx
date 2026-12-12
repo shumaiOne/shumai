@@ -98,7 +98,12 @@ describe('MobileFileHeader', () => {
       />,
     )
 
-    expect(screen.getByText('v2')).toBeDefined()
+    fireEvent.pointerDown(screen.getByRole('button', { name: /v2.mp4/ }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(screen.getByText('v1.mp4'))
+    expect(onSelectVersion).toHaveBeenCalledWith('v-1')
   })
 
   it('shows action buttons in three-dot menu', () => {
@@ -117,7 +122,11 @@ describe('MobileFileHeader', () => {
 
     const menuBtn = screen.getByLabelText(/More options/i)
     expect(menuBtn).toBeDefined()
-    fireEvent.click(menuBtn)
+    fireEvent.pointerDown(menuBtn, { button: 0, ctrlKey: false })
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
+    expect(onRename).toHaveBeenCalledOnce()
+    expect(onDelete).not.toHaveBeenCalled()
   })
 
   it('displays 480p instead of 360p for 480p video transcode in download menu', () => {

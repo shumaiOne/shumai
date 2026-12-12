@@ -5,10 +5,7 @@ import { fileCard } from '../../helpers/files'
 // state we set up directly in the database.
 test.use({ fileOptions: { mediaType: 'binary' } })
 
-test('shows the poster preview and "Preparing..." while a video is still transcoding', async ({
-  file,
-  prisma,
-}) => {
+test('shows preparing cards with and without a video poster', async ({ file, prisma }) => {
   const { page, projectId, fileId, fileName } = file
 
   // Simulate a video that is mid-transcode: the poster/sprite preview already exists, but the
@@ -45,38 +42,29 @@ test('shows the poster preview and "Preparing..." while a video is still transco
     },
   })
 
-  await page.goto(`/projects/${projectId}`)
-
-  const card = fileCard(page, fileName)
-  await expect(card).toBeVisible()
-
-  // The preview (poster thumbnail used as the sprite scrubber base) is rendered instead of a
-  // blank placeholder, and its opacity breathes while transcoding is in progress.
-  await expect(card.locator('img[alt="Thumbnail"]')).toBeVisible()
-  await expect(card.getByTestId('file-card-preview-media')).toHaveClass(/animate-pulse/)
-
-  // The creator row is replaced by a "Preparing..." label while transcoding.
-  await expect(card.getByText(/Preparing|准备中/i)).toBeVisible()
-
-  // The duration badge is hidden until the asset is ready.
-  await expect(card.getByText('00:10')).toHaveCount(0)
-})
-
-test('shows a preparing circle before the poster is generated', async ({ file, prisma }) => {
-  const { page, projectId, fileId, fileName } = file
-
-  // Simulate an asset whose upload finished but whose poster does not exist yet.
-  await prisma.asset.update({
-    where: { id: fileId },
-    data: { status: 'processing', mediaType: 'video/mp4' },
+  const pending = await prisma.asset.create({
+    data: {
+      parentId: file.rootFolderId,
+      projectId,
+      name: 'waiting-for-poster.mp4',
+      type: 'file',
+      status: 'processing',
+      mediaType: 'video/mp4',
+    },
   })
 
   await page.goto(`/projects/${projectId}`)
 
-  const card = fileCard(page, fileName)
-  await expect(card).toBeVisible()
+  await test.step('show a poster without a duration until processing finishes', async () => {
+    const card = fileCard(page, fileName)
+    await expect(card.locator('img[alt="Thumbnail"]')).toBeVisible()
+    await expect(card.getByText(/Preparing|准备中/i)).toBeVisible()
+    await expect(card.getByText('00:10')).toHaveCount(0)
+  })
 
-  // A size-breathing circle stands in until the poster is available, with a "Preparing..." label.
-  await expect(card.getByTestId('file-card-preparing-circle')).toBeVisible()
-  await expect(card.getByText(/Preparing|准备中/i)).toBeVisible()
+  await test.step('show a placeholder while the poster is pending', async () => {
+    const card = fileCard(page, pending.name)
+    await expect(card.getByTestId('file-card-preparing-circle')).toBeVisible()
+    await expect(card.getByText(/Preparing|准备中/i)).toBeVisible()
+  })
 })

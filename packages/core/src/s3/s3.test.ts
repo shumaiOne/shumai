@@ -30,7 +30,7 @@ vi.mock('@aws-sdk/client-s3', async (importOriginal) => {
   return {
     ...actual,
     S3Client: class {
-      constructor(params: unknown) {
+      constructor(readonly params: unknown) {
         s3ClientConstructorSpy(params)
       }
       send = s3SendSpy
@@ -1123,7 +1123,10 @@ describe('S3Service implementations', () => {
 
       vi.resetModules()
       const { s3Service } = await import('./s3')
-      expect(s3Service).toBeDefined()
+      await s3Service.presign('bucket', 'key', 'GET')
+      expect(getSignedUrlSpy.mock.lastCall?.[0]).toMatchObject({
+        params: { endpoint: 'http://localhost:3900' },
+      })
     })
   })
 

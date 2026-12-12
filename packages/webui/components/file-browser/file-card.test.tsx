@@ -153,19 +153,6 @@ describe('FileCard', () => {
     expect(screen.getByText('v2')).toBeTruthy()
   })
 
-  it('applies line-clamp-2 and h-[2lh] to creation info paragraph', () => {
-    const itemWithCreator: AssetInfo = {
-      ...fileItem,
-      creator: { id: 'u1', name: 'Alice' },
-    } as AssetInfo
-
-    renderComponent({ item: itemWithCreator })
-
-    const creatorParagraph = screen.getByText(/Alice/i)
-    expect(creatorParagraph.className).toContain('line-clamp-2')
-    expect(creatorParagraph.className).toContain('h-[2lh]')
-  })
-
   it('does not show tooltip on hover when creator text is not truncated', () => {
     vi.useFakeTimers()
     const itemWithCreator: AssetInfo = {
@@ -224,17 +211,9 @@ describe('FileCard', () => {
 
     renderComponent({ item: itemWithComments })
 
-    const wrapper = screen.getByTestId('file-card-preview-badges')
-    expect(wrapper.className).toContain('absolute')
-    expect(wrapper.className).toContain('bottom-1')
-    expect(wrapper.className).toContain('left-1')
-    expect(wrapper.className).toContain('pointer-events-none')
-
     const commentsBadge = screen.getByTestId('file-card-comments-count')
     expect(commentsBadge.textContent).toContain('5')
-    expect(commentsBadge.className).toContain('bg-black/60')
-    expect(commentsBadge.className).toContain('text-white')
-    expect(commentsBadge.className).toContain('tabular-nums')
+    expect(screen.getByTestId('file-card-preview-badges').contains(commentsBadge)).toBe(true)
   })
 
   it('does not render comments count badge when commentsCount is 0 or undefined', () => {

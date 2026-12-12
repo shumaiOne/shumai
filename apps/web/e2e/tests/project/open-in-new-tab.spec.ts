@@ -6,7 +6,7 @@ test('project cards open in a new tab with middle-click and modifier-click', asy
   project,
 }) => {
   const { page, context, teamId, projectId, projectName } = project
-  await page.reload()
+  await page.goto(`/teams/${teamId}`)
   const projectLink = page.getByRole('link', { name: projectName, exact: true })
 
   const [middleClickTab] = await Promise.all([

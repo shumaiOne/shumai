@@ -8,6 +8,7 @@ test('owner invites a member via invite link and the invitee joins', async ({
   prisma,
 }) => {
   const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}`)
 
   // 1. Open the team members dialog and generate an invite link
   const dialog = await openMembersDialog(page)

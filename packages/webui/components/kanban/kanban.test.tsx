@@ -36,6 +36,8 @@ import type { KanbanTaskAssetInfo } from '@shumai/dtos'
 import { client } from '@/ui/api/client'
 
 const mockUseDraggable = vi.fn()
+const mockDroppable = vi.fn()
+let finishDrag: (event: unknown) => void
 
 // Mock @dnd-kit/react
 vi.mock('@dnd-kit/react', () => ({
@@ -46,15 +48,24 @@ vi.mock('@dnd-kit/react', () => ({
       isDragging: false,
     }
   },
-  useDroppable: () => ({
-    ref: vi.fn(),
-    isDropTarget: false,
-  }),
+  useDroppable: (options: unknown) => {
+    mockDroppable(options)
+    return { ref: vi.fn(), isDropTarget: false }
+  },
   useDragOperation: () => ({
     source: null,
     target: null,
   }),
-  DragDropProvider: ({ children }: { children?: React.ReactNode }) => children,
+  DragDropProvider: ({
+    children,
+    onDragEnd,
+  }: {
+    children: React.ReactNode
+    onDragEnd: (event: unknown) => void
+  }) => {
+    finishDrag = onDragEnd
+    return children
+  },
   PointerSensor: {
     configure: () => ({}),
   },
@@ -225,17 +236,13 @@ describe('Kanban UI Unit & Component Tests', () => {
       expect(onClick).toHaveBeenCalledWith(mockManualTask)
     })
 
-    it('renders agent task card with Agent Task label in orange style and standard card border', () => {
+    it('identifies an agent task on its card', () => {
       const onClick = vi.fn()
-      const { container } = render(<KanbanCard task={mockAgenticTask} onClick={onClick} />)
+      render(<KanbanCard task={mockAgenticTask} onClick={onClick} />)
 
       expect(screen.getByText('Autonomous Agent Task')).toBeDefined()
       const agentBadge = screen.getByText(/^Agent Task$|^智能体任务$/i)
       expect(agentBadge).toBeDefined()
-      expect(agentBadge.parentElement?.className).toContain('text-orange-600')
-      // Verify card container uses standard border, not purple border highlight
-      const card = container.querySelector('.border-border\\/80')
-      expect(card).toBeDefined()
     })
 
     it('renders three-dot delete action for task creator, reporter, or owner and triggers onDelete', () => {
@@ -518,20 +525,15 @@ describe('Kanban UI Unit & Component Tests', () => {
 
       // Verify row classes for 2x image height (h-18) vs standard file height (h-9)
       const previewImg = screen.getByAltText('preview.png')
-      const imageRow = previewImg.closest('.group\\/att')
-      expect(imageRow?.className).toContain('h-18')
-
       const pdfText = screen.getByText('specs.pdf')
-      const pdfRow = pdfText.closest('.group\\/att')
-      expect(pdfRow?.className).toContain('h-9')
 
       // Click image attachment row opens preview dialog
-      fireEvent.click(imageRow!)
+      fireEvent.click(previewImg)
       expect(screen.getAllByAltText('preview.png').length).toBeGreaterThanOrEqual(2)
 
       // Click PDF attachment row
       const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
-      fireEvent.click(pdfRow!)
+      fireEvent.click(pdfText)
       expect(windowOpenSpy).toHaveBeenCalledWith(
         'https://example.com/specs.pdf',
         '_blank',
@@ -559,52 +561,7 @@ describe('Kanban UI Unit & Component Tests', () => {
   })
 
   describe('KanbanBoard component with mixed cache entries', () => {
-    it('renders board and safely handles query cache with non-infinite task queries', async () => {
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      })
-
-      // Seed non-infinite task queries (like comments, events, dependency tasks) that do not have .pages
-      queryClient.setQueryData(['teams', 'team-1', 'kanban', 'tasks', 't-1', 'comments'], {
-        data: [{ id: 'c-1', body: 'Comment' }],
-      })
-      queryClient.setQueryData(['teams', 'team-1', 'kanban', 'tasks', 't-1', 'events'], {
-        data: [{ id: 'e-1', type: 'CREATED' }],
-      })
-      queryClient.setQueryData(['teams', 'team-1', 'kanban', 'tasks', 'all'], {
-        data: [{ id: 't-1', title: 'Task 1' }],
-      })
-
-      // Mock tasks $get endpoint
-      const mockGet = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          data: [],
-          pageInfo: { total: 0, hasNextPage: false },
-        }),
-      })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.tasks.$get as any) = mockGet
-
-      const onTaskClick = vi.fn()
-      const onCreateTaskInColumn = vi.fn()
-
-      render(
-        <QueryClientProvider client={queryClient}>
-          <KanbanBoard
-            teamId="team-1"
-            selectedGoalId={null}
-            scope="team"
-            onTaskClick={onTaskClick}
-            onCreateTaskInColumn={onCreateTaskInColumn}
-          />
-        </QueryClientProvider>,
-      )
-
-      expect(screen.getByText(/To Do|待办/i)).toBeDefined()
-    })
-
-    it('renders reorder drop zones for drag-and-drop ordering', () => {
+    it('registers before and after targets for reordering, including the last card', () => {
       const mockTask: KanbanTaskInfo = {
         id: 'task-1',
         title: 'Reorderable Task',
@@ -632,32 +589,43 @@ describe('Kanban UI Unit & Component Tests', () => {
         updatedAt: '2026-08-20T00:00:00.000Z',
       }
 
-      const { container } = render(<KanbanCard task={mockTask} onClick={vi.fn()} />)
-      // Verify wrapper contains the task title and relative positioning for indicator lines
-      expect(screen.getByText('Reorderable Task')).toBeDefined()
-      expect(container.querySelector('.relative')).toBeDefined()
+      const { rerender } = render(<KanbanCard task={mockTask} disabled={false} onClick={vi.fn()} />)
+      for (const position of ['before', 'after']) {
+        expect(mockDroppable).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: { type: 'reorder', position, task: mockTask },
+            disabled: false,
+          }),
+        )
+      }
+      mockDroppable.mockClear()
+      rerender(<KanbanCard task={mockTask} disabled={false} onClick={vi.fn()} isLast />)
+      expect(mockDroppable).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { type: 'reorder', position: 'after', task: mockTask },
+          disabled: false,
+        }),
+      )
     })
 
-    it('renders board with proper permissions and handles task update mutation', async () => {
-      const mockPatch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ id: 'task-1', status: KanbanTaskStatus.IN_PROGRESS }),
-      })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.tasks[':taskId'].$patch as any) = mockPatch
-
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      })
-      const mockGet = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          data: [],
-          pageInfo: { total: 0, hasNextPage: false },
-        }),
-      })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.tasks.$get as any) = mockGet
+    it('moves a task after the last card without modifying non-paged task queries', async () => {
+      const tasks = client.api.teams[':teamId'].kanban.tasks
+      const patch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+      tasks[':taskId'].$patch = patch
+      tasks.$get = vi
+        .fn()
+        .mockResolvedValue({ ok: true, json: async () => ({ data: [], pageInfo: { total: 0 } }) })
+      const queryClient = new QueryClient()
+      const prefix = ['teams', 'team-1', 'kanban', 'tasks']
+      const comments = [...prefix, 'task-1', 'comments']
+      const notes = { data: [{ id: 'c-1', body: 'Comment' }] }
+      queryClient.setQueryData(comments, notes)
+      const task = { id: 'task-1', status: KanbanTaskStatus.TODO }
+      const last = { id: 'task-2', status: KanbanTaskStatus.IN_PROGRESS, sortIndex: 'a0' }
+      const from = [...prefix, { status: task.status }]
+      const to = [...prefix, { status: last.status }]
+      queryClient.setQueryData(from, { pages: [{ data: [task], pageInfo: { total: 1 } }] })
+      queryClient.setQueryData(to, { pages: [{ data: [last], pageInfo: { total: 1 } }] })
 
       render(
         <QueryClientProvider client={queryClient}>
@@ -672,7 +640,35 @@ describe('Kanban UI Unit & Component Tests', () => {
           />
         </QueryClientProvider>,
       )
-      expect(screen.getByText(/To Do|待办/i)).toBeDefined()
+      expect(screen.getByText(/To Do|待办/i)).toBeTruthy()
+      finishDrag({
+        operation: {
+          source: { data: { type: 'kanban_task', task } },
+          target: { data: { type: 'reorder', position: 'after', task: last } },
+        },
+      })
+      await waitFor(() =>
+        expect(patch).toHaveBeenCalledWith({
+          param: { teamId: 'team-1', taskId: task.id },
+          json: expect.objectContaining({
+            fromStatus: task.status,
+            status: last.status,
+            afterIndex: last.sortIndex,
+          }),
+        }),
+      )
+      expect(queryClient.getQueryData(from)).toMatchObject({
+        pages: [{ data: [], pageInfo: { total: 0 } }],
+      })
+      expect(queryClient.getQueryData(to)).toMatchObject({
+        pages: [
+          {
+            data: [last, { id: task.id, status: last.status }],
+            pageInfo: { total: 2 },
+          },
+        ],
+      })
+      expect(queryClient.getQueryData(comments)).toEqual(notes)
     })
   })
 
@@ -873,23 +869,12 @@ describe('Kanban UI Unit & Component Tests', () => {
         },
       ]
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.goals.$get as any) = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ data: mockGoals }),
-      })
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].members.$get as any) = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => [],
-      })
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].agents.$get as any) = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => [],
-      })
+      const team = client.api.teams[':teamId']
+      team.kanban.goals.$get = vi
+        .fn()
+        .mockResolvedValue({ ok: true, json: async () => ({ data: mockGoals }) })
+      const create = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+      team.kanban.tasks.$post = create
 
       render(
         <KanbanCreateTaskDialog
@@ -901,9 +886,22 @@ describe('Kanban UI Unit & Component Tests', () => {
         { wrapper: createWrapper() },
       )
 
-      await waitFor(() => {
-        expect(screen.getByText(/Create Task|创建任务/i)).toBeDefined()
-      })
+      const goal = screen.getAllByRole('combobox').find((element) => element.textContent === 'None')
+      if (!goal) throw new Error('Expected the goal to default to None')
+      fireEvent.keyDown(goal, { key: 'ArrowDown', code: 'ArrowDown' })
+      await screen.findByRole('option', { name: 'Alpha Goal' })
+      expect(screen.queryByRole('option', { name: 'Unassigned' })).toBeNull()
+      fireEvent.click(screen.getByRole('option', { name: 'None' }))
+      const title = screen.getByLabelText(m.task_title())
+      fireEvent.change(title, { target: { value: 'Review' } })
+      fireEvent.submit(title.closest('form')!)
+      await waitFor(() =>
+        expect(create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            json: expect.objectContaining({ title: 'Review', goalId: undefined }),
+          }),
+        ),
+      )
     })
   })
 
@@ -979,8 +977,8 @@ describe('Kanban UI Unit & Component Tests', () => {
     })
   })
 
-  describe('Kanban UI Alignment & DnD Improvements', () => {
-    it('TaskEventTimeline: renders timeline line and circles with aligned center positioning', () => {
+  describe('TaskEventTimeline', () => {
+    it('shows who created the task', () => {
       const mockEvents = [
         {
           id: 'ev-1',
@@ -994,60 +992,11 @@ describe('Kanban UI Unit & Component Tests', () => {
         },
       ]
 
-      const { container } = render(
-        <TaskEventTimeline teamId="team-1" taskId="t-1" initialEvents={mockEvents} />,
-        { wrapper: createWrapper() },
-      )
-
-      // Container has pl-5 and before:left-[4px] before:w-[2px]
-      const timelineContainer = container.querySelector('.pl-5')
-      expect(timelineContainer).toBeDefined()
-      expect(timelineContainer?.className).toContain('before:left-[4px]')
-      expect(timelineContainer?.className).toContain('before:w-[2px]')
-
-      // Circle node has -left-5 top-[3px] w-2.5 h-2.5
-      const circleNode = container.querySelector('.-left-5')
-      expect(circleNode).toBeDefined()
-      expect(circleNode?.className).toContain('top-[3px]')
-      expect(circleNode?.className).toContain('w-2.5')
-    })
-
-    it('KanbanCard: expands bottom drop zone when isLast is true', () => {
-      const mockTask: KanbanTaskInfo = {
-        id: 'task-last',
-        title: 'Last Task',
-        isAgentTask: false,
-        status: KanbanTaskStatus.TODO,
-        priority: KanbanTaskPriority.MEDIUM,
-        startDate: null,
-        dueDate: null,
-        startedAt: null,
-        completedAt: null,
-        teamId: 'team-1',
-        projectId: null,
-        creator: { id: 'u-1', name: 'Alice' },
-        reporter: null,
-        assignee: null,
-        goal: null,
-        targetFolderId: null,
-        latestStatusEvent: null,
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: '2026-08-20T00:00:00.000Z',
-        updatedAt: '2026-08-20T00:00:00.000Z',
-      }
-
-      const { container, rerender } = render(
-        <KanbanCard task={mockTask} onClick={vi.fn()} isLast={false} />,
-      )
-      // When isLast is false, uses standard h-1/2 without -bottom-6
-      expect(container.querySelector('.-bottom-6')).toBeNull()
-
-      // When isLast is true, expands drop area with -bottom-6
-      rerender(<KanbanCard task={mockTask} onClick={vi.fn()} isLast={true} />)
-      expect(container.querySelector('.-bottom-6')).toBeDefined()
+      render(<TaskEventTimeline teamId="team-1" taskId="t-1" initialEvents={mockEvents} />, {
+        wrapper: createWrapper(),
+      })
+      expect(screen.getByText('Alice')).toBeTruthy()
+      expect(screen.getByText('Created task')).toBeTruthy()
     })
   })
 })

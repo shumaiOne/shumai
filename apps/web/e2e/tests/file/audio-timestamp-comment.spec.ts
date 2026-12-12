@@ -1,3 +1,4 @@
+import { seekToCommentTime } from '../../helpers/media'
 import { expect, test } from '../../fixtures'
 
 test.use({ fileOptions: { mediaType: 'audio' } })
@@ -19,16 +20,7 @@ test('upload an audio file, create a comment at a non-zero timestamp', async ({ 
 
   await page.goto(`/projects/${projectId}/files/${fileId}`)
 
-  // Wait for audio/video media element to be visible
-  const mediaEl = page.locator('audio, video').first()
-  await expect(mediaEl).toBeVisible({ timeout: 30_000 })
-
-  // Seek media element to non-zero timestamp (e.g. 1 second)
-  await page.evaluate(() => {
-    const el = document.querySelector('audio, video') as HTMLMediaElement | null
-    if (el) el.currentTime = 1
-  })
-  await page.waitForTimeout(500)
+  await seekToCommentTime(page.locator('audio, video').first())
 
   // Type comment text and send
   const input = page.locator('[contenteditable="true"]').first()

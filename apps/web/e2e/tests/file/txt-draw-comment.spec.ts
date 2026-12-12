@@ -1,3 +1,4 @@
+import { drawAnnotation, expectAnnotation } from '../../helpers/media'
 import { expect, test } from '../../fixtures'
 
 test.use({ fileOptions: { mediaType: 'text' } })
@@ -26,25 +27,7 @@ test('upload a txt file, create a comment with draw', async ({ file, prisma }) =
     },
   )
 
-  // Toggle drawing mode
-  const drawToggleBtn = page.getByTitle('Toggle Annotation')
-  await expect(drawToggleBtn).toBeVisible()
-  await drawToggleBtn.click()
-
-  // Perform drawing gesture on canvas overlay
-  const canvas = page.locator('.konvajs-content canvas').first()
-  await expect(canvas).toBeVisible()
-  const box = await canvas.boundingBox()
-  if (box) {
-    const startX = box.x + box.width * 0.3
-    const startY = box.y + box.height * 0.3
-    const endX = box.x + box.width * 0.6
-    const endY = box.y + box.height * 0.6
-    await page.mouse.move(startX, startY)
-    await page.mouse.down()
-    await page.mouse.move(endX, endY, { steps: 5 })
-    await page.mouse.up()
-  }
+  await drawAnnotation(page)
 
   // Type comment text and send
   const input = page.locator('[contenteditable="true"]').first()
@@ -62,7 +45,7 @@ test('upload a txt file, create a comment with draw', async ({ file, prisma }) =
         where: { assetId: fileId, message: commentText },
       })
     })
-    .not.toBeNull()
+    .toMatchObject({ annotation: expect.arrayContaining([expect.anything()]) })
 
   // Reload page and click comment in right sidebar
   await page.reload()
@@ -71,5 +54,5 @@ test('upload a txt file, create a comment with draw', async ({ file, prisma }) =
   await commentCard.click()
 
   // Verify draw annotation is rendered on canvas
-  await expect(page.locator('.konvajs-content canvas').first()).toBeVisible()
+  await expectAnnotation(page.locator('.konvajs-content canvas'))
 })
