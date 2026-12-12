@@ -166,49 +166,31 @@ test.describe('Uploader Resilience E2E Tests', () => {
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0)
   })
 
-  test('halts immediately without retrying on 500 Internal Server Error', async ({ page }) => {
-    let signAttempts = 0
-    await page.route('**/api/teams/**/upload/sign', (route) => {
-      signAttempts++
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Internal Server Error' }),
+  for (const [status, message] of [
+    [500, 'Internal Server Error'],
+    [403, 'Forbidden'],
+  ] as const) {
+    test(`halts immediately without retrying on ${status} ${message}`, async ({ page }) => {
+      let signAttempts = 0
+      await page.route('**/api/teams/**/upload/sign', (route) => {
+        signAttempts++
+        route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: JSON.stringify({ message }),
+        })
       })
-    })
 
-    await page.goto('/?view=uploader')
-    await page.getByTestId('start-upload-btn').click()
+      await page.goto('/?view=uploader')
+      await page.getByTestId('start-upload-btn').click()
 
-    // Must fail immediately with error toast
-    await expect(page.getByTestId('upload-status')).toHaveText('failed', { timeout: 5_000 })
-    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible({
-      timeout: 5_000,
-    })
-    // 0 retries (attempt count must be 1)
-    expect(signAttempts).toBe(1)
-  })
-
-  test('halts immediately without retrying on 403 Forbidden', async ({ page }) => {
-    let signAttempts = 0
-    await page.route('**/api/teams/**/upload/sign', (route) => {
-      signAttempts++
-      route.fulfill({
-        status: 403,
-        contentType: 'application/json',
-        body: JSON.stringify({ message: 'Forbidden' }),
+      // Must fail immediately with error toast
+      await expect(page.getByTestId('upload-status')).toHaveText('failed', { timeout: 5_000 })
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible({
+        timeout: 5_000,
       })
+      // 0 retries (attempt count must be 1)
+      expect(signAttempts).toBe(1)
     })
-
-    await page.goto('/?view=uploader')
-    await page.getByTestId('start-upload-btn').click()
-
-    // Must fail immediately with error toast
-    await expect(page.getByTestId('upload-status')).toHaveText('failed', { timeout: 5_000 })
-    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible({
-      timeout: 5_000,
-    })
-    // 0 retries (attempt count must be 1)
-    expect(signAttempts).toBe(1)
-  })
+  }
 })

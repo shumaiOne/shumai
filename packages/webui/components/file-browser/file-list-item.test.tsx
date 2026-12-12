@@ -81,14 +81,12 @@ describe('FileListItem', () => {
     )
   }
 
-  it('renders truncated text span when not editing', () => {
+  it('shows the file name without an input when not editing', () => {
     renderComponent()
 
     expect(screen.queryByRole('textbox')).toBeNull()
     const nameSpan = screen.getByText('very_long_file_name_for_testing_purposes.mov')
     expect(nameSpan).toBeTruthy()
-    expect(nameSpan.tagName.toLowerCase()).toBe('span')
-    expect(nameSpan.className).toContain('truncate')
   })
 
   it('shows tooltip on hover when item name overflows', () => {

@@ -145,22 +145,6 @@ describe('BreadcrumbNav component', () => {
     expect(container.querySelector('.lucide-bot')).toBeNull()
   })
 
-  it('renders file actions dropdown trigger button and opens on click', () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <BreadcrumbNav
-          {...baseProps}
-          fileId="file-1"
-          currentAsset={{ id: 'file-1', name: 'sample.mov', type: 'file', version: 1 }}
-          allowDownload={true}
-        />
-      </QueryClientProvider>,
-    )
-
-    const triggerButton = screen.getByRole('button', { name: 'sample.mov' })
-    expect(triggerButton).toBeDefined()
-  })
-
   it('displays 480p instead of 360p for 480p video transcode in download menu', () => {
     render(
       <QueryClientProvider client={queryClient}>
@@ -186,6 +170,7 @@ describe('BreadcrumbNav component', () => {
 
     const triggerButton = screen.getByRole('button', { name: 'sample.mov' })
     fireEvent.pointerDown(triggerButton, { button: 0, ctrlKey: false })
+    expect(screen.getByRole('menu')).toBeTruthy()
 
     const downloadSubTrigger = screen.getByText('Download')
     fireEvent.click(downloadSubTrigger)

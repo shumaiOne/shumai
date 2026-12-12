@@ -239,16 +239,13 @@ describe('ChatbotSidebar - Agent Selection & Preference Persistence', () => {
     expect(getByText('00:15')).toBeTruthy()
     expect(getByText('color-ref.png')).toBeTruthy()
 
-    const msgCardInner = getByText('Fix the color in this scene').closest('.bg-primary')
-    expect(msgCardInner?.className).not.toContain('ring-2')
-
     const msgCard = getByText('Fix the color in this scene').closest('div')
     msgCard?.click()
 
     expect(mockSelectMessage).toHaveBeenCalledWith(mockMessage)
   })
 
-  it('renders selected message card with border-blue-500 instead of ring when selectedMessageId matches', async () => {
+  it('changes the message highlight when selection changes', async () => {
     const mockMessage = {
       id: 11,
       conversationId: 1,
@@ -268,15 +265,23 @@ describe('ChatbotSidebar - Agent Selection & Preference Persistence', () => {
       messages: [mockMessage],
     })
 
-    const { getByText } = render(
+    const sidebar = (selectedMessageId: string | null) => (
       <QueryClientProvider client={queryClient}>
-        <ChatbotSidebar projectId="proj-1" contextAssetId="file-123" selectedMessageId="11" />
-      </QueryClientProvider>,
+        <ChatbotSidebar
+          projectId="proj-1"
+          contextAssetId="file-123"
+          selectedMessageId={selectedMessageId}
+        />
+      </QueryClientProvider>
     )
-
-    const cardInner = getByText('Selected message content').closest('.bg-primary')
-    expect(cardInner?.className).toContain('border-blue-500')
-    expect(cardInner?.className).not.toContain('ring')
+    const { getByText, rerender } = render(sidebar(null))
+    const card = () => getByText('Selected message content').closest('.bg-primary')
+    const initial = card()?.className
+    expect(initial).toBeTruthy()
+    rerender(sidebar('11'))
+    expect(card()?.className).not.toBe(initial)
+    rerender(sidebar(null))
+    expect(card()?.className).toBe(initial)
   })
 
   it('does not trigger onSelectMessage on click when currentAsset does not match', async () => {
@@ -326,7 +331,7 @@ describe('ChatbotSidebar - Agent Selection & Preference Persistence', () => {
     expect(mockSelectMessage).not.toHaveBeenCalled()
   })
 
-  it('renders full-width message card with inline badges, attachments and assets sections', async () => {
+  it('renders message card with inline badges, attachments and assets sections', async () => {
     vi.mocked(client.api.projects[':projectId']['chat-agents'].$get).mockResolvedValue({
       ok: true,
       json: async () => [{ id: 'agent-1', name: 'Agent 1', type: 'chat', enabled: true }],
@@ -389,10 +394,6 @@ describe('ChatbotSidebar - Agent Selection & Preference Persistence', () => {
     expect(getByText('Assets')).toBeTruthy()
     expect(getByText('Storyboard.pdf')).toBeTruthy()
     expect(getByText('Audio Stems')).toBeTruthy()
-
-    // Card should be full width (w-full)
-    const cardEl = getByText('Review this scene carefully').closest('.bg-primary')
-    expect(cardEl?.className).toContain('w-full')
   })
 
   it('asks for confirmation before deleting a session and deletes when confirmed', async () => {

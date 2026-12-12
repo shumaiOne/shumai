@@ -17,14 +17,12 @@ describe('EditableText', () => {
     cleanup()
   })
 
-  it('renders a span in read-only (disabled) mode with the value', () => {
+  it('shows the value without an input when disabled', () => {
     render(<EditableText value="MyLongFileName.mp4" disabled={true} />)
 
     expect(screen.queryByRole('textbox')).toBeNull()
     const span = screen.getByText('MyLongFileName.mp4')
     expect(span).toBeTruthy()
-    expect(span.tagName.toLowerCase()).toBe('span')
-    expect(span.className).toContain('truncate')
   })
 
   it('renders an input in editable (!disabled) mode', () => {

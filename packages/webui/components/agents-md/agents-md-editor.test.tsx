@@ -121,7 +121,8 @@ describe('AgentsMdEditor Component', () => {
       expect(screen.getByText(m.agents_md_readonly_hint())).toBeDefined()
     })
 
-    expect(container.querySelector('.read-only')).toBeDefined()
+    expect(container.querySelector('[contenteditable="false"]')).not.toBeNull()
+    expect(container.querySelector('[contenteditable="true"]')).toBeNull()
   })
 
   it('displays the friendly multiline placeholder when content is empty', async () => {

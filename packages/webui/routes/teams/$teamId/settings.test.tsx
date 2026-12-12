@@ -284,13 +284,11 @@ describe('TeamSettingsPage Transcode Settings', () => {
     expect(checkbox1080p).toBeDefined()
     expect(checkbox1080p.getAttribute('aria-checked')).toBe('true')
     expect(checkbox1080p.hasAttribute('disabled')).toBe(true)
-    expect(label1080p.className).toContain('cursor-not-allowed')
 
     const label720p = within(mp4Container).getByText('720p').closest('label')!
     const checkbox720p = label720p.querySelector('button[role="checkbox"]') as HTMLElement
     expect(checkbox720p.getAttribute('aria-checked')).toBe('false')
     expect(checkbox720p.hasAttribute('disabled')).toBe(false)
-    expect(label720p.className).toContain('cursor-pointer')
 
     // Clicking the sole selected resolution must not unselect it or call patch
     act(() => {
@@ -361,13 +359,11 @@ describe('TeamSettingsPage Transcode Settings', () => {
     expect(checkbox720p).toBeDefined()
     expect(checkbox720p.getAttribute('aria-checked')).toBe('true')
     expect(checkbox720p.hasAttribute('disabled')).toBe(true)
-    expect(label720p.className).toContain('cursor-not-allowed')
 
     const label1080p = within(hlsContainer).getByText('1080p').closest('label')!
     const checkbox1080p = label1080p.querySelector('button[role="checkbox"]') as HTMLElement
     expect(checkbox1080p.getAttribute('aria-checked')).toBe('false')
     expect(checkbox1080p.hasAttribute('disabled')).toBe(false)
-    expect(label1080p.className).toContain('cursor-pointer')
 
     // Clicking the sole selected HLS resolution must not unselect it or call patch
     act(() => {

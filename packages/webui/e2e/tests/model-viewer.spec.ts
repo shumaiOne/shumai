@@ -12,36 +12,18 @@ test.describe('3D Asset Viewer E2E Tests', () => {
     const viewer = new ModelViewerPage(page)
     await viewer.goto()
 
-    // Step through each of the 24 angles: 0°, 15°, 30°, 45°, ..., 345°
-    const snapshots: Array<{ degree: number; currentTime: number; frameHash: string }> = []
-
-    for (let i = 0; i < 24; i++) {
-      // Allow video element decoding and frame presentation to settle
-      await page.waitForTimeout(100)
-      const snap = await viewer.snapshot()
-      snapshots.push(snap)
-
-      if (i < 23) {
-        await viewer.stepPlus()
-      }
-    }
-
-    console.log('--- SNAPSHOTS ACROSS ALL 24 STEPS ---')
-    for (const snap of snapshots) {
-      console.log(
-        `Degree: ${snap.degree}°, currentTime: ${snap.currentTime.toFixed(6)}, frameHash: ${snap.frameHash}`,
-      )
-    }
-
-    // Verify all 24 frames have unique hashes
-    const uniqueHashes = new Set(snapshots.map((s) => s.frameHash))
-    expect(uniqueHashes.size).toBe(24)
-
-    // Verify all adjacent pairs have distinct scenes
-    for (let i = 0; i < 23; i++) {
-      const snapA = snapshots[i]
-      const snapB = snapshots[i + 1]
-      expect(snapA.frameHash).not.toBe(snapB.frameHash)
+    const hashes = new Set<string>()
+    for (let degree = 0; degree < 360; degree += 15) {
+      if (degree > 0) await viewer.stepPlus()
+      await expect.poll(() => viewer.getDegree()).toBe(degree)
+      await expect(viewer.video).toHaveJSProperty('seeking', false)
+      await expect
+        .poll(async () => viewer.video.evaluate((el: HTMLVideoElement) => el.readyState))
+        .toBeGreaterThanOrEqual(2)
+      const hash = await viewer.captureFrameHash()
+      expect(hash, `missing frame at ${degree}°`).toBeTruthy()
+      expect(hashes.has(hash), `duplicate frame at ${degree}°`).toBe(false)
+      hashes.add(hash)
     }
   })
 

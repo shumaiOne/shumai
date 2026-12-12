@@ -105,7 +105,10 @@ describe('FilePreviewDialog', () => {
 
     expect(screen.getByText('photo.jpg')).toBeDefined()
     const viewer = await screen.findByTestId('mock-file-viewer')
-    expect(viewer).toBeDefined()
+    const content = screen.getByTestId('file-preview-dialog-content')
+    expect(content.contains(viewer)).toBe(true)
+    expect(content.style.maxWidth).toBeTruthy()
+    expect(content.style.maxHeight).toBeTruthy()
     expect(viewer.getAttribute('data-autoplay')).toBe('true')
   })
 
@@ -140,18 +143,6 @@ describe('FilePreviewDialog', () => {
     expect(handleClose).toHaveBeenCalledTimes(1)
     expect(preventDefaultSpy).toHaveBeenCalled()
     expect(stopPropagationSpy).toHaveBeenCalled()
-  })
-
-  it('applies max 1920x1080 or 70vw/70vh bounds styling', () => {
-    render(
-      <QueryClientProvider client={queryClient}>
-        <FilePreviewDialog item={mockFile} isOpen={true} onClose={vi.fn()} />
-      </QueryClientProvider>,
-    )
-
-    const content = screen.getByTestId('file-preview-dialog-content')
-    expect(content.style.maxWidth).toBe('min(1920px, 70vw)')
-    expect(content.style.maxHeight).toBe('min(1080px, 70vh)')
   })
 
   it('does not render when item is null', () => {

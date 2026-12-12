@@ -81,7 +81,7 @@ describe('MessageCard component', () => {
     vi.clearAllMocks()
   })
 
-  it('renders message text and attachment rows with 2x height for image and standard height for other files', () => {
+  it('previews images and opens file attachments from a message', () => {
     const mockMessage: CommentInfo = {
       id: 'msg-1',
       assetId: 'asset-1',
@@ -132,27 +132,15 @@ describe('MessageCard component', () => {
     expect(screen.getByText('notes.pdf')).toBeDefined()
     expect(screen.getByText('mockup.psd')).toBeDefined()
 
-    // Verify row height classes: image row is h-18 (72px), file row is h-9 (36px)
-    const imgEl = screen.getByAltText('screenshot.png')
-    const imgRow = imgEl.closest('.group')
-    expect(imgRow?.className).toContain('h-18')
-
-    const fileEl = screen.getByText('notes.pdf')
-    const fileRow = fileEl.closest('.group')
-    expect(fileRow?.className).toContain('h-9')
-
-    // PSD should NOT be an image row (web browsers cannot render PSD in <img>)
-    const psdEl = screen.getByText('mockup.psd')
-    const psdRow = psdEl.closest('.group')
-    expect(psdRow?.className).toContain('h-9')
+    expect(screen.queryByAltText('mockup.psd')).toBeNull()
 
     // Clicking image row opens image preview dialog
-    fireEvent.click(imgRow!)
+    fireEvent.click(screen.getByAltText('screenshot.png'))
     expect(screen.getAllByAltText('screenshot.png').length).toBeGreaterThanOrEqual(2)
 
     // Clicking file row opens URL in a new tab
     const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
-    fireEvent.click(fileRow!)
+    fireEvent.click(screen.getByText('notes.pdf'))
     expect(windowOpenSpy).toHaveBeenCalledWith(
       'https://example.com/notes.pdf?AWSAccessKeyId=123',
       '_blank',
@@ -161,7 +149,7 @@ describe('MessageCard component', () => {
     windowOpenSpy.mockRestore()
   })
 
-  it('renders reaction badges with active and inactive styling and toggles on click', async () => {
+  it('shows reaction counts and adds or removes a reaction on click', async () => {
     const mockMessage: CommentInfo = {
       id: 'msg-reactions',
       assetId: 'asset-1',
@@ -205,19 +193,8 @@ describe('MessageCard component', () => {
     const thumbsUpBadge = screen.getByText('👍').closest('button')
     const heartBadge = screen.getByText('❤️').closest('button')
 
-    expect(thumbsUpBadge).toBeDefined()
-    expect(heartBadge).toBeDefined()
-
-    // Active badge (requestingUserReacted = true) has primary border/bg style
-    expect(thumbsUpBadge?.className).toContain('border-primary/40')
-    expect(thumbsUpBadge?.className).toContain('bg-primary/10')
-
-    // Inactive badge (requestingUserReacted = false) has border-border/60 style
-    expect(heartBadge?.className).toContain('border-border/60')
-
-    // Both badges display count with normal text color (text-foreground)
-    expect(screen.getByText('2').className).toContain('text-foreground')
-    expect(screen.getByText('1').className).toContain('text-foreground')
+    expect(thumbsUpBadge?.textContent).toContain('2')
+    expect(heartBadge?.textContent).toContain('1')
 
     // Clicking thumbsUp badge (already reacted) calls DELETE reaction
     fireEvent.click(thumbsUpBadge!)

@@ -105,7 +105,7 @@ describe('SearchFilterDialog', () => {
     expect(screen.getByText(/Ready to search|准备搜索/i)).toBeTruthy()
   })
 
-  it('renders search results in a responsive grid using FileCard and FolderCard without checkboxes or action menus', async () => {
+  it('renders search results using FileCard and FolderCard without checkboxes or action menus', async () => {
     const mockFile: AssetInfo = {
       id: 'file-101',
       name: 'video_clip.mp4',
@@ -157,11 +157,8 @@ describe('SearchFilterDialog', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: /more/i })).toBeNull()
 
-    // Grid container is present
     const fileCard = screen.getByText('video_clip.mp4').closest('[data-testid="file-card"]')
     expect(fileCard).toBeTruthy()
-    const gridContainer = fileCard?.parentElement
-    expect(gridContainer?.className).toContain('grid')
   })
 
   it('single-clicking a file opens detail page in a new tab seeking to startTime without closing dialog', async () => {

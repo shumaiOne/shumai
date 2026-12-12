@@ -4,34 +4,15 @@ import { formatRemainingTime, formatRemainingTimeSeconds, getTrashDaysLeft } fro
 describe('formatRemainingTime', () => {
   const baseNow = new Date('2026-08-17T12:00:00Z')
 
-  it('formats hours and minutes', () => {
-    const target = new Date('2026-08-17T15:18:00Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('3h 18m')
-  })
-
-  it('formats exact hours', () => {
-    const target = new Date('2026-08-17T15:00:00Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('3h')
-  })
-
-  it('formats minutes only', () => {
-    const target = new Date('2026-08-17T12:45:00Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('45m')
-  })
-
-  it('formats days and hours', () => {
-    const target = new Date('2026-08-19T16:00:00Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('2d 4h')
-  })
-
-  it('formats days only', () => {
-    const target = new Date('2026-08-19T12:00:00Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('2d')
-  })
-
-  it('handles less than 1 minute', () => {
-    const target = new Date('2026-08-17T12:00:30Z')
-    expect(formatRemainingTime(target, baseNow)).toBe('< 1m')
+  it.each([
+    ['2026-08-17T15:18:00Z', '3h 18m'],
+    ['2026-08-17T15:00:00Z', '3h'],
+    ['2026-08-17T12:45:00Z', '45m'],
+    ['2026-08-19T16:00:00Z', '2d 4h'],
+    ['2026-08-19T12:00:00Z', '2d'],
+    ['2026-08-17T12:00:30Z', '< 1m'],
+  ])('formats time remaining until %s as %s', (target, expected) => {
+    expect(formatRemainingTime(new Date(target), baseNow)).toBe(expected)
   })
 
   it('handles past or equal dates', () => {

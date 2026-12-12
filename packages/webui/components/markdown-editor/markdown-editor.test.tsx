@@ -18,6 +18,7 @@ describe('MarkdownEditor', () => {
     const { container } = render(<MarkdownEditor readOnly initialContent="Read only text" />)
 
     expect(container.querySelector('.shumai-editor-toolbar')).toBeNull()
-    expect(container.querySelector('.read-only')).toBeDefined()
+    expect(container.querySelector('[contenteditable="false"]')).not.toBeNull()
+    expect(container.querySelector('[contenteditable="true"]')).toBeNull()
   })
 })
