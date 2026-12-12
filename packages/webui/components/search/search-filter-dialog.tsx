@@ -33,6 +33,13 @@ interface SearchFilterDialogProps {
   onApply: (conditions: SearchCondition[]) => void
 }
 
+function isCompleteCondition({ operator, value }: SearchCondition) {
+  if (operator === 'isEmpty' || operator === 'isNotEmpty') return true
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'string') return value.trim() !== ''
+  return value != null
+}
+
 export function SearchFilterDialog({
   open,
   onOpenChange,
@@ -83,8 +90,10 @@ export function SearchFilterDialog({
     }
   }, [open, initialKeyword, initialOtherConditions])
 
+  // Keep unfinished rows editable without sending them to search or saved collections.
+  const activeConditions = useMemo(() => conditions.filter(isCompleteCondition), [conditions])
   const combinedConditions = useMemo(() => {
-    const result: SearchCondition[] = [...conditions]
+    const result = [...activeConditions]
     const activeText = triggerQuery
     if (activeText.trim() && !isSemantic) {
       result.push({
@@ -94,18 +103,18 @@ export function SearchFilterDialog({
       })
     }
     return result
-  }, [isSemantic, triggerQuery, conditions])
+  }, [isSemantic, triggerQuery, activeConditions])
 
   const hasActiveCriteria = attachedImage
     ? Boolean(submittedImage && semanticSearchEnabled)
-    : triggerQuery.trim() !== '' || conditions.some((c) => String(c.value || '').trim() !== '')
+    : triggerQuery.trim() !== '' || activeConditions.length > 0
 
   const { mutate: saveAsCollection, isPending: isSaving } = useMutation({
     mutationFn: async () => {
       const activeText = triggerQuery
       let name = activeText.trim()
-      if (!name && conditions.length > 0) {
-        const first = conditions[0]
+      if (!name && activeConditions.length > 0) {
+        const first = activeConditions[0]
         const field = fields.find((f) => f.id === first.field)
         const fieldName = field?.config?.name || first.field
         name = `${fieldName} ${first.operator} ${first.value}`
@@ -234,7 +243,7 @@ export function SearchFilterDialog({
     setConditions([])
   }
 
-  const activeFiltersCount = conditions.filter((c) => c.value !== '').length
+  const activeFiltersCount = activeConditions.length
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
