@@ -28,26 +28,44 @@ vi.mock('@shumai/core/src/authz/authz', () => ({
 }))
 
 vi.mock('./middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
     c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },
 }))
 
 describe('versionStack api', () => {
-  let mockCreateVersionStack: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockChangeStackFileVersion: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockRemoveVersionFromStack: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockGetAsset: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockGetStackVersions: any // eslint-disable-line @typescript-eslint/no-explicit-any
+  const spyCreateVersionStack = () =>
+    vi.mocked(vi.spyOn(versionStackService, 'createVersionStack'), { partial: true, deep: true })
+  let mockCreateVersionStack: ReturnType<typeof spyCreateVersionStack>
+  const spyChangeStackFileVersion = () =>
+    vi.mocked(vi.spyOn(versionStackService, 'changeStackFileVersion'), {
+      partial: true,
+      deep: true,
+    })
+  let mockChangeStackFileVersion: ReturnType<typeof spyChangeStackFileVersion>
+  const spyRemoveVersionFromStack = () =>
+    vi.mocked(vi.spyOn(versionStackService, 'removeVersionFromStack'), {
+      partial: true,
+      deep: true,
+    })
+  let mockRemoveVersionFromStack: ReturnType<typeof spyRemoveVersionFromStack>
+  const spyGetAsset = () =>
+    vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true, deep: true })
+  let mockGetAsset: ReturnType<typeof spyGetAsset>
+  const spyGetStackVersions = () =>
+    vi.mocked(vi.spyOn(assetService, 'getStackVersions'), { partial: true, deep: true })
+  let mockGetStackVersions: ReturnType<typeof spyGetStackVersions>
 
   beforeEach(() => {
-    mockCreateVersionStack = vi.spyOn(versionStackService, 'createVersionStack')
-    mockChangeStackFileVersion = vi.spyOn(versionStackService, 'changeStackFileVersion')
-    mockRemoveVersionFromStack = vi.spyOn(versionStackService, 'removeVersionFromStack')
-    mockGetAsset = vi.spyOn(assetService, 'getAsset')
-    mockGetStackVersions = vi.spyOn(assetService, 'getStackVersions')
+    mockCreateVersionStack = spyCreateVersionStack()
+    mockChangeStackFileVersion = spyChangeStackFileVersion()
+    mockRemoveVersionFromStack = spyRemoveVersionFromStack()
+    mockGetAsset = spyGetAsset()
+    mockGetStackVersions = spyGetStackVersions()
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
   })
 

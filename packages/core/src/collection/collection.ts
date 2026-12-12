@@ -11,8 +11,7 @@ export class CollectionService {
     return await prisma.collection.create({
       data: {
         name: req.name,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        filter: req.filter as any,
+        filter: req.filter,
         projectId,
         creatorId,
       },
@@ -25,8 +24,7 @@ export class CollectionService {
       where: { id: collectionId },
       data: {
         ...(req.name && { name: req.name }),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ...(req.filter && { filter: req.filter as any }),
+        ...(req.filter && { filter: req.filter }),
       },
       include: { creator: true },
     })

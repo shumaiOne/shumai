@@ -232,8 +232,7 @@ export class ProjectService {
       data: {
         projectId: req.projectId,
         teamMemberId: tm.id,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        role: req.role as any,
+        role: req.role,
       },
     })
   }
@@ -519,8 +518,10 @@ export class ProjectService {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async toProjectInfo(p: any, previewFormat?: PreviewFormat): Promise<ProjectInfo> {
+  private async toProjectInfo(
+    p: import('@shumai/db').Project & { rootFolder?: { id: string } | null },
+    previewFormat?: PreviewFormat,
+  ): Promise<ProjectInfo> {
     const pi: ProjectInfo = {
       id: p.id,
       name: p.name,

@@ -1,3 +1,4 @@
+import { userFixture } from '@shumai/db/test'
 import { ROOT_CONVERSATION_ID, type EntryId, type EntryRecord } from '@earendil-works/pi-durable'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HTTPException } from 'hono/http-exception'
@@ -39,10 +40,10 @@ describe('Agent API', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
-    vi.mocked(agentService.getAgent).mockResolvedValue({
+    vi.mocked(agentService.getAgent, { partial: true }).mockResolvedValue({
       id: 'agent1',
       teamId: 'team1',
-    } as unknown as Awaited<ReturnType<typeof agentService.getAgent>>)
+    })
 
     // The route delegates AgentInfo mapping to the service; replicate the real
     // mapping so response assertions keep working.
@@ -106,8 +107,8 @@ describe('Agent API', () => {
       const mockAgents = [
         {
           id: 'agent1',
-          user: { name: 'Bot 1', image: 'avatar1' },
-          type: 'chat',
+          user: userFixture({ name: 'Bot 1', image: 'avatar1' }),
+          type: 'chat' as const,
           providerId: 'prov1',
           modelId: 'model1',
           soul: 'Soul',
@@ -121,8 +122,21 @@ describe('Agent API', () => {
           skills: [],
         },
       ]
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(agentService.listAgents).mockResolvedValue(mockAgents as any)
+      vi.mocked(agentService.listAgents).mockResolvedValue(
+        mockAgents.map((agent) => ({
+          ...agent,
+          provider: null,
+          modelRef: null,
+          enabled: true,
+          permission: 'reviewer',
+          teamId: 'team1',
+          runnerId: null,
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+          mcpServers: [],
+          config: { ...agent.config, thinkingLevel: 'high' },
+        })),
+      )
 
       const res = await app.request('/teams/team1/agents', {
         headers: { 'Content-Type': 'application/json' },
@@ -141,32 +155,31 @@ describe('Agent API', () => {
     it('creates an agent', async () => {
       const mockAgent = {
         id: 'agent2',
-        user: { name: 'New Agent', image: 'avatar2' },
-        type: 'chat',
+        user: userFixture({ name: 'New Agent', image: 'avatar2' }),
+        type: 'chat' as const,
         providerId: 'prov1',
         modelId: 'model1',
         soul: 'New Soul',
         config: {
           provider: 'prov1',
           model: 'model1',
-          thinkingLevel: 'low',
+          thinkingLevel: 'low' as const,
           systemPrompt: 'p',
           deniedTools: ['bash'],
         },
         skills: [],
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(agentService.createAgent).mockResolvedValue(mockAgent as any)
+      vi.mocked(agentService.createAgent, { partial: true }).mockResolvedValue(mockAgent)
 
       const res = await app.request('/teams/team1/agents', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: 'New Agent',
-          type: 'chat',
+          type: 'chat' as const,
           providerId: 'prov1',
           modelId: 'model1',
-          thinkingLevel: 'low',
+          thinkingLevel: 'low' as const,
           systemPrompt: 'p',
           soul: 'New Soul',
           skills: ['skill1'],
@@ -193,7 +206,7 @@ describe('Agent API', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: '',
-          type: 'chat',
+          type: 'chat' as const,
         }),
       })
 
@@ -206,23 +219,22 @@ describe('Agent API', () => {
       const mockAgent = {
         id: 'agent1',
         teamId: 'team1',
-        user: { name: 'Updated Agent', image: 'avatar1' },
-        type: 'autofill',
+        user: userFixture({ name: 'Updated Agent', image: 'avatar1' }),
+        type: 'autofill' as const,
         providerId: 'prov1',
         modelId: 'model1',
         soul: 'Updated Soul',
         config: { provider: 'prov1', model: 'model1', deniedTools: ['bash'] },
         skills: [],
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(agentService.updateAgent).mockResolvedValue(mockAgent as any)
+      vi.mocked(agentService.updateAgent, { partial: true }).mockResolvedValue(mockAgent)
 
       const res = await app.request('/agents/agent1', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: 'Updated Agent',
-          type: 'autofill',
+          type: 'autofill' as const,
           providerId: 'prov1',
           modelId: 'model1',
           soul: 'Updated Soul',
@@ -310,18 +322,17 @@ describe('Agent API', () => {
       const mockAgent = {
         id: 'agent1',
         teamId: 'team1',
-        user: { name: 'Bot 1', image: 'avatar1' },
-        type: 'chat',
+        user: userFixture({ name: 'Bot 1', image: 'avatar1' }),
+        type: 'chat' as const,
         enabled: true,
-        permission: 'owner',
+        permission: 'owner' as const,
         config: {
           provider: 'prov1',
           model: 'model1',
         },
         skills: [],
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(agentService.updateAgentPermission).mockResolvedValue(mockAgent as any)
+      vi.mocked(agentService.updateAgentPermission, { partial: true }).mockResolvedValue(mockAgent)
 
       const res = await app.request('/agents/agent1/permission', {
         method: 'PATCH',
@@ -478,7 +489,7 @@ describe('Agent API', () => {
           {
             id: 'session1',
             name: 'Session 1',
-            type: 'chat',
+            type: 'chat' as const,
             createdAt: new Date().toISOString(),
             creator: { id: 'u1', name: 'User 1', email: 'u1@shumai.ai', image: null },
             agentId: 'agent1',
@@ -486,8 +497,7 @@ describe('Agent API', () => {
         ],
         pageInfo: { total: 1 },
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(agentService.listSessions).mockResolvedValue(mockSessionsData as any)
+      vi.mocked(agentService.listSessions, { partial: true }).mockResolvedValue(mockSessionsData)
 
       const res = await app.request('/teams/team1/agent-sessions?first=20', {
         headers: { 'Content-Type': 'application/json' },
@@ -509,11 +519,12 @@ describe('Agent API', () => {
 
   describe('GET /projects/:projectId/chat-agents', () => {
     it('returns project-scoped chat agents for the user', async () => {
-      const mockAgents = [
+      const mockAgents: AgentInfo[] = [
         {
           id: 'agent1',
+          thinkingLevel: 'off',
           name: 'Chat Bot',
-          type: 'chat',
+          type: 'chat' as const,
           enabled: true,
           permission: 'reviewer',
           skills: [],
@@ -521,9 +532,7 @@ describe('Agent API', () => {
           deniedTools: [],
         },
       ]
-      vi.mocked(agentService.listProjectChatAgents).mockResolvedValue(
-        mockAgents as unknown as Awaited<ReturnType<typeof agentService.listProjectChatAgents>>,
-      )
+      vi.mocked(agentService.listProjectChatAgents, { partial: true }).mockResolvedValue(mockAgents)
 
       const res = await app.request('/projects/project1/chat-agents', {
         headers: { 'Content-Type': 'application/json' },
@@ -561,11 +570,11 @@ describe('Agent API', () => {
     (enabled) => {
       beforeEach(() => {
         process.env.ENABLE_EMBEDDING_AGENT = enabled
-        vi.mocked(agentService.getAgent).mockResolvedValue({
+        vi.mocked(agentService.getAgent, { partial: true }).mockResolvedValue({
           id: 'emb1',
           teamId: 'team1',
           type: 'embedding',
-        } as unknown as Awaited<ReturnType<typeof agentService.getAgent>>)
+        })
       })
 
       afterEach(() => {
@@ -602,7 +611,7 @@ describe('Agent API', () => {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            permission: 'owner',
+            permission: 'owner' as const,
           }),
         })
 

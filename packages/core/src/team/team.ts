@@ -1,7 +1,7 @@
 import { prisma } from '@shumai/db'
 import { Prisma } from '@shumai/db'
 import { PaginatedData, paginateQuery } from '@shumai/core/src/pagination'
-import { ProviderService, providerService } from '@shumai/core/src/provider/provider'
+import { providerService } from '@shumai/core/src/provider/provider'
 import { notificationService } from '@shumai/core/src/notification/notification'
 import { getAvatarUrl } from '@shumai/core/src/user/avatar'
 import { HTTPException } from 'hono/http-exception'
@@ -30,8 +30,7 @@ import {
   GetMeResponse,
   UserInfo,
   TeamSettingsResponse,
-  AutoArchiveMethod,
-  AutoArchiveSettings,
+  updateTeamSettingsRequestSchema,
   DEFAULT_AUTO_ARCHIVE_SETTINGS,
 } from '@shumai/dtos'
 
@@ -62,14 +61,12 @@ export class TeamService {
     return team
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async createTeam(user: any, req: ServiceCreateTeamRequest): Promise<TeamInfo> {
+  async createTeam(user: { id: string }, req: ServiceCreateTeamRequest): Promise<TeamInfo> {
     return await prisma.$transaction(async (tx) => {
       const team = await tx.team.create({
         data: {
           name: req.name,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          settings: {} as any,
+          settings: {},
         },
       })
 
@@ -96,10 +93,7 @@ export class TeamService {
         },
       })
 
-      // We use 'any' here because ProviderService/AgentService expect the full PrismaClient,
-      // but the TransactionClient is compatible with the methods we use.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await new ProviderService(tx as any).initBuiltinProviders(team.id)
+      await providerService.initBuiltinProviders(team.id, tx)
       await new AgentService(tx).ensureSystemAgentsForTeam(team.id)
 
       return this.toTeamInfo(updatedTeam)
@@ -339,7 +333,7 @@ export class TeamService {
         hlsResolutions: ['480p', '720p', '1080p'],
       }
     } else {
-      const strategyStr = settings.transcode.videoStrategy as string | undefined
+      const strategyStr: string | undefined = settings.transcode.videoStrategy
       if (strategyStr === 'single' || strategyStr === 'disable') {
         settings.transcode.videoStrategy = 'best_match'
       } else if (strategyStr === 'full' || strategyStr === 'all') {
@@ -405,120 +399,84 @@ export class TeamService {
     const team = await prisma.team.findUnique({ where: { id: teamId } })
     if (!team) throw new HTTPException(404, { message: 'team not found' })
 
-    const settings = (team.settings || {}) as TeamSettingsResponse
+    const settings: PrismaJson.Settings & Record<string, unknown> = { ...team.settings }
 
     if (key === 'transcode.videoStrategy') {
-      if (!settings.transcode) {
-        settings.transcode = {}
+      if (value === 'single' || value === 'disable') value = 'best_match'
+      if (value === 'full' || value === 'all') value = 'multi'
+    }
+
+    const parsed = updateTeamSettingsRequestSchema.safeParse({ key, value })
+    if (!parsed.success) {
+      if (
+        updateTeamSettingsRequestSchema.options.some((option) => option.shape.key.value === key)
+      ) {
+        throw new HTTPException(400, { message: 'Invalid team setting value' })
       }
-      const rawStrategy = value as string
-      let strategy = rawStrategy
-      if (rawStrategy === 'single' || rawStrategy === 'disable') {
-        strategy = 'best_match'
-      } else if (rawStrategy === 'full' || rawStrategy === 'all') {
-        strategy = 'multi'
-      }
-      settings.transcode.videoStrategy = strategy as NonNullable<
-        TeamSettingsResponse['transcode']
-      >['videoStrategy']
-      delete settings['transcode.videoStrategy']
-    } else if (key === 'transcode.videoResolutions') {
-      if (!settings.transcode) {
-        settings.transcode = {}
-      }
-      settings.transcode.videoResolutions = value as NonNullable<
-        TeamSettingsResponse['transcode']
-      >['videoResolutions']
-      delete settings['transcode.videoResolutions']
-    } else if (key === 'transcode.videoProxyMode') {
-      settings.transcode ??= {}
-      settings.transcode.videoProxyMode = value as NonNullable<
-        TeamSettingsResponse['transcode']
-      >['videoProxyMode']
-    } else if (key === 'transcode.hardwareAcceleration') {
-      if (!settings.transcode) {
-        settings.transcode = {}
-      }
-      settings.transcode.hardwareAcceleration = value as NonNullable<
-        TeamSettingsResponse['transcode']
-      >['hardwareAcceleration']
-      delete settings['transcode.hardwareAcceleration']
-    } else if (key === 'transcode.threads') {
-      if (!settings.transcode) {
-        settings.transcode = {}
-      }
-      settings.transcode.threads = Number(value)
-      delete settings['transcode.threads']
-    } else if (key === 'transcode.hlsEnabled') {
-      if (!settings.transcode) {
-        settings.transcode = {}
-      }
-      settings.transcode.hlsEnabled = Boolean(value)
-      delete settings['transcode.hlsEnabled']
-    } else if (key === 'transcode.hlsResolutions') {
-      if (!settings.transcode) {
-        settings.transcode = {}
-      }
-      settings.transcode.hlsResolutions = value as NonNullable<
-        TeamSettingsResponse['transcode']
-      >['hlsResolutions']
-      delete settings['transcode.hlsResolutions']
-    } else if (key === 'appearance.hideAgent') {
-      if (!settings.appearance) {
-        settings.appearance = {}
-      }
-      settings.appearance.hideAgent = Boolean(value)
-      delete settings['appearance.hideAgent']
-    } else if (key === 'autoArchive') {
-      const autoArchiveVal = value as AutoArchiveSettings
-      if (autoArchiveVal.enabled && !isArchiveStorageEnabled()) {
-        throw new HTTPException(400, {
-          message: 'Cannot enable auto archive when archive storage is not configured',
-        })
-      }
-      settings.autoArchive = {
-        enabled: Boolean(autoArchiveVal.enabled),
-        method: autoArchiveVal.method || 'not_updated',
-        days: Number(autoArchiveVal.days) || 30,
-        postRestoreGraceDays: Number(autoArchiveVal.postRestoreGraceDays) || 30,
-      }
-    } else if (key === 'autoArchive.enabled') {
-      const enabled = Boolean(value)
-      if (enabled && !isArchiveStorageEnabled()) {
-        throw new HTTPException(400, {
-          message: 'Cannot enable auto archive when archive storage is not configured',
-        })
-      }
-      if (!settings.autoArchive) {
-        settings.autoArchive = { ...DEFAULT_AUTO_ARCHIVE_SETTINGS }
-      }
-      settings.autoArchive.enabled = enabled
-      delete settings['autoArchive.enabled']
-    } else if (key === 'autoArchive.method') {
-      if (!settings.autoArchive) {
-        settings.autoArchive = { ...DEFAULT_AUTO_ARCHIVE_SETTINGS }
-      }
-      settings.autoArchive.method = value as AutoArchiveMethod
-      delete settings['autoArchive.method']
-    } else if (key === 'autoArchive.days') {
-      if (!settings.autoArchive) {
-        settings.autoArchive = { ...DEFAULT_AUTO_ARCHIVE_SETTINGS }
-      }
-      settings.autoArchive.days = Number(value)
-      delete settings['autoArchive.days']
-    } else if (key === 'autoArchive.postRestoreGraceDays') {
-      if (!settings.autoArchive) {
-        settings.autoArchive = { ...DEFAULT_AUTO_ARCHIVE_SETTINGS }
-      }
-      settings.autoArchive.postRestoreGraceDays = Number(value)
-      delete settings['autoArchive.postRestoreGraceDays']
-    } else {
+      // Preserve custom keys used by older installations.
       settings[key] = value
+    } else {
+      const update = parsed.data
+      if (
+        ((update.key === 'autoArchive' && update.value.enabled) ||
+          (update.key === 'autoArchive.enabled' && update.value)) &&
+        !isArchiveStorageEnabled()
+      ) {
+        throw new HTTPException(400, {
+          message: 'Cannot enable auto archive when archive storage is not configured',
+        })
+      }
+      const transcode = () => (settings.transcode ??= { videoStrategy: 'best_match' })
+      const autoArchive = () => (settings.autoArchive ??= { ...DEFAULT_AUTO_ARCHIVE_SETTINGS })
+      // Remove stale flat values before writing their nested equivalents.
+      delete settings[key]
+      switch (update.key) {
+        case 'transcode.videoStrategy':
+          transcode().videoStrategy = update.value === 'all' ? 'multi' : update.value
+          break
+        case 'transcode.videoResolutions':
+          transcode().videoResolutions = update.value
+          break
+        case 'transcode.videoProxyMode':
+          transcode().videoProxyMode = update.value
+          break
+        case 'transcode.hardwareAcceleration':
+          transcode().hardwareAcceleration = update.value
+          break
+        case 'transcode.threads':
+          transcode().threads = update.value
+          break
+        case 'transcode.hlsEnabled':
+          transcode().hlsEnabled = update.value
+          break
+        case 'transcode.hlsResolutions':
+          transcode().hlsResolutions = update.value
+          break
+        case 'appearance.hideAgent':
+          settings.appearance ??= {}
+          settings.appearance.hideAgent = update.value
+          break
+        case 'autoArchive':
+          settings.autoArchive = update.value
+          break
+        case 'autoArchive.enabled':
+          autoArchive().enabled = update.value
+          break
+        case 'autoArchive.method':
+          autoArchive().method = update.value
+          break
+        case 'autoArchive.days':
+          autoArchive().days = update.value
+          break
+        case 'autoArchive.postRestoreGraceDays':
+          autoArchive().postRestoreGraceDays = update.value
+          break
+      }
     }
 
     await prisma.team.update({
       where: { id: teamId },
-      data: { settings: settings as unknown as PrismaJson.Settings },
+      data: { settings },
     })
 
     return this.getSettings(teamId)
@@ -544,8 +502,7 @@ export class TeamService {
     return !!member
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private toTeamInfo(team: any): TeamInfo {
+  private toTeamInfo(team: Prisma.TeamGetPayload<{ include: { rootFolder: true } }>): TeamInfo {
     return {
       id: team.id,
       name: team.name,

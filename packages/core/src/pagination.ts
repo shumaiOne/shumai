@@ -27,7 +27,7 @@ export function encodeCursor(offset: number): string {
 
 export function decodeCursor(cursor: string): number {
   const decoded = unmarshal(key, cursor)
-  return parseInt(decoded, 10)
+  return parseInt(String(decoded), 10)
 }
 
 /**

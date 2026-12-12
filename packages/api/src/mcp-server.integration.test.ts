@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -238,7 +239,7 @@ describe('MCP server and /api/ops (integration)', () => {
             projectId,
             parentId: rootFolderId,
             storageKeyId: storageKey.id,
-            media: { proxyType: 'image' } as unknown as PrismaJson.MediaInfo,
+            media: mediaFixture({ proxyType: 'image' }),
           },
         })
       ).id

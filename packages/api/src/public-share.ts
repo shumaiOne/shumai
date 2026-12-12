@@ -17,8 +17,7 @@ import {
 } from '@shumai/dtos'
 import { z } from 'zod'
 import { metadataService } from '@shumai/core/src/metadata/metadata'
-import { FieldInfo } from '@shumai/dtos'
-import type { Prisma as PrismaType } from '@shumai/db'
+import { toFieldInfo } from './field-info'
 import { projectService } from '@shumai/core/src/project/project'
 import { userService } from '@shumai/core/src/user/user'
 import { auth } from '@shumai/core/src/auth/auth'
@@ -150,22 +149,7 @@ function filterSharedFieldValues(asset: AssetInfo, fieldVisibility: unknown): As
 
 const app = new Hono()
 
-function toFieldInfo(
-  f: PrismaType.MetadataFieldGetPayload<Record<string, never>>,
-  visible = false,
-): FieldInfo {
-  return {
-    id: f.key,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    config: f.config as any,
-    scope: f.scope ?? '',
-    readOnly: f.readOnly,
-    visible: visible,
-    description: f.description,
-  }
-}
-
-export function handlePublicShareError(c: Context, err: unknown) {
+function handlePublicShareError(c: Context, err: unknown) {
   if (err instanceof HTTPException) {
     throw err
   }

@@ -138,8 +138,7 @@ export class SkillService {
       where: { teamId },
       orderBy: { id: 'desc' },
     })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return skills.map((s: any) => this.toSkillInfo(s))
+    return skills.map((s) => this.toSkillInfo(s))
   }
 
   private parseGithubUrl(url: string): { downloadUrl: string; path?: string } {
@@ -286,13 +285,12 @@ export class SkillService {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private toSkillInfo(s: any): SkillInfo {
+  private toSkillInfo(s: import('@shumai/db').Skill): SkillInfo {
     return {
       id: s.id,
       name: s.name,
       description: s.description,
-      config: s.config as PrismaJson.SkillConfig,
+      config: s.config,
       assetId: s.assetId,
       hash: s.hash,
       permission: s.permission || 'reviewer',

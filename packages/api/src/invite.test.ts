@@ -47,15 +47,14 @@ describe('Invite API', () => {
   it('GET /invite/:code', async () => {
     const app = getApp()
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(inviteService.getInvite).mockResolvedValue({
+    vi.mocked(inviteService.getInvite, { partial: true }).mockResolvedValue({
       code: 'code123',
       teamId: 't1',
       team: { name: 'My Team' },
       inviter: { name: 'Inviter' },
       role: 'editor',
       used: false,
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const res = await app.request('/invite/code123')
     expect(res.status).toBe(200)
@@ -72,8 +71,7 @@ describe('Invite API', () => {
   it('POST /teams/:teamId/invite', async () => {
     const app = getApp()
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(inviteService.createTeamInvite).mockResolvedValue({
+    vi.mocked(inviteService.createTeamInvite, { partial: true }).mockResolvedValue({
       id: 'inv1',
       code: 'test-code',
       role: 'editor',
@@ -81,7 +79,7 @@ describe('Invite API', () => {
       team: { name: 'Team A' },
       inviter: { name: 'Inviter' },
       used: false,
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const res = await app.request('/teams/t1/invite', {
       method: 'POST',
@@ -123,8 +121,7 @@ describe('Invite API', () => {
   it('POST /projects/:projectId/invite', async () => {
     const app = getApp()
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(inviteService.createProjectInvite).mockResolvedValue({
+    vi.mocked(inviteService.createProjectInvite, { partial: true }).mockResolvedValue({
       id: 'inv2',
       code: 'proj-code',
       role: 'reviewer',
@@ -133,7 +130,7 @@ describe('Invite API', () => {
       project: { id: 'p1', name: 'Project A' },
       inviter: { name: 'Inviter' },
       used: false,
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const res = await app.request('/projects/p1/invite', {
       method: 'POST',
@@ -177,21 +174,18 @@ describe('Invite API', () => {
 
   it('POST /join (Team)', async () => {
     const app = getApp()
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(notificationService.create).mockResolvedValue(undefined as any)
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(inviteService.getInvite).mockResolvedValue({
+    vi.mocked(notificationService.create).mockResolvedValue(undefined)
+
+    vi.mocked(inviteService.getInvite, { partial: true }).mockResolvedValue({
       code: 'code123',
       teamId: 't1',
       team: { name: 'Team A' },
       inviter: { name: 'Inviter' },
       used: false,
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(inviteService.consumeInvite).mockResolvedValue(undefined as any)
+    })
+
+    vi.mocked(inviteService.consumeInvite).mockResolvedValue(undefined)
 
     const res = await app.request('/join', {
       method: 'POST',

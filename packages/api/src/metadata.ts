@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator'
+import { toFieldInfo } from './field-info'
 import { Hono } from 'hono'
 import { metadataService } from '@shumai/core/src/metadata/metadata'
 import { projectService } from '@shumai/core/src/project/project'
@@ -7,28 +8,12 @@ import {
   createFieldRequestSchema,
   updateFieldRequestSchema,
   updateProjectFieldsOrderRequestSchema,
-  FieldInfo,
   AuditAction,
 } from '@shumai/dtos'
 import type { Prisma } from '@shumai/db'
 import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 
 type User = Prisma.UserGetPayload<Record<string, never>>
-
-function toFieldInfo(
-  f: Prisma.MetadataFieldGetPayload<Record<string, never>>,
-  visible = false,
-): FieldInfo {
-  return {
-    id: f.key,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    config: f.config as any,
-    scope: f.scope ?? '',
-    readOnly: f.readOnly,
-    visible: visible,
-    description: f.description,
-  }
-}
 
 const route = new Hono<{ Variables: { user: User } }>()
   .post('/teams/:teamId/fields', zValidator('json', createFieldRequestSchema), async (c) => {

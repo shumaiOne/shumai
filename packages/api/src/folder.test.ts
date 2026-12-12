@@ -36,8 +36,10 @@ vi.mock('@shumai/core/src/authz/authz', () => ({
 }))
 
 vi.mock('./middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
     c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },

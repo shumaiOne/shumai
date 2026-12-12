@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai'
 import { prisma } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -113,8 +114,7 @@ describe('ChatService', () => {
     expect(task).toBeDefined()
     expect(task?.type).toBe('chat')
     expect(['pending', 'processing']).toContain(task?.status)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const taskPayload = task?.payload as any
+    const taskPayload = task?.payload
     expect(taskPayload?.agent?.prompt).toBe('hello world')
   })
 
@@ -153,8 +153,7 @@ describe('ChatService', () => {
       where: { id: nextTaskId },
     })
     expect(task).toBeDefined()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const taskPayload = task?.payload as any
+    const taskPayload = task?.payload
     expect(taskPayload?.agent?.prompt).toBe('second message')
     expect(taskPayload?.agent?.hasAssetChanged).toBe(false)
   })
@@ -198,8 +197,7 @@ describe('ChatService', () => {
     // Verify task payload has assetId set to newFolder.id and hasAssetChanged is true
     const task = await prisma.workflowTask.findUnique({ where: { id: nextTaskId } })
     expect(task?.assetId).toBe(newFolder.id)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const taskPayload = task?.payload as any
+    const taskPayload = task?.payload
     expect(taskPayload?.agent?.hasAssetChanged).toBe(true)
   })
 
@@ -227,8 +225,7 @@ describe('ChatService', () => {
         name: 'doc.jpg',
         type: 'file',
         mediaType: 'image/jpeg',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial MediaInfo mock for testing
-        media: { proxyType: 'image' } as any,
+        media: mediaFixture({ proxyType: 'image' }),
         status: 'processed',
         projectId: project.id,
         parentId: childFolder.id,
@@ -247,8 +244,7 @@ describe('ChatService', () => {
     const task = await prisma.workflowTask.findUnique({
       where: { id: taskId },
     })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const taskPayload = task?.payload as any
+    const taskPayload = task?.payload
 
     expect(taskPayload?.agent?.prompt).toBe('process file')
     expect(taskPayload?.agent?.attachedFiles).toContain(textFile.id)

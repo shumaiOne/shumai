@@ -11,7 +11,6 @@ import { s3Service } from '@shumai/core/src/s3/s3'
 import { transcodeService } from '@shumai/core'
 import { authMiddleware } from './middleware/auth'
 import { authzService, ResourceType, Permission } from '@shumai/core/src/authz/authz'
-import type { AssetInfo } from '@shumai/dtos'
 import {
   archiveAssetsOp,
   renameAssetOp,
@@ -155,10 +154,28 @@ describe('file api', () => {
 
     it('returns asset list for accessible IDs', async () => {
       const assets = [
-        { id: 'f1', name: 'file-1.mp4', status: 'processing' },
-        { id: 'f2', name: 'file-2.mp4', status: 'processed' },
+        {
+          type: 'file',
+          sizeByte: 0,
+          fileCount: 0,
+          createdAt: new Date(0).toISOString(),
+          updatedAt: new Date(0).toISOString(),
+          id: 'f1',
+          name: 'file-1.mp4',
+          status: 'processing',
+        },
+        {
+          type: 'file',
+          sizeByte: 0,
+          fileCount: 0,
+          createdAt: new Date(0).toISOString(),
+          updatedAt: new Date(0).toISOString(),
+          id: 'f2',
+          name: 'file-2.mp4',
+          status: 'processed',
+        },
       ]
-      vi.mocked(assetService.listAssetsByIds).mockResolvedValue(assets as unknown as AssetInfo[])
+      vi.mocked(assetService.listAssetsByIds, { partial: true }).mockResolvedValue(assets)
 
       const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
       const res = await app.request('/files/batch', {
@@ -179,10 +196,19 @@ describe('file api', () => {
           throw new HTTPException(403, { message: 'Permission denied' })
         }
       })
-      const accessibleAssets = [{ id: 'f1', name: 'file-1.mp4', status: 'processing' }]
-      vi.mocked(assetService.listAssetsByIds).mockResolvedValue(
-        accessibleAssets as unknown as AssetInfo[],
-      )
+      const accessibleAssets = [
+        {
+          type: 'file',
+          sizeByte: 0,
+          fileCount: 0,
+          createdAt: new Date(0).toISOString(),
+          updatedAt: new Date(0).toISOString(),
+          id: 'f1',
+          name: 'file-1.mp4',
+          status: 'processing',
+        },
+      ]
+      vi.mocked(assetService.listAssetsByIds, { partial: true }).mockResolvedValue(accessibleAssets)
 
       const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
       const res = await app.request('/files/batch', {
@@ -300,10 +326,10 @@ describe('file api', () => {
     })
 
     // Mock assetService.getAsset to return teamId for notification
-    vi.mocked(assetService.getAsset).mockResolvedValue({
+    vi.mocked(assetService.getAsset, { partial: true }).mockResolvedValue({
       id: 'test-id',
-      project: { teamId: 'test-team' },
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+      projectId: 'test-project',
+    })
 
     const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
     const res = await app.request('/files/test-id/comments', {
@@ -361,15 +387,15 @@ describe('file api', () => {
     })
 
     // Mock assetService.getAsset to return teamId for notification
-    vi.mocked(assetService.getAsset).mockResolvedValue({
+    vi.mocked(assetService.getAsset, { partial: true }).mockResolvedValue({
       id: 'test-id',
-      project: { teamId: 'test-team' },
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+      projectId: 'test-project',
+    })
 
-    vi.mocked(assetService.getComment).mockResolvedValue({
+    vi.mocked(assetService.getComment, { partial: true }).mockResolvedValue({
       id: 'parent-comment-id',
-      creator: { id: 'parent-comment-creator-id' },
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+      creator: { id: 'parent-comment-creator-id', name: 'Parent' },
+    })
 
     const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
     const res = await app.request('/files/test-id/comments', {
@@ -747,10 +773,10 @@ describe('file api', () => {
 
   it('POST /comments/:commentId/complete reopens with isCompleted false', async () => {
     vi.mocked(runOperation).mockResolvedValue({ commentId: 'comment-id', resolved: false })
-    vi.mocked(assetService.getComment).mockResolvedValue({
+    vi.mocked(assetService.getComment, { partial: true }).mockResolvedValue({
       id: 'comment-id',
       isCompleted: false,
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const app = new Hono().use('*', authMiddleware).route('/', fileRoute)
     await app.request('/comments/comment-id/complete', {
