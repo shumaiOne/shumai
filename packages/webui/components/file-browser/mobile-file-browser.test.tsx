@@ -241,8 +241,7 @@ describe('MobileFileBrowser', () => {
           ok: true,
           json: async () => ({
             taskId: 'task-1',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            presignedUrls: json.files.map((f: any) => ({
+            presignedUrls: json.files.map((f: { id: string }) => ({
               id: f.id,
               url: 'https://upload.example.com',
               fileId: 'server-file-1',
@@ -306,8 +305,7 @@ describe('MobileFileBrowser', () => {
           ok: true,
           json: async () => ({
             taskId: 'task-2',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            presignedUrls: json.files.map((f: any) => ({
+            presignedUrls: json.files.map((f: { id: string }) => ({
               id: f.id,
               url: 'https://upload.example.com',
               fileId: 'server-file-2',
@@ -372,8 +370,7 @@ describe('MobileFileBrowser', () => {
           ok: true,
           json: async () => ({
             taskId: 'task-3',
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            presignedUrls: json.files.map((f: any) => ({
+            presignedUrls: json.files.map((f: { id: string }) => ({
               id: f.id,
               url: 'https://upload.example.com',
               fileId: 'server-file-3',

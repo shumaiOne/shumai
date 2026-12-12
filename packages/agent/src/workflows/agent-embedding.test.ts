@@ -42,29 +42,56 @@ vi.mock('../activities/ai', async () => {
 describe('Agent Embedding Workflow', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mockActivities holds mock functions cast to expected types
-  let mockActivities: any
+  const mockActivities = {
+    updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getEmbeddingContextActivity: vi.mocked(aiActivities.getEmbeddingContextActivity, {
+      partial: true,
+      deep: true,
+    }),
+    generateImageEmbeddingActivity: vi.mocked(aiActivities.generateImageEmbeddingActivity, {
+      partial: true,
+      deep: true,
+    }),
+    generateVideoChunkEmbeddingActivity: vi.mocked(
+      aiActivities.generateVideoChunkEmbeddingActivity,
+    ),
+    saveAssetEmbeddingsActivity: vi.mocked(aiActivities.saveAssetEmbeddingsActivity, {
+      partial: true,
+      deep: true,
+    }),
+    deleteAssetEmbeddingsActivity: vi.mocked(aiActivities.deleteAssetEmbeddingsActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity, {
+      partial: true,
+      deep: true,
+    }),
+    createCommentActivity: vi.mocked(agentActivities.createCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    transcodeVideoChunksActivity: vi.mocked(aiActivities.transcodeVideoChunksActivity, {
+      partial: true,
+      deep: true,
+    }),
+    deleteS3ObjectActivity: vi.mocked(aiActivities.deleteS3ObjectActivity, {
+      partial: true,
+      deep: true,
+    }),
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()
 
-    mockActivities = {
-      updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity),
-      getEmbeddingContextActivity: vi.mocked(aiActivities.getEmbeddingContextActivity),
-      generateImageEmbeddingActivity: vi.mocked(aiActivities.generateImageEmbeddingActivity),
-      generateVideoChunkEmbeddingActivity: vi.mocked(
-        aiActivities.generateVideoChunkEmbeddingActivity,
-      ),
-      saveAssetEmbeddingsActivity: vi.mocked(aiActivities.saveAssetEmbeddingsActivity),
-      deleteAssetEmbeddingsActivity: vi.mocked(aiActivities.deleteAssetEmbeddingsActivity),
-      updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity),
-      createCommentActivity: vi.mocked(agentActivities.createCommentActivity),
-      updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity),
-      transcodeVideoChunksActivity: vi.mocked(aiActivities.transcodeVideoChunksActivity),
-      deleteS3ObjectActivity: vi.mocked(aiActivities.deleteS3ObjectActivity),
-    }
-
-    mockActivities.updateTaskStatusActivity.mockResolvedValue({})
+    mockActivities.updateTaskStatusActivity.mockResolvedValue(undefined)
     mockActivities.createCommentActivity.mockResolvedValue({ id: 'comment-placeholder-id' })
     mockActivities.getEmbeddingContextActivity.mockResolvedValue({
       agent: { id: 'b1' },

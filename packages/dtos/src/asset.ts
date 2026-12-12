@@ -142,45 +142,51 @@ export const assetInfoSchema = z.object({
 
   media: z
     .object({
-      original: z.object({ key: z.string().optional() }).optional(),
+      original: z
+        .object({
+          key: z.string().optional(),
+          filesizeInBytes: z.number().optional(),
+          codec: z.string().optional(),
+        })
+        .nullish(),
       videoTranscodes: z
         .array(
           videoProxyRenditionSchema.extend({
-            id: z.string(),
-            url: z.string(),
-            key: z.string(),
-            size: z.number(),
+            id: z.string().optional(),
+            url: z.string().optional(),
+            key: z.string().optional(),
+            size: z.number().optional(),
           }),
         )
         .optional(),
       imageTranscodes: z
         .array(
           z.object({
-            id: z.string(),
-            url: z.string(),
-            key: z.string(),
+            id: z.string().optional(),
+            url: z.string().optional(),
+            key: z.string().optional(),
             width: z.number(),
             height: z.number(),
-            size: z.number(),
+            size: z.number().optional(),
           }),
         )
         .optional(),
       videoPreview: z
         .object({
-          url: z.string(),
+          url: z.string().optional(),
           key: z.string().optional(),
           codec: z.enum(['h264', 'hevc']).optional(),
         })
         .optional(),
-      pdfTranscode: z.object({ url: z.string(), key: z.string().optional() }).optional(),
+      pdfTranscode: z.object({ url: z.string().optional(), key: z.string().optional() }).optional(),
       isHls: z.boolean().optional(),
       hls: hlsPlaylistSchema.optional(),
       hevcHls: hlsPlaylistSchema.extend({ codec: z.literal('hevc') }).optional(),
       proxyType: z.enum(['image', 'video', 'audio', 'pdf', '3d']).nullable().optional(),
-      metadata: mediaMetadataSchema.optional(),
+      metadata: mediaMetadataSchema.nullish(),
       error: z.string().optional(),
     })
-    .optional(),
+    .nullish(),
   ancestorFolders: z.array(ancestorFolderSchema).optional(),
   versionStack: z
     .object({
@@ -298,12 +304,21 @@ export const removeCommentReactionRequestSchema = z.object({
 })
 export type RemoveCommentReactionRequest = z.infer<typeof removeCommentReactionRequestSchema>
 
+export const commentAnnotationsSchema = z.array(
+  z.object({
+    type: z.enum(['arrow', 'line', 'box', 'freehand']),
+    // Historical chat markers may carry only their type.
+    color: z.string().optional(),
+    points: z.array(z.array(z.number()).min(2)).optional(),
+  }),
+)
+
+export type CommentAnnotation = z.infer<typeof commentAnnotationsSchema>[number]
 export type CommentInfo = {
   id: string
   assetId: string
   message: string | null
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  annotations: any
+  annotations: z.infer<typeof commentAnnotationsSchema> | null
   second: number | null
   creator: AssetUserInfo
   replies: CommentInfo[]
@@ -323,7 +338,7 @@ export const commentInfoSchema: z.ZodType<CommentInfo> = z.object({
   assetId: z.string(),
   message: z.string().nullable(),
 
-  annotations: z.any(),
+  annotations: commentAnnotationsSchema.nullable(),
   second: z.number().nullable(),
   creator: assetUserInfoSchema,
   replies: z.array(z.lazy(() => commentInfoSchema)),

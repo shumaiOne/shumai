@@ -40,9 +40,20 @@ describe('provider api', () => {
   })
 
   it('GET /teams/:teamId/providers returns providers', async () => {
-    vi.mocked(providerService.listByTeam).mockResolvedValue([
-      { id: 'p1', name: 'openai', config: { api: 'openai' } },
-    ] as unknown as Awaited<ReturnType<typeof providerService.listByTeam>>)
+    vi.mocked(providerService.listByTeam, { partial: true }).mockResolvedValue([
+      {
+        id: 'p1',
+        name: 'openai',
+        config: { api: 'openai-completions' },
+        teamId: 't1',
+        isBuiltin: false,
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+        modelsCount: 0,
+        configured: false,
+        refreshUnavailableReason: null,
+      },
+    ])
 
     const res = await app.request('/teams/t1/providers')
 
@@ -59,13 +70,27 @@ describe('provider api', () => {
   })
 
   it('GET /providers/:id/models returns models', async () => {
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
-    vi.mocked(providerService.listModelsByProvider).mockResolvedValue([
-      { modelId: 'm1', name: 'model1' },
-    ] as unknown as Awaited<ReturnType<typeof providerService.listModelsByProvider>>)
+    })
+    vi.mocked(providerService.listModelsByProvider, { partial: true }).mockResolvedValue([
+      {
+        modelId: 'm1',
+        name: 'model1',
+        id: 'm1',
+        providerId: 'p1',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+        config: {
+          reasoning: false,
+          input: ['text'],
+          contextWindow: 128000,
+          maxTokens: 4096,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        },
+      },
+    ])
 
     const res = await app.request('/providers/p1/models')
 
@@ -85,14 +110,14 @@ describe('provider api', () => {
   it('POST /teams/:teamId/providers creates provider', async () => {
     const config = {
       baseUrl: 'https://api.openai.com/v1',
-      api: 'openai-completions',
+      api: 'openai-completions' as const,
     }
     const models = [
       {
         modelId: 'gpt-4',
         name: 'GPT-4',
         config: {
-          api: 'openai-completions',
+          api: 'openai-completions' as const,
           reasoning: false,
           input: ['text' as const],
           contextWindow: 128000,
@@ -101,12 +126,18 @@ describe('provider api', () => {
         },
       },
     ]
-    vi.mocked(providerService.create).mockResolvedValue({
+    vi.mocked(providerService.create, { partial: true }).mockResolvedValue({
       id: 'p1',
       name: 'openai',
       config,
-      models,
-    } as unknown as Awaited<ReturnType<typeof providerService.create>>)
+      models: models.map((m) => ({
+        ...m,
+        id: m.modelId,
+        providerId: 'p1',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      })),
+    })
 
     const res = await app.request('/teams/t1/providers', {
       method: 'POST',
@@ -135,14 +166,14 @@ describe('provider api', () => {
   it('PUT /providers/:id updates provider', async () => {
     const config = {
       baseUrl: 'https://new-url.com',
-      api: 'openai-completions',
+      api: 'openai-completions' as const,
     }
     const models = [
       {
         modelId: 'gpt-4',
         name: 'GPT-4',
         config: {
-          api: 'openai-completions',
+          api: 'openai-completions' as const,
           reasoning: false,
           input: ['text' as const],
           contextWindow: 128000,
@@ -151,16 +182,22 @@ describe('provider api', () => {
         },
       },
     ]
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
-    vi.mocked(providerService.update).mockResolvedValue({
+    })
+    vi.mocked(providerService.update, { partial: true }).mockResolvedValue({
       id: 'p1',
       name: 'openai',
       config,
-      models,
-    } as unknown as Awaited<ReturnType<typeof providerService.update>>)
+      models: models.map((m) => ({
+        ...m,
+        id: m.modelId,
+        providerId: 'p1',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      })),
+    })
 
     const res = await app.request('/providers/p1', {
       method: 'PUT',
@@ -187,10 +224,10 @@ describe('provider api', () => {
   })
 
   it('POST /providers/:id/models creates a model', async () => {
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
+    })
     const modelData = {
       modelId: 'm1',
       name: 'Model 1',
@@ -237,10 +274,10 @@ describe('provider api', () => {
   })
 
   it('PUT /providers/:id/models/:modelDbId updates a model', async () => {
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
+    })
     const updateData = {
       name: 'Updated Model',
     }
@@ -273,13 +310,13 @@ describe('provider api', () => {
   })
 
   it('DELETE /providers/:id/models/:modelDbId deletes a model', async () => {
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
-    vi.mocked(providerService.deleteModel).mockResolvedValue({
+    })
+    vi.mocked(providerService.deleteModel, { partial: true }).mockResolvedValue({
       id: 'm-db-1',
-    } as unknown as Awaited<ReturnType<typeof providerService.deleteModel>>)
+    })
 
     const res = await app.request('/providers/p1/models/m-db-1', {
       method: 'DELETE',
@@ -292,13 +329,13 @@ describe('provider api', () => {
   })
 
   it('DELETE /providers/:id deletes provider', async () => {
-    vi.mocked(providerService.getById).mockResolvedValue({
+    vi.mocked(providerService.getById, { partial: true }).mockResolvedValue({
       id: 'p1',
       teamId: 't1',
-    } as unknown as Awaited<ReturnType<typeof providerService.getById>>)
-    vi.mocked(providerService.delete).mockResolvedValue({
+    })
+    vi.mocked(providerService.delete, { partial: true }).mockResolvedValue({
       id: 'p1',
-    } as unknown as Awaited<ReturnType<typeof providerService.delete>>)
+    })
 
     const res = await app.request('/providers/p1', {
       method: 'DELETE',

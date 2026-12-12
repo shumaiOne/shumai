@@ -28,7 +28,7 @@ type SignupSchema = z.infer<typeof signupSchema>
 function SignupPage() {
   const navigate = useNavigate()
   const search = Route.useSearch()
-  const inviteCode = (search as { inviteCode?: string }).inviteCode
+  const inviteCode = search.inviteCode
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [locale, setLocaleState] = useState<'en' | 'zh' | 'ko'>(() => {
@@ -76,14 +76,14 @@ function SignupPage() {
   const onSubmit = async (data: SignupSchema) => {
     setLoading(true)
     setError(null)
-    const { data: session, error: signUpError } = await signUp.email({
+    const request = {
       email: data.email,
       password: data.password,
       name: data.email, // Use email as the username
       inviteCode: data.inviteCode,
       locale,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    } satisfies SignupSchema & { name: string; locale: typeof locale }
+    const { data: session, error: signUpError } = await signUp.email(request)
 
     setLoading(false)
     if (signUpError) {
@@ -300,7 +300,8 @@ export const Route = createFileRoute('/signup')({
   component: SignupPage,
   validateSearch: (search: Record<string, unknown>) => {
     return {
-      inviteCode: (search.inviteCode as string) || undefined,
+      inviteCode:
+        typeof search.inviteCode === 'string' ? search.inviteCode || undefined : undefined,
     }
   },
   beforeLoad: () => {

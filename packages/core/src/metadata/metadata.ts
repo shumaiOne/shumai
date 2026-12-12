@@ -467,8 +467,7 @@ export class MetadataService {
       let stringValue: string | null = null
       let numberValue: number | null = null
       let booleanValue: boolean | null = null
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let jsonValue: any = null
+      let jsonValue: unknown = null
       let dateValue: Date | null = null
 
       if (typeof value === 'string') {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { userFixture } from '@shumai/db/test'
 import { Hono } from 'hono'
 import type { Prisma } from '@shumai/db'
 import { authMiddleware } from './auth'
@@ -42,10 +43,9 @@ describe('authMiddleware', () => {
   })
 
   it('allows access when authenticated', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+    vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+    vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
 
     const res = await app.request('/test')
     expect(res.status).toBe(200)
@@ -64,20 +64,18 @@ describe('authMiddleware', () => {
     })
 
     it('allows GET for reviewer', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+      vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+      vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
 
       const res = await app.request('/test')
       expect(res.status).toBe(200)
     })
 
     it('rejects POST for reviewer', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+      vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+      vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
       vi.mocked(teamService.hasWritableRoleInAnyTeam).mockResolvedValue(false) // No owner/editor role
 
       const res = await app.request('/test', { method: 'POST' })
@@ -86,10 +84,9 @@ describe('authMiddleware', () => {
     })
 
     it('allows POST /recents/view for reviewer', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+      vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+      vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
       vi.mocked(teamService.hasWritableRoleInAnyTeam).mockResolvedValue(false)
 
       const res = await app.request('/test/recents/view', { method: 'POST' })
@@ -97,20 +94,18 @@ describe('authMiddleware', () => {
     })
 
     it('allows POST /search for reviewer', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+      vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+      vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
 
       const res = await app.request('/test/search', { method: 'POST' })
       expect(res.status).toBe(200)
     })
 
     it('allows POST for a user with a writable role', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(auth.api.getSession).mockResolvedValue({ user: { id: 'user1' } } as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(userService.getUserById).mockResolvedValue({ id: 'user1' } as any)
+      vi.mocked(auth.api.getSession, { partial: true }).mockResolvedValue({ user: userFixture() })
+
+      vi.mocked(userService.getUserById, { partial: true }).mockResolvedValue({ id: 'user1' })
       vi.mocked(teamService.hasWritableRoleInAnyTeam).mockResolvedValue(true)
 
       const res = await app.request('/test', { method: 'POST' })
@@ -120,7 +115,7 @@ describe('authMiddleware', () => {
     const createTokenApp = () =>
       new Hono<{ Variables: { user: User } }>()
         .use('*', async (c, next) => {
-          c.set('user', { id: 'token-user' } as unknown as User)
+          c.set('user', userFixture({ id: 'token-user' }))
           await next()
         })
         .use('*', authMiddleware)

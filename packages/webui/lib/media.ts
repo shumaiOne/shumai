@@ -1,7 +1,5 @@
-import type { ImageTranscode, VideoProxyCodec, VideoTranscode } from '@shumai/dtos'
+import type { VideoProxyCodec } from '@shumai/dtos'
 import { m } from '@/ui/paraglide/messages.js'
-
-type Transcode = ImageTranscode | VideoTranscode
 
 const WEB_IMAGE_EXTENSION_REGEX = /\.(png|jpe?g|webp|gif|svg|avif|bmp|ico)$/i
 
@@ -16,10 +14,10 @@ export function getVideoDownloadFormat(codec?: VideoProxyCodec) {
   return 'MP4'
 }
 
-export function getBestTranscode(
-  transcodes: Transcode[] | undefined,
+export function getBestTranscode<T extends { width?: number }>(
+  transcodes: T[] | undefined,
   screenWidth: number,
-): Transcode | null {
+): T | null {
   if (!transcodes || transcodes.length === 0) {
     return null
   }

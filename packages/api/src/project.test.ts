@@ -140,11 +140,11 @@ describe('project api', () => {
   })
 
   it('PUT /projects/:projectId', async () => {
-    vi.mocked(projectService.updateProject).mockResolvedValue({
+    vi.mocked(projectService.updateProject, { partial: true }).mockResolvedValue({
       id: 'foo',
       name: 'updated',
       coverImage: 'http://s3/bucket/key',
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const res = await app.request('/projects/foo', {
       method: 'PUT',
@@ -164,11 +164,11 @@ describe('project api', () => {
   })
 
   it('GET /projects/:projectId', async () => {
-    vi.mocked(projectService.getProject).mockResolvedValue({
+    vi.mocked(projectService.getProject, { partial: true }).mockResolvedValue({
       id: 'p',
       name: 'foo.png',
       rootFolder: 'root_folder_id',
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    })
 
     const res = await app.request('/projects/p')
 
@@ -385,7 +385,7 @@ describe('project api', () => {
   })
 
   it('GET /projects', async () => {
-    vi.mocked(projectService.getUserProjects).mockResolvedValue([
+    vi.mocked(projectService.getUserProjects, { partial: true }).mockResolvedValue([
       {
         id: 'proj1',
         name: 'My Project',
@@ -394,7 +394,7 @@ describe('project api', () => {
         enableNotification: true,
         updatedAt: '2026-06-21T00:00:00.000Z',
       },
-    ] as unknown as ProjectInfo[])
+    ])
 
     const res = await app.request('/projects?first=10')
 
@@ -413,7 +413,7 @@ describe('project api', () => {
   })
 
   it('GET /projects with previewFormat=jpeg', async () => {
-    vi.mocked(projectService.getUserProjects).mockResolvedValue([
+    vi.mocked(projectService.getUserProjects, { partial: true }).mockResolvedValue([
       {
         id: 'proj1',
         name: 'My Project',
@@ -423,7 +423,7 @@ describe('project api', () => {
         enableNotification: true,
         updatedAt: '2026-06-21T00:00:00.000Z',
       },
-    ] as unknown as ProjectInfo[])
+    ])
 
     const res = await app.request('/projects?first=10&previewFormat=jpeg')
 

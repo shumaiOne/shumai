@@ -264,8 +264,8 @@ export function TeamSettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false)
 
-  const { setMetadata, getMetadata } = useUserMetadataStore()
-  const currentLocale = getMetadata<string>('locale') || getLocale()
+  const { setMetadata, getStringMetadata } = useUserMetadataStore()
+  const currentLocale = getStringMetadata('locale') || getLocale()
 
   const handleLanguageChange = async (newLocale: string) => {
     if (newLocale === 'en' || newLocale === 'zh' || newLocale === 'ko') {
@@ -530,22 +530,11 @@ export function TeamSettingsPage() {
     return <div className="p-8 text-center text-red-500">{m.failed_load_settings()}</div>
   }
 
-  let currentVideoStrategy =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (settings as any)?.transcode?.videoStrategy || VideoTranscodeStrategy.best_match
-  if (currentVideoStrategy === 'single' || currentVideoStrategy === 'disable') {
-    currentVideoStrategy = VideoTranscodeStrategy.best_match
-  } else if (
-    currentVideoStrategy === 'full' ||
-    currentVideoStrategy === 'all' ||
-    currentVideoStrategy === 'multi'
-  ) {
-    currentVideoStrategy = VideoTranscodeStrategy.multi
-  }
+  const currentVideoStrategy =
+    settings?.transcode?.videoStrategy || VideoTranscodeStrategy.best_match
 
   const currentHardwareAcceleration =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (settings as any)?.transcode?.hardwareAcceleration || HardwareAcceleration.off
+    settings?.transcode?.hardwareAcceleration || HardwareAcceleration.off
 
   const currentThreads = localThreads ?? serverThreads
   const currentHlsEnabled =

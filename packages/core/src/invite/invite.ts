@@ -1,5 +1,5 @@
 import { prisma } from '@shumai/db'
-import { InviteRole, ProjectMemberRole, TeamMemberRole } from '@shumai/db'
+import { InviteRole } from '@shumai/db'
 import { ulid } from 'ulid'
 
 export interface CreateTeamInviteRequest {
@@ -52,9 +52,9 @@ export class InviteService {
     const inv = await prisma.invite.findUniqueOrThrow({
       where: { code },
       include: {
-        team: true,
-        project: true,
-        inviter: true,
+        team: { select: { name: true } },
+        project: { select: { id: true, name: true } },
+        inviter: { select: { name: true } },
       },
     })
 
@@ -70,7 +70,7 @@ export class InviteService {
       return false
     }
 
-    if (inv.used) {
+    if (inv.used || inv.role === null) {
       return false
     }
 
@@ -84,6 +84,7 @@ export class InviteService {
         include: { team: true, project: true },
       })
 
+      if (inv.role === null) throw new Error('invite code has a missing role')
       const claimed = await tx.invite.updateMany({
         where: { id: inv.id, used: false },
         data: { used: true },
@@ -113,7 +114,7 @@ export class InviteService {
               where: { id: tm.id },
               data: {
                 scope: 'team',
-                role: inv.role as unknown as TeamMemberRole,
+                role: inv.role,
               },
             })
           }
@@ -122,7 +123,7 @@ export class InviteService {
             data: {
               teamId: inv.teamId,
               userId: user.id,
-              role: inv.role as unknown as TeamMemberRole,
+              role: inv.role,
               scope: 'team',
             },
           })
@@ -154,7 +155,7 @@ export class InviteService {
             data: {
               projectId: inv.projectId,
               teamMemberId: tm.id,
-              role: inv.role as unknown as ProjectMemberRole,
+              role: inv.role,
             },
           })
         }

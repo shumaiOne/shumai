@@ -30,8 +30,7 @@ describe('readSkillTool', () => {
         status: 'uploaded',
       },
     })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service.getObject return value
-    ;(s3Service.getObject as any).mockResolvedValue({
+    vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
       buffer: makeSkillZipBuffer('# Content'),
       contentType: 'application/zip',
     })
@@ -55,8 +54,7 @@ describe('readSkillTool', () => {
       },
     })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-    ;(s3Service.getObject as any).mockResolvedValue({
+    vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
       buffer: makeSkillZipBuffer('# Test Skill Content'),
       contentType: 'application/zip',
     })
@@ -64,8 +62,7 @@ describe('readSkillTool', () => {
     const readSkillTool = createReadSkillTool(undefined, () => {})
     const result = await invokeTool(readSkillTool, '1', { skillId: skill.id }, undefined, undefined)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((result.content[0] as any).text).toBe('# Test Skill Content')
+    expect(result.content[0]).toMatchObject({ text: '# Test Skill Content' })
     expect(s3Service.getObject).toHaveBeenCalled()
   })
 
@@ -84,8 +81,7 @@ describe('readSkillTool', () => {
     zip.addFile('nested/SKILL.md', Buffer.from('# Extracted Content'))
     const zipBuffer = zip.toBuffer()
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-    ;(s3Service.getObject as any).mockResolvedValue({
+    vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
       buffer: zipBuffer,
       contentType: 'application/zip',
     })
@@ -93,8 +89,7 @@ describe('readSkillTool', () => {
     const readSkillTool = createReadSkillTool(undefined, () => {})
     const result = await invokeTool(readSkillTool, '1', { skillId: skill.id }, undefined, undefined)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((result.content[0] as any).text).toBe('# Extracted Content')
+    expect(result.content[0]).toMatchObject({ text: '# Extracted Content' })
     expect(s3Service.getObject).toHaveBeenCalled()
   })
 
@@ -245,8 +240,7 @@ describe('readSkillTool', () => {
         },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-      ;(s3Service.getObject as any).mockResolvedValue({
+      vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
         buffer: makeSkillZipBuffer('# Owner Skill'),
         contentType: 'application/zip',
       })
@@ -259,8 +253,7 @@ describe('readSkillTool', () => {
         undefined,
         undefined,
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((resultOwner.content[0] as any).text).toBe('# Owner Skill')
+      expect(resultOwner.content[0]).toMatchObject({ text: '# Owner Skill' })
 
       const reviewerTool = createReadSkillTool(reviewerUser.id, () => {})
       await expect(
@@ -314,8 +307,7 @@ describe('readSkillTool', () => {
         data: { projectId: project.id, teamMemberId: projEditorTm.id, role: 'editor' },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-      ;(s3Service.getObject as any).mockResolvedValue({
+      vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
         buffer: makeSkillZipBuffer('# Editor Project Skill Content'),
         contentType: 'application/zip',
       })
@@ -334,8 +326,7 @@ describe('readSkillTool', () => {
         undefined,
         undefined,
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((result.content[0] as any).text).toBe('# Editor Project Skill Content')
+      expect(result.content[0]).toMatchObject({ text: '# Editor Project Skill Content' })
     })
   })
 
@@ -422,8 +413,7 @@ describe('readSkillTool', () => {
         },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-      ;(s3Service.getObject as any).mockResolvedValue({
+      vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
         buffer: makeSkillZipBuffer('# Enabled For Agent Skill'),
         contentType: 'application/zip',
       })
@@ -436,8 +426,7 @@ describe('readSkillTool', () => {
         undefined,
         undefined,
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((result.content[0] as any).text).toBe('# Enabled For Agent Skill')
+      expect(result.content[0]).toMatchObject({ text: '# Enabled For Agent Skill' })
     })
 
     it('should allow loading any skill when enabledSkillIds is not provided (backward compatibility)', async () => {
@@ -451,8 +440,7 @@ describe('readSkillTool', () => {
         },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mocking s3Service return
-      ;(s3Service.getObject as any).mockResolvedValue({
+      vi.mocked(s3Service.getObject, { partial: true }).mockResolvedValue({
         buffer: makeSkillZipBuffer('# No Filter Skill'),
         contentType: 'application/zip',
       })
@@ -465,8 +453,7 @@ describe('readSkillTool', () => {
         undefined,
         undefined,
       )
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((result.content[0] as any).text).toBe('# No Filter Skill')
+      expect(result.content[0]).toMatchObject({ text: '# No Filter Skill' })
     })
   })
 })

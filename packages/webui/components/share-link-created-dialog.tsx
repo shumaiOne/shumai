@@ -50,7 +50,7 @@ export function ShareLinkCreatedDialog({
         param: { shareId },
       })
       if (!res.ok) throw new Error(m.failed_fetch_share_link())
-      return (await res.json()) as unknown as ShareLinkInfo
+      return await res.json()
     },
     initialData: shareLink ?? undefined,
     enabled: open && !!shareId,
@@ -92,7 +92,7 @@ export function ShareLinkCreatedDialog({
         json: { name },
       })
       if (!res.ok) throw new Error(m.failed_rename_share_link())
-      return (await res.json()) as unknown as ShareLinkInfo
+      return await res.json()
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(['share', updated.id], updated)

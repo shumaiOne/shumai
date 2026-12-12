@@ -21,13 +21,6 @@ interface SeekSession {
   finishWait: (() => void) | null
 }
 
-interface HtmlVideoElementWithCallback {
-  requestVideoFrameCallback?: (
-    callback: (now: DOMHighResTimeStamp, metadata: { mediaTime: number }) => void,
-  ) => number
-  cancelVideoFrameCallback?: (id: number) => void
-}
-
 // If requestVideoFrameCallback is supported but has not delivered a frame within
 // this window after playback starts, fall back to the currentTime/RAF driver so
 // the playhead can never freeze permanently on an engine that stops emitting rVFC.
@@ -106,7 +99,7 @@ export function useFramePlayer(
         return
       }
 
-      const videoWithCallback = video as unknown as HtmlVideoElementWithCallback
+      const videoWithCallback = video
       const rVfcSupported = !!videoWithCallback.requestVideoFrameCallback
 
       // Calculate dynamic stall threshold (minimum 100ms, or 3 frames of duration)
@@ -167,7 +160,7 @@ export function useFramePlayer(
       const scrubPause = scrubPauseRef.current
       scrubPauseRef.current = false
       if (rVfcId !== null) {
-        const videoWithCallback = video as unknown as HtmlVideoElementWithCallback
+        const videoWithCallback = video
         if (videoWithCallback.cancelVideoFrameCallback) {
           try {
             videoWithCallback.cancelVideoFrameCallback(rVfcId)
@@ -226,7 +219,7 @@ export function useFramePlayer(
       video.removeEventListener('pause', handlePause)
       video.removeEventListener('ended', handleEnded)
       if (rVfcId !== null) {
-        const videoWithCallback = video as unknown as HtmlVideoElementWithCallback
+        const videoWithCallback = video
         if (videoWithCallback.cancelVideoFrameCallback) {
           try {
             videoWithCallback.cancelVideoFrameCallback(rVfcId)
@@ -304,7 +297,7 @@ export function useFramePlayer(
         setCurrentFrame(finalFrame)
 
         // Verify with requestVideoFrameCallback in the background (non-blocking)
-        const videoWithCallback = video as unknown as HtmlVideoElementWithCallback
+        const videoWithCallback = video
         if (videoWithCallback.requestVideoFrameCallback) {
           videoWithCallback.requestVideoFrameCallback((_now, metadata) => {
             const compositorFrame = Math.floor(metadata.mediaTime * frameRate + 0.45)

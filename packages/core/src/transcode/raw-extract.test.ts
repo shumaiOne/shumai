@@ -18,31 +18,23 @@ vi.mock('exiftool-vendored', () => ({
   },
 }))
 
-// Mock sharp
-vi.mock('sharp', () => {
-  const mockMetadata = vi.fn()
-  const mockSharp = vi.fn(() => ({
-    metadata: mockMetadata,
-  }))
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ;(mockSharp as any)._mockMetadata = mockMetadata
-  return { default: mockSharp }
-})
-
-// Mock child_process
-vi.mock('child_process', () => ({
-  execFile: vi.fn(),
+const { mockMetadata, mockExecFile } = vi.hoisted(() => ({
+  mockMetadata: vi.fn<() => Promise<{ width?: number; height?: number }>>(),
+  mockExecFile:
+    vi.fn<
+      (
+        bin: string,
+        args: string[],
+        options: object,
+        callback: (error: Error | null, result?: { stdout: string; stderr: string }) => void,
+      ) => void
+    >(),
 }))
-
+vi.mock('sharp', () => ({ default: vi.fn(() => ({ metadata: mockMetadata })) }))
+vi.mock('child_process', () => ({ execFile: mockExecFile }))
 import { exiftool } from 'exiftool-vendored'
-import sharp from 'sharp'
-import { execFile } from 'child_process'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockMetadata = (sharp as any)._mockMetadata as ReturnType<typeof vi.fn>
 const mockExtractBinaryTag = vi.mocked(exiftool.extractBinaryTag)
 const mockRead = vi.mocked(exiftool.read)
-const mockExecFile = vi.mocked(execFile)
 
 describe('extractEmbeddedJpeg', () => {
   beforeEach(() => {
@@ -255,16 +247,10 @@ describe('decodeRawWithDcraw', () => {
 
     let executedArgs: string[] = []
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      executedArgs = args as string[]
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      executedArgs = args
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.cr2')
@@ -296,16 +282,10 @@ describe('decodeRawWithDcraw', () => {
 
     let executedArgs: string[] = []
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      executedArgs = args as string[]
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      executedArgs = args
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.arw')
@@ -329,16 +309,10 @@ describe('decodeRawWithDcraw', () => {
 
     let executedArgs: string[] = []
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      executedArgs = args as string[]
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      executedArgs = args
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.nef')
@@ -353,16 +327,10 @@ describe('decodeRawWithDcraw', () => {
 
     let executedArgs: string[] = []
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      executedArgs = args as string[]
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      executedArgs = args
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.dng')
@@ -380,16 +348,10 @@ describe('decodeRawWithDcraw', () => {
 
       let executedArgs: string[] = []
       mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-        executedArgs = args as string[]
-        const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+        executedArgs = args
+        const tiffDest = args[args.indexOf('-Z') + 1]
         fs.writeFileSync(tiffDest, 'tiff-data')
-        const callback = typeof _opts === 'function' ? _opts : cb
-        if (callback) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ;(callback as any)(null, { stdout: '', stderr: '' })
-        }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return {} as any
+        cb(null, { stdout: '', stderr: '' })
       })
 
       const result = await decodeRawWithDcraw('/path/to/photo.dng')
@@ -409,16 +371,9 @@ describe('decodeRawWithDcraw', () => {
   it('returns null and cleans up when dcraw_emu exits with non-zero code', async () => {
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, _args, _opts, cb) => {
-      const callback = typeof _opts === 'function' ? _opts : cb
       const err = new Error('Command failed: dcraw_emu')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(err as any).code = 1
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(err)
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      Object.assign(err, { code: 1 })
+      cb(err)
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.cr2')
@@ -429,16 +384,9 @@ describe('decodeRawWithDcraw', () => {
   it('returns null and cleans up when dcraw_emu times out', async () => {
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, _args, _opts, cb) => {
-      const callback = typeof _opts === 'function' ? _opts : cb
       const err = new Error('Process timed out')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(err as any).code = 'ETIMEDOUT'
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(err)
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      Object.assign(err, { code: 'ETIMEDOUT' })
+      cb(err)
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.cr2')
@@ -449,16 +397,9 @@ describe('decodeRawWithDcraw', () => {
   it('returns null and cleans up when dcraw_emu is not found (ENOENT)', async () => {
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, _args, _opts, cb) => {
-      const callback = typeof _opts === 'function' ? _opts : cb
       const err = new Error('spawn dcraw_emu ENOENT')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(err as any).code = 'ENOENT'
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(err)
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      Object.assign(err, { code: 'ENOENT' })
+      cb(err)
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.cr2')
@@ -469,13 +410,7 @@ describe('decodeRawWithDcraw', () => {
   it('returns null and cleans up when output TIFF is missing or empty', async () => {
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, _args, _opts, cb) => {
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     const result = await decodeRawWithDcraw('/path/to/photo.cr2')
@@ -522,15 +457,9 @@ describe('extractAndValidateRawPreview', () => {
     } as never)
 
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
 
     mockMetadata.mockResolvedValueOnce({ width: 6000, height: 4000 })
@@ -561,15 +490,9 @@ describe('extractAndValidateRawPreview', () => {
     // Fallback dcraw_emu
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      const tiffDest = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(tiffDest, 'tiff-data')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
     mockMetadata.mockResolvedValueOnce({ width: 6000, height: 4000 })
 
@@ -591,13 +514,7 @@ describe('extractAndValidateRawPreview', () => {
 
     mockRead.mockRejectedValueOnce(new Error('fail'))
     mockExecFile.mockImplementationOnce((_bin, _args, _opts, cb) => {
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(new Error('dcraw failed'))
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(new Error('dcraw failed'))
     })
 
     const result = await extractAndValidateRawPreview('/path/to/photo.cr2')
@@ -614,15 +531,9 @@ describe('extractAndValidateRawPreview', () => {
     let createdTiff = ''
     mockRead.mockResolvedValueOnce({ ImageWidth: 6000, ImageHeight: 4000 } as never)
     mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-      createdTiff = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+      createdTiff = args[args.indexOf('-Z') + 1]
       fs.writeFileSync(createdTiff, 'corrupt-tiff')
-      const callback = typeof _opts === 'function' ? _opts : cb
-      if (callback) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ;(callback as any)(null, { stdout: '', stderr: '' })
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return {} as any
+      cb(null, { stdout: '', stderr: '' })
     })
     mockMetadata.mockRejectedValueOnce(new Error('Invalid TIFF'))
 
@@ -648,15 +559,9 @@ describe('extractAndValidateRawPreview', () => {
       } as never)
 
       mockExecFile.mockImplementationOnce((_bin, args, _opts, cb) => {
-        const tiffDest = (args as string[])[(args as string[]).indexOf('-Z') + 1]
+        const tiffDest = args[args.indexOf('-Z') + 1]
         fs.writeFileSync(tiffDest, 'tiff-data')
-        const callback = typeof _opts === 'function' ? _opts : cb
-        if (callback) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          ;(callback as any)(null, { stdout: '', stderr: '' })
-        }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return {} as any
+        cb(null, { stdout: '', stderr: '' })
       })
       mockMetadata.mockResolvedValueOnce({ width: 6000, height: 4000 })
 

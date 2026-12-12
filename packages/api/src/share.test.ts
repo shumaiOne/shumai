@@ -1,3 +1,5 @@
+import type { AssetInfo } from '@shumai/dtos'
+const assetDates = { createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }
 import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import shareRoute from './share'
@@ -22,10 +24,11 @@ import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { s3Service } from '@shumai/core/src/s3/s3'
 
 vi.mock('./middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    c.set('user', { id: 'user1', name: 'Test User' } as any)
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
+    c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },
 }))
@@ -101,11 +104,11 @@ describe('Share API', () => {
   // Public Routes
   describe('POST /shares/:shareId/views', () => {
     test('attributes an authorized asset view to a verified guest', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         rootFolderId: 'folder1',
       } as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
       vi.spyOn(assetService, 'resolveLatestVersionId').mockResolvedValue('asset1')
-      vi.spyOn(userService, 'getUserById').mockResolvedValue({
+      vi.mocked(vi.spyOn(userService, 'getUserById'), { partial: true }).mockResolvedValue({
         id: 'guest1',
         guestEmail: 'alice@example.com',
       } as Awaited<ReturnType<typeof userService.getUserById>>)
@@ -177,7 +180,7 @@ describe('Share API', () => {
 
   describe('GET /shares/:shareId/info', () => {
     test('Success', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'Public Share',
         isDisabled: false,
@@ -191,12 +194,11 @@ describe('Share API', () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       })
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'Public Share',
         rootFolderId: 'folder1',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       const res = await app.request('/shares/share1/info', {
         method: 'GET',
@@ -212,7 +214,7 @@ describe('Share API', () => {
     })
 
     test('Unauthorized', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'Public Share',
         isDisabled: false,
@@ -241,7 +243,7 @@ describe('Share API', () => {
     })
 
     test('Expired/Disabled', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'Public Share',
         isDisabled: false,
@@ -271,7 +273,7 @@ describe('Share API', () => {
 
   describe('GET /shares/:shareId/folders/:folderId/children', () => {
     test('Success', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'My Share',
         isDisabled: false,
@@ -284,8 +286,7 @@ describe('Share API', () => {
         fieldVisibility: null,
         createdAt: new Date(),
         updatedAt: new Date(),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'listChildren').mockResolvedValue({
         data: [],
         pageInfo: { total: 0, cursor: undefined },
@@ -310,7 +311,7 @@ describe('Share API', () => {
     })
 
     test('applies per-file watermark proxies when watermark enabled', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'My Share',
         isDisabled: false,
@@ -320,11 +321,11 @@ describe('Share API', () => {
         password: null,
         expireAt: null,
         watermarkConfigId: 'cfg1',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'listChildren').mockResolvedValue({
         data: [
           {
+            ...assetDates,
             id: 'video-ready',
             name: 'a.mp4',
             sizeByte: 1,
@@ -349,6 +350,7 @@ describe('Share API', () => {
             },
           },
           {
+            ...assetDates,
             id: 'video-pending',
             name: 'b.mp4',
             sizeByte: 1,
@@ -379,6 +381,7 @@ describe('Share API', () => {
             },
           },
           {
+            ...assetDates,
             id: 'doc',
             name: 'c.pdf',
             sizeByte: 1,
@@ -394,8 +397,7 @@ describe('Share API', () => {
               original: { key: 'files/doc.pdf' },
             },
           },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ] as any,
+        ],
         pageInfo: { total: 3, cursor: undefined },
       })
       vi.spyOn(assetService, 'resolveTargetAssetId').mockImplementation(async (id) => id)
@@ -451,10 +453,10 @@ describe('Share API', () => {
       expireAt: null,
       watermarkConfigId: null,
       fieldVisibility: { status: true, internalNote: false },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any
+    }
 
-    const assetWithFields = {
+    const assetWithFields: AssetInfo = {
+      ...assetDates,
       id: 'file1',
       name: 'a.png',
       sizeByte: 1,
@@ -467,11 +469,12 @@ describe('Share API', () => {
         { fieldId: 'internalNote', value: 'not for guests' },
         { fieldId: 'rating', value: 3 },
       ],
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any
+    }
 
     test('children only include field values visible on the share', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithFields)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithFields,
+      )
       vi.spyOn(assetService, 'listChildren').mockResolvedValue({
         data: [assetWithFields],
         pageInfo: { total: 1, cursor: undefined },
@@ -485,7 +488,7 @@ describe('Share API', () => {
     })
 
     test('children with watermark only include field values visible on the share', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         ...shareLinkWithFields,
         watermarkConfigId: 'cfg1',
       })
@@ -504,7 +507,7 @@ describe('Share API', () => {
     })
 
     test('children include no field values when the share shows no fields', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         ...shareLinkWithFields,
         fieldVisibility: null,
       })
@@ -521,8 +524,12 @@ describe('Share API', () => {
     })
 
     test('file detail only includes field values visible on the share', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithFields)
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue(assetWithFields)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithFields,
+      )
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue(
+        assetWithFields,
+      )
 
       const res = await app.request('/shares/share1/files/file1')
 
@@ -532,11 +539,11 @@ describe('Share API', () => {
     })
 
     test('file detail with watermark only includes field values visible on the share', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         ...shareLinkWithFields,
         watermarkConfigId: 'cfg1',
       })
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue({
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue({
         ...assetWithFields,
         proxyType: 'image',
         media: { proxyType: 'image', videoTranscodes: [], imageTranscodes: [] },
@@ -563,10 +570,10 @@ describe('Share API', () => {
       password: null,
       expireAt: null,
       watermarkConfigId: 'cfg1',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any
+    }
 
-    const videoAsset = {
+    const videoAsset: AssetInfo = {
+      ...assetDates,
       id: 'file1',
       name: 'video.mp4',
       sizeByte: 1024,
@@ -589,17 +596,18 @@ describe('Share API', () => {
         imageTranscodes: [],
         original: { key: 'files/original.mp4' },
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any
+    }
 
     beforeEach(() => {
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue(videoAsset)
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue(videoAsset)
       vi.spyOn(assetService, 'resolveTargetAssetId').mockResolvedValue('file1')
       vi.spyOn(s3Service, 'presign').mockResolvedValue('http://s3/presigned')
     })
 
     test('serves watermarked transcodes when watermark enabled and completed', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(
         new Map([
           [
@@ -632,7 +640,9 @@ describe('Share API', () => {
     })
 
     test('serves watermarked transcodes with hdr flags preserved when watermark enabled and completed', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(
         new Map([
           [
@@ -677,7 +687,9 @@ describe('Share API', () => {
     })
 
     test('serves empty transcode arrays while watermark transcoding is in flight', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(new Map())
 
       const res = await app.request('/shares/share1/files/file1', {
@@ -692,9 +704,11 @@ describe('Share API', () => {
     })
 
     test('clears HLS fields while watermark transcoding is in flight', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(new Map())
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue({
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue({
         ...videoAsset,
         media: {
           ...videoAsset.media,
@@ -719,8 +733,11 @@ describe('Share API', () => {
     })
 
     test('serves watermarked turntable video for a 3d asset when watermark enabled and completed', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
-      const asset3d = {
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
+      const asset3d: AssetInfo = {
+        ...assetDates,
         id: 'file1',
         name: 'model.glb',
         sizeByte: 1024,
@@ -745,9 +762,8 @@ describe('Share API', () => {
           ],
           original: { key: 'files/model.glb' },
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue(asset3d)
+      }
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue(asset3d)
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(
         new Map([
           [
@@ -791,8 +807,11 @@ describe('Share API', () => {
     })
 
     test('strips videoPreview url and serves empty videoTranscodes for a 3d asset while watermark is in flight', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
-      const asset3d = {
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
+      const asset3d: AssetInfo = {
+        ...assetDates,
         id: 'file1',
         name: 'model.glb',
         sizeByte: 1024,
@@ -817,9 +836,8 @@ describe('Share API', () => {
           ],
           original: { key: 'files/model.glb' },
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue(asset3d)
+      }
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue(asset3d)
       vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap').mockResolvedValue(new Map())
 
       const res = await app.request('/shares/share1/files/file1', {
@@ -834,8 +852,10 @@ describe('Share API', () => {
     })
 
     test('leaves non-video/image media untouched when watermark enabled', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue(shareLinkWithWatermark)
-      vi.spyOn(assetService, 'getAsset').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue(
+        shareLinkWithWatermark,
+      )
+      vi.mocked(vi.spyOn(assetService, 'getAsset'), { partial: true }).mockResolvedValue({
         id: 'file1',
         name: 'doc.pdf',
         sizeByte: 1024,
@@ -850,8 +870,7 @@ describe('Share API', () => {
           imageTranscodes: [],
           original: { key: 'files/doc.pdf' },
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       const resolveSpy = vi.spyOn(assetService, 'resolveTargetAssetId')
       const wfSpy = vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap')
 
@@ -868,7 +887,7 @@ describe('Share API', () => {
     })
 
     test('serves original media unchanged when watermark disabled', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'My Share',
         isDisabled: false,
@@ -878,8 +897,7 @@ describe('Share API', () => {
         password: null,
         expireAt: null,
         watermarkConfigId: null,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       const wfSpy = vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap')
 
       const res = await app.request('/shares/share1/files/file1', {
@@ -1011,7 +1029,7 @@ describe('Share API', () => {
 
   describe('GET /shares/:shareId', () => {
     test('Success', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'test-share',
         isDisabled: false,
@@ -1044,7 +1062,7 @@ describe('Share API', () => {
 
   describe('POST /shares/:shareId/assets', () => {
     test('Success', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'test-share',
         isDisabled: false,
@@ -1229,7 +1247,9 @@ describe('Share API', () => {
     test.each(['prepare', 'clipboard'])(
       'does not count a URL requested for %s',
       async (purpose) => {
-        vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+        vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), {
+          partial: true,
+        }).mockResolvedValue({
           allowDownload: true,
         } as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
         vi.spyOn(assetService, 'getDownloadUrlWithAsset').mockResolvedValue({
@@ -1249,10 +1269,9 @@ describe('Share API', () => {
     )
 
     test('Success for symlink asset in share', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         allowDownload: true,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'getDownloadUrlWithAsset').mockResolvedValue({
         url: 'https://s3.example.com/download',
         assetId: 'target1',
@@ -1281,12 +1300,11 @@ describe('Share API', () => {
     })
 
     test('Rejects when allowDownload is disabled', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         name: 'No Download',
         allowDownload: false,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       const getDownloadUrlSpy = vi
         .spyOn(assetService, 'getDownloadUrlWithAsset')
         .mockResolvedValue({ url: 'https://s3.example.com/download', assetId: 'target1' })
@@ -1306,10 +1324,12 @@ describe('Share API', () => {
 
   describe('GET /shares/:shareId/files/:fileId/m3u8 routes', () => {
     test('keeps the HEVC selector and password on a watermarked playlist', async () => {
-      const access = vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
-        id: 'share1',
-        watermarkConfigId: 'wm1',
-      } as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
+      const access = vi
+        .mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true })
+        .mockResolvedValue({
+          id: 'share1',
+          watermarkConfigId: 'wm1',
+        } as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
       const master = vi
         .spyOn(assetService, 'getHlsMasterPlaylist')
         .mockResolvedValue(
@@ -1339,11 +1359,10 @@ describe('Share API', () => {
     })
 
     test('returns master playlist with query password preserved in variant URLs', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         watermarkConfigId: null,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'getHlsMasterPlaylist').mockResolvedValue(
         '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4628000\n1080p/index.m3u8\n',
       )
@@ -1361,11 +1380,10 @@ describe('Share API', () => {
     })
 
     test('returns variant playlist with rewritten segment URLs', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         watermarkConfigId: 'wm1',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'getHlsVariantPlaylist').mockResolvedValue(
         '#EXTM3U\n#EXT-X-MAP:URI="http://presigned/init.mp4"\nhttp://presigned/seg0.m4s\n',
       )
@@ -1394,11 +1412,10 @@ describe('Share API', () => {
     })
 
     test('resolves latest version id when fileId is a symlink to a version stack', async () => {
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
         watermarkConfigId: null,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
       vi.spyOn(assetService, 'resolveLatestVersionId').mockResolvedValue('child-version-file-id')
       vi.spyOn(assetService, 'getHlsMasterPlaylist').mockResolvedValue(
         '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4628000\n1080p/index.m3u8\n',
@@ -1431,13 +1448,13 @@ describe('Share API', () => {
     })
 
     test('rejects spoofed x-guest-user-id header without cookie', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         projectId: 'p1',
-      } as unknown as Awaited<ReturnType<typeof shareService.getShareLink>>)
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      })
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
-      } as unknown as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
+      })
       vi.spyOn(assetService, 'resolveTargetAssetId').mockResolvedValue('file1')
 
       const res = await app.request('/shares/share1/files/file1/comments', {
@@ -1453,26 +1470,24 @@ describe('Share API', () => {
     })
 
     test('allows valid guest cookie bound to shareId and creates comment', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         projectId: 'p1',
-      } as unknown as Awaited<ReturnType<typeof shareService.getShareLink>>)
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      })
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
-      } as unknown as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
+      })
       vi.spyOn(assetService, 'resolveTargetAssetId').mockResolvedValue('file1')
-      vi.spyOn(userService, 'getUserById').mockResolvedValue({
+      vi.mocked(vi.spyOn(userService, 'getUserById'), { partial: true }).mockResolvedValue({
         id: 'guest1',
         name: 'Guest Alice',
         guestEmail: 'alice@guest.com',
-      } as unknown as Awaited<ReturnType<typeof userService.getUserById>>)
-      vi.spyOn(assetService, 'createComment').mockResolvedValue({
+      })
+      vi.mocked(vi.spyOn(assetService, 'createComment'), { partial: true }).mockResolvedValue({
         id: 'comm1',
         message: 'hello from alice',
-      } as unknown as Awaited<ReturnType<typeof assetService.createComment>>)
-      vi.spyOn(notificationService, 'create').mockResolvedValue(
-        undefined as unknown as Awaited<ReturnType<typeof notificationService.create>>,
-      )
+      })
+      vi.spyOn(notificationService, 'create').mockResolvedValue(undefined)
 
       const token = createGuestToken({ userId: 'guest1', shareId: 'share1' })
       const res = await app.request('/shares/share1/files/file1/comments', {
@@ -1495,13 +1510,13 @@ describe('Share API', () => {
     })
 
     test('rejects guest cookie bound to a different shareId', async () => {
-      vi.spyOn(shareService, 'getShareLink').mockResolvedValue({
+      vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         projectId: 'p1',
-      } as unknown as Awaited<ReturnType<typeof shareService.getShareLink>>)
-      vi.spyOn(shareService, 'verifyPublicAccess').mockResolvedValue({
+      })
+      vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         id: 'share1',
-      } as unknown as Awaited<ReturnType<typeof shareService.verifyPublicAccess>>)
+      })
 
       const wrongToken = createGuestToken({ userId: 'guest1', shareId: 'other-share' })
       const res = await app.request('/shares/share1/files/file1/comments', {

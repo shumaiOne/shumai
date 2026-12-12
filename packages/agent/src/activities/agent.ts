@@ -987,7 +987,9 @@ export const getCommentActivity = defineStep(async function getCommentActivity(c
 export const getProjectAutofillFieldsActivity = defineStep(
   async function getProjectAutofillFieldsActivity(projectId: string) {
     const fields = await metadataService.listProjectFields('', projectId)
-    return fields.filter((f) => f.field.config?.autofillSource === 'CONTENT').map((f) => f.field)
+    return fields.flatMap(({ field }) =>
+      field.config?.autofillSource === 'CONTENT' ? [{ ...field, config: field.config }] : [],
+    )
   },
 )
 

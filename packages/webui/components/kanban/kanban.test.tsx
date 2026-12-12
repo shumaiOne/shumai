@@ -459,8 +459,7 @@ describe('Kanban UI Unit & Component Tests', () => {
         json: async () => ({ id: 'new-goal', title: 'New Goal' }),
       })
       // Mocking hono RPC client method for unit testing
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.goals.$post as any) = mockPost
+      client.api.teams[':teamId'].kanban.goals.$post = mockPost
 
       const onClose = vi.fn()
       render(<KanbanCreateGoalDialog teamId="team-1" isOpen={true} onClose={onClose} />, {
@@ -814,8 +813,7 @@ describe('Kanban UI Unit & Component Tests', () => {
         },
       ]
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.goals.$get as any) = vi.fn().mockResolvedValue({
+      client.api.teams[':teamId'].kanban.goals.$get = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({ data: mockGoals }),
       })
@@ -940,8 +938,7 @@ describe('Kanban UI Unit & Component Tests', () => {
           pageInfo: { total: 0, hasNextPage: false },
         }),
       })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(client.api.teams[':teamId'].kanban.tasks.$get as any) = mockGet
+      client.api.teams[':teamId'].kanban.tasks.$get = mockGet
 
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 

@@ -334,8 +334,7 @@ export class UploadService {
         const hardwareAcceleration = settings?.transcode?.hardwareAcceleration || 'off'
         const hlsEnabled = settings?.transcode?.hlsEnabled ?? false
         const hlsResolutions = settings?.transcode?.hlsResolutions
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await new VideoTranscoder(tx as any, asset.id, team.id, projectId)
+        await new VideoTranscoder(tx, asset.id, team.id, projectId)
           .setStrategy(strategy)
           .setVideoResolutions(videoResolutions)
           .setHardwareAcceleration(hardwareAcceleration)
@@ -346,13 +345,9 @@ export class UploadService {
           .withPoster()
           .submit()
       } else if (isAudio) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await new VideoTranscoder(tx as any, asset.id, team.id, projectId)
-          .setThreads(threads)
-          .submit()
+        await new VideoTranscoder(tx, asset.id, team.id, projectId).setThreads(threads).submit()
       } else if (isImage) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await new ImageTranscoder(tx as any, asset.id, team.id, projectId).withThumbnail().submit()
+        await new ImageTranscoder(tx, asset.id, team.id, projectId).withThumbnail().submit()
       } else if (isPdf) {
         const isOffice = isOfficeDocument(asset.mediaType, asset.name)
         const isHtml = isHtmlDocument(asset.mediaType, asset.name)
@@ -368,11 +363,7 @@ export class UploadService {
           }
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await new PdfTranscoder(tx as any, asset.id, team.id, projectId)
-          .withSprite()
-          .withPoster()
-          .submit()
+        await new PdfTranscoder(tx, asset.id, team.id, projectId).withSprite().withPoster().submit()
       } else if (is3D) {
         const turntableAvailable = await turntableService.isAvailable(team.id)
         if (!turntableAvailable) {
@@ -383,8 +374,7 @@ export class UploadService {
           return
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await new ModelTranscoder(tx as any, asset.id, team.id, projectId)
+        await new ModelTranscoder(tx, asset.id, team.id, projectId)
           .withSprite()
           .withPoster()
           .submit()

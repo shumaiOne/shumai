@@ -4,7 +4,7 @@ import { mediaGenerationService } from '@shumai/core/src/media-generation/media-
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { sanitizeFilename } from '@shumai/core/src/utils/filename'
 import { EnabledMediaModel } from '@shumai/dtos'
-import { Type, type Static, type TSchema } from 'typebox'
+import { Type, type Static } from 'typebox'
 import { ulid } from 'ulid'
 import { resolveS3MediaBuffer } from './download-asset'
 
@@ -17,13 +17,7 @@ export function createGenerateImageTool(
   const modelSchemas =
     modelIdentifiers.length === 1
       ? Type.Literal(modelIdentifiers[0])
-      : Type.Union(
-          modelIdentifiers.map((id) => Type.Literal(id)) as unknown as [
-            TSchema,
-            TSchema,
-            ...TSchema[],
-          ],
-        )
+      : Type.Union(modelIdentifiers.map((id) => Type.Literal(id)))
 
   const generateImageSchema = Type.Object(
     {

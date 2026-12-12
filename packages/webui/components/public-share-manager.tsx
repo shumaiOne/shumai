@@ -18,7 +18,6 @@ import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { Lock, AlertCircle, Loader2 } from 'lucide-react'
 import type { AncestorFolder, AssetInfoPaginatedList, AssetInfo, CommentInfo } from '@shumai/dtos'
-import { FieldInfo } from '@shumai/dtos'
 import { FileViewer } from './file-viewer'
 import { CompareViewer } from './compare/compare-viewer'
 import { pickDefaultCompareVersions } from './compare/compare-utils'
@@ -43,7 +42,7 @@ interface PublicShareManagerProps {
 interface PublicShareInfo {
   id: string
   name: string
-  expireAt: string | null
+  expireAt?: string
   isDisabled: boolean
   isExpired: boolean
   hasPassword: boolean
@@ -100,7 +99,7 @@ export function PublicShareManager({
       if (!res.ok) {
         throw new Error('Failed to fetch share info')
       }
-      return (await res.json()) as unknown as PublicShareInfo
+      return res.json()
     },
     retry: false,
   })
@@ -129,7 +128,7 @@ export function PublicShareManager({
       )
       if (res.status === 401) throw new Error('Unauthorized')
       if (!res.ok) throw new Error('Failed to fetch shared asset')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!shareInfo && !!currentFolderId,
   })
@@ -186,7 +185,8 @@ export function PublicShareManager({
       )
       if (res.status === 401) throw new Error('Unauthorized')
       if (res.status === 403) throw new Error('Expired')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      if (!res.ok) throw new Error('Failed to fetch shared items')
+      return res.json()
     },
     enabled: !!shareInfo && !!currentFolderId,
     initialPageParam: '',
@@ -219,7 +219,8 @@ export function PublicShareManager({
       )
       if (res.status === 401) throw new Error('Unauthorized')
       if (res.status === 403) throw new Error('Expired')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      if (!res.ok) throw new Error('Failed to fetch shared items')
+      return res.json()
     },
     enabled: !!shareInfo && !!currentFolderId,
     initialPageParam: '',
@@ -241,7 +242,8 @@ export function PublicShareManager({
         },
       )
       if (res.status === 401) throw new Error('Unauthorized')
-      return (await res.json()) as unknown as FieldInfo[]
+      if (!res.ok) throw new Error('Failed to fetch shared fields')
+      return res.json()
     },
     enabled: !!shareInfo,
   })
@@ -261,7 +263,7 @@ export function PublicShareManager({
       )
       if (res.status === 401) throw new Error('Unauthorized')
       if (!res.ok) throw new Error('Failed to fetch shared asset')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!viewingFileId && !!shareInfo,
   })
@@ -281,7 +283,7 @@ export function PublicShareManager({
       )
       if (res.status === 401) throw new Error('Unauthorized')
       if (!res.ok) throw new Error('Failed to fetch shared asset')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!versionId && !!shareInfo,
   })
@@ -475,13 +477,19 @@ export function PublicShareManager({
         downloadInfo: viewingFileData
           ? {
               originalKey: viewingFileData.media?.original?.key,
-              videoTranscodes: viewingFileData.media?.videoTranscodes?.map((t) => ({
-                key: t.key,
-                width: t.width,
-                height: t.height,
-                resolution: t.resolution,
-                hdr: t.hdr,
-              })),
+              videoTranscodes: viewingFileData.media?.videoTranscodes?.flatMap((t) =>
+                t.key
+                  ? [
+                      {
+                        key: t.key,
+                        width: t.width,
+                        height: t.height,
+                        resolution: t.resolution,
+                        hdr: t.hdr,
+                      },
+                    ]
+                  : [],
+              ),
             }
           : undefined,
         onFolderClick: handleBreadcrumbClick,

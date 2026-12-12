@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { betterAuth } from 'better-auth'
 import { jwt } from 'better-auth/plugins'
@@ -9,6 +10,9 @@ import { inviteService } from '@shumai/core/src/invite/invite'
 import { createAuthMiddleware } from 'better-auth/api'
 import { userMetadataService } from '@shumai/core/src/user-metadata/user-metadata'
 import { logger } from '@shumai/core/src/logger'
+
+const signupFields = z.object({ inviteCode: z.string().optional(), locale: z.unknown().optional() })
+const signupResult = z.object({ user: z.object({ id: z.string().min(1) }) })
 
 interface GeneratedResetLink {
   url: string
@@ -125,9 +129,9 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/sign-up/email') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const body = ctx.body as any
-        const inviteCode = body?.inviteCode
+        const fields = signupFields.safeParse(ctx.body)
+        if (!fields.success) return ctx.json({ error: 'Invalid signup fields' }, { status: 400 })
+        const { inviteCode } = fields.data
 
         const info = await teamService.getSignupInfo()
 
@@ -160,15 +164,14 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/sign-up/email') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const result = ctx.context.returned as any
+        const result = signupResult.safeParse(ctx.context.returned)
 
         // Only proceed if the signup was successful and we have a user
-        if (result && result.user && result.user.id) {
-          const user = result.user
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const body = ctx.body as any
-          const inviteCode = body?.inviteCode
+        if (result.success) {
+          const { user } = result.data
+
+          const body = signupFields.parse(ctx.body)
+          const inviteCode = body.inviteCode
 
           try {
             const info = await teamService.getSignupInfo()
@@ -200,7 +203,7 @@ export const auth = betterAuth({
               await inviteService.consumeInvite(inviteCode, user.id)
             }
 
-            const locale = body?.locale
+            const locale = body.locale
             if (locale === 'en' || locale === 'zh' || locale === 'ko') {
               const joinedTeams = await prisma.teamMember.findMany({
                 where: { userId: user.id },
@@ -233,18 +236,13 @@ export class AuthService {
 
     const context: GeneratedResetLink = { url: '', token: '' }
     await resetLinkStorage.run(context, async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await (auth.api.requestPasswordReset as any)({
+      await auth.api.requestPasswordReset({
         headers: new Headers(),
         body: {
           email,
           redirectTo: '/reset-password',
         },
       })
-
-      if (res?.error) {
-        throw new Error(res.error.message || 'Failed to generate reset link')
-      }
     })
 
     if (context.token) {
@@ -278,19 +276,13 @@ export class AuthService {
       throw new Error('Password must be at least 3 characters')
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await (auth.api.resetPassword as any)({
+    await auth.api.resetPassword({
       headers: new Headers(),
       body: {
         token,
         newPassword,
-        password: newPassword,
       },
     })
-
-    if (res?.error) {
-      throw new Error(res.error.message || 'Failed to reset password')
-    }
 
     return { success: true }
   }

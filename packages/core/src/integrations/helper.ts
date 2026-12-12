@@ -9,7 +9,8 @@ export interface IntegrationEnvKeys {
   password?: string[]
 }
 
-export interface IntegrationDefinition<TKey extends keyof PrismaJson.Settings> {
+type IntegrationKey = 'turntable' | 'gotenberg' | 'embeddingServer'
+export interface IntegrationDefinition<TKey extends IntegrationKey> {
   name: string
   settingsKey: TKey
   envKeys: IntegrationEnvKeys
@@ -45,7 +46,7 @@ function getFirstEnvValue(keys?: string[]): string | undefined {
   return undefined
 }
 
-export async function resolveIntegrationConfig<TKey extends keyof PrismaJson.Settings>(
+export async function resolveIntegrationConfig<TKey extends IntegrationKey>(
   def: IntegrationDefinition<TKey>,
   teamId?: string | null,
 ): Promise<ResolvedIntegrationConfig> {
@@ -92,7 +93,7 @@ export async function resolveIntegrationConfig<TKey extends keyof PrismaJson.Set
   }
 }
 
-export async function getIntegrationSettings<TKey extends keyof PrismaJson.Settings>(
+export async function getIntegrationSettings<TKey extends IntegrationKey>(
   def: IntegrationDefinition<TKey>,
   teamId: string,
 ): Promise<IntegrationSettingsResponse> {
@@ -105,7 +106,7 @@ export async function getIntegrationSettings<TKey extends keyof PrismaJson.Setti
   }
 }
 
-export async function updateIntegrationSettings<TKey extends keyof PrismaJson.Settings>(
+export async function updateIntegrationSettings<TKey extends IntegrationKey>(
   def: IntegrationDefinition<TKey>,
   teamId: string,
   req: UpdateIntegrationSettingsRequest,
@@ -139,7 +140,7 @@ export async function updateIntegrationSettings<TKey extends keyof PrismaJson.Se
         req.username !== undefined ? req.username.trim() || undefined : prevSettings.username,
       password: req.password !== undefined ? req.password : prevSettings.password,
     }
-    settings[def.settingsKey] = updatedServiceSettings as unknown as PrismaJson.Settings[TKey]
+    settings[def.settingsKey] = updatedServiceSettings
   }
 
   await prisma.team.update({
@@ -150,7 +151,7 @@ export async function updateIntegrationSettings<TKey extends keyof PrismaJson.Se
   return getIntegrationSettings(def, teamId)
 }
 
-export async function resolveTestConnectionConfig<TKey extends keyof PrismaJson.Settings>(
+export async function resolveTestConnectionConfig<TKey extends IntegrationKey>(
   def: IntegrationDefinition<TKey>,
   config?: UpdateIntegrationSettingsRequest,
   teamId?: string,

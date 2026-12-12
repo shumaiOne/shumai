@@ -40,8 +40,8 @@ describe('transcodeImageWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
     updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
-    getMediaInfoActivity: vi.mocked(getMediaInfoActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
+    getMediaInfoActivity: vi.mocked(getMediaInfoActivity, { partial: true, deep: true }),
     transcodeImageActivity: vi.mocked(transcodeImageActivity),
     updateAssetMediaActivity: vi.mocked(updateAssetMediaActivity),
     downloadMediaToTmpActivity: vi.mocked(downloadMediaToTmpActivity),
@@ -87,8 +87,7 @@ describe('transcodeImageWorkflow', () => {
       id: 'asset-image',
       storageKey: { key: 'image.jpg' },
       mediaType: 'image/jpeg',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.getMediaInfoActivity.mockResolvedValue({
       proxyType: 'image',
@@ -105,8 +104,7 @@ describe('transcodeImageWorkflow', () => {
       },
       videoTranscodes: [],
       imageTranscodes: [],
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.transcodeImageActivity.mockResolvedValue({
       key: 't.webp',
@@ -188,8 +186,7 @@ describe('transcodeImageWorkflow', () => {
       id: 'asset-raw',
       storageKey: { key: 'photo.cr2' },
       mediaType: 'image/x-canon-cr2',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     // RAW file without usable preview returns originalWidth: 0, originalHeight: 0
     mockActivities.getMediaInfoActivity.mockResolvedValue({
@@ -207,8 +204,7 @@ describe('transcodeImageWorkflow', () => {
       },
       videoTranscodes: [],
       imageTranscodes: [],
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     await transcodeImageWorkflow(task)
 

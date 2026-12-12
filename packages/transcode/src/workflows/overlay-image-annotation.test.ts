@@ -20,7 +20,7 @@ vi.mock('../activities/transcode', () => ({
 describe('overlayImageAnnotationWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
     overlayAnnotationsActivity: vi.mocked(overlayAnnotationsActivity),
   }
 
@@ -60,8 +60,7 @@ describe('overlayImageAnnotationWorkflow', () => {
       media: {
         imageTranscodes: [{ key: 'image-transcoded.webp' }],
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.overlayAnnotationsActivity.mockResolvedValue(
       'files/asset-image/annotations/ann1.webp',

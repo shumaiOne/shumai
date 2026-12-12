@@ -20,7 +20,7 @@ vi.mock('../activities/transcode', () => ({
 describe('takeVideoScreenshotsWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
     takeScreenshotsActivity: vi.mocked(takeScreenshotsActivity),
   }
 
@@ -61,8 +61,7 @@ describe('takeVideoScreenshotsWorkflow', () => {
       id: 'asset-video',
       storageKey: { key: 'video.mp4' },
       mediaType: 'video/mp4',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.takeScreenshotsActivity.mockResolvedValue([
       { key: 'files/asset-video/screenshots/shot1.webp', timestamp: 0.0 },
@@ -134,8 +133,7 @@ describe('takeVideoScreenshotsWorkflow', () => {
           { key: 'proxy-360p.mp4', height: 360, width: 640 },
         ],
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.takeScreenshotsActivity.mockResolvedValue([
       { key: 'files/asset-video-proxy/screenshots/shot1.webp', timestamp: 1.2345 },
@@ -194,8 +192,7 @@ describe('takeVideoScreenshotsWorkflow', () => {
           { key: 'proxy-720p.mp4', height: 720, width: 1280, hdr: false },
         ],
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.takeScreenshotsActivity.mockResolvedValue([
       { key: 'files/asset-video-hdr/screenshots/shot1.webp', timestamp: 2.0 },

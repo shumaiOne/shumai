@@ -93,9 +93,7 @@ describe('migrateLegacyAgentAvatars', () => {
     const updatedAgentRecord = await prisma.agent.findUnique({
       where: { id: agentUser.id },
     })
-    expect((updatedAgentRecord?.config as unknown as PrismaJson.AgentConfig)?.avatarPreset).toBe(
-      'avatar-1',
-    )
+    expect(updatedAgentRecord?.config?.avatarPreset).toBe('avatar-1')
 
     const updatedCustomAgent = await prisma.user.findUnique({
       where: { id: customAgentUser.id },
@@ -105,9 +103,7 @@ describe('migrateLegacyAgentAvatars', () => {
     const updatedCustomAgentRecord = await prisma.agent.findUnique({
       where: { id: customAgentUser.id },
     })
-    expect(
-      (updatedCustomAgentRecord?.config as unknown as PrismaJson.AgentConfig)?.avatarPreset,
-    ).toBeUndefined()
+    expect(updatedCustomAgentRecord?.config?.avatarPreset).toBeUndefined()
 
     const updatedHuman = await prisma.user.findUnique({
       where: { id: humanUser.id },

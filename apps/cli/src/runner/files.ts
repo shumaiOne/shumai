@@ -148,7 +148,8 @@ export class RunnerFiles {
         throw new Error('Upload must be a regular file no larger than 256 MiB.')
       // Node and Bun declare different DOM stream types for the same fetch-compatible stream.
       const body = info.size
-        ? (Readable.toWeb(
+        ? // eslint-disable-next-line no-restricted-syntax -- Bun and Node disagree on the BYOB reader type.
+          (Readable.toWeb(
             file.createReadStream({ autoClose: false, end: info.size - 1 }),
           ) as unknown as ReadableStream<Uint8Array>)
         : new Uint8Array()

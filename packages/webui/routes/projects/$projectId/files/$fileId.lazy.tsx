@@ -53,7 +53,7 @@ import {
 import { Input } from '@/ui/components/ui/input'
 import type { MediaController } from '@/ui/components/viewers/types'
 import { selectFileNameWithoutExtension } from '@/ui/lib/rename-utils'
-import type { AssetInfo, AssetInfoPaginatedList, CommentInfo } from '@shumai/dtos'
+import type { AssetInfo, CommentInfo } from '@shumai/dtos'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
@@ -111,7 +111,7 @@ function FileViewPage() {
     mutationFn: async (request) => {
       const res = await $patchMetadata(request)
       if (!res.ok) throw new Error('Failed to patch metadata')
-      return (await res.json()) as unknown as InferResponseType<typeof $patchMetadata>
+      return await res.json()
     },
   })
   const queryClient = useQueryClient()
@@ -301,7 +301,7 @@ function FileViewPage() {
     mutationFn: async (request) => {
       const res = await $renameFile(request)
       if (!res.ok) throw new Error('Failed to rename file')
-      return (await res.json()) as unknown as InferResponseType<typeof $renameFile, 200>
+      return await res.json()
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['files'] })
@@ -384,14 +384,20 @@ function FileViewPage() {
         fileId,
         downloadInfo: {
           originalKey: fileData.media?.original?.key,
-          videoTranscodes: fileData.media?.videoTranscodes?.map((t) => ({
-            key: t.key,
-            width: t.width,
-            height: t.height,
-            resolution: t.resolution,
-            hdr: t.hdr,
-            codec: t.codec,
-          })),
+          videoTranscodes: fileData.media?.videoTranscodes?.flatMap((t) =>
+            t.key
+              ? [
+                  {
+                    key: t.key,
+                    width: t.width,
+                    height: t.height,
+                    resolution: t.resolution,
+                    hdr: t.hdr,
+                    codec: t.codec,
+                  },
+                ]
+              : [],
+          ),
         },
         versions: versionsDataList,
         compareMode: isCompareMode,
@@ -521,7 +527,7 @@ function FileViewPage() {
           if (!res.ok) {
             throw new Error('Failed to search parent folder for carousel')
           }
-          const result = (await res.json()) as unknown as AssetInfoPaginatedList
+          const result = await res.json()
           const batchFiles = (result.data || []) as AssetInfo[]
           allFiles.push(...batchFiles)
 
@@ -541,7 +547,7 @@ function FileViewPage() {
                   },
                 })
                 if (nextRes.ok) {
-                  const nextResult = (await nextRes.json()) as unknown as AssetInfoPaginatedList
+                  const nextResult = await nextRes.json()
                   const nextBatchFiles = (nextResult.data || []) as AssetInfo[]
                   allFiles.push(...nextBatchFiles)
                   lastCursor = nextResult.pageInfo?.cursor || undefined
@@ -559,7 +565,7 @@ function FileViewPage() {
         }
 
         if (isMounted) {
-          const fallbackFiles = fileData ? [fileData as unknown as AssetInfo] : []
+          const fallbackFiles = fileData ? [fileData] : []
           const finalFiles = found ? allFiles : fallbackFiles
           setCarouselState({
             show: true,
@@ -571,7 +577,7 @@ function FileViewPage() {
       } catch (err) {
         console.error(err)
         if (isMounted) {
-          const fallbackFiles = fileData ? [fileData as unknown as AssetInfo] : []
+          const fallbackFiles = fileData ? [fileData] : []
           setCarouselState({
             show: true,
             files: fallbackFiles,
@@ -619,7 +625,7 @@ function FileViewPage() {
     return <div>{m.file_not_found()}</div>
   }
 
-  const sidebarFile = isCompareMode ? compareActiveAsset : (fileData as unknown as AssetInfo)
+  const sidebarFile = isCompareMode ? compareActiveAsset : fileData
   const sidebarFileId = sidebarFile?.id ?? activeFileId
 
   const handleSaveField = (fieldId: string, value: unknown) => {
@@ -734,7 +740,7 @@ function FileViewPage() {
           projectId={projectId}
           teamId={teamId}
           fileId={fileId}
-          file={fileData as unknown as AssetInfo}
+          file={fileData}
           projectInfo={projectInfo}
           ancestorFolders={fileData.ancestorFolders ?? []}
           parentFolderId={parentFolderId}
@@ -861,7 +867,7 @@ function FileViewPage() {
             />
           ) : (
             <FileViewer
-              file={fileData as unknown as AssetInfo}
+              file={fileData}
               mediaControllerRef={mediaControllerRef}
               onPlay={handlePlay}
               onTimeUpdate={setCurrentTime}

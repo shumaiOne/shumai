@@ -69,7 +69,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from('test-image'),
       contentType: 'image/png',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateImageEmbeddingActivity({
       teamId: 't1',
@@ -85,7 +85,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from('test-video'),
       contentType: 'video/mp4',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateVideoChunkEmbeddingActivity({
       teamId: 't1',
@@ -168,7 +168,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from('test-image'),
       contentType: 'image/png',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateImageEmbeddingActivity({
       teamId: 't1',
@@ -229,6 +229,25 @@ describe('AI Activities Unit Tests', () => {
     )
   })
 
+  it.each([
+    { case: 'empty', embedding: [] },
+    { case: 'non-numeric', embedding: [0, 'bad'] },
+  ])('rejects an $case embedding from the local provider', async ({ embedding }) => {
+    process.env.EMBEDDING_PROVIDER = 'gemma-embedding-2-openai'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: [{ embedding }] })))
+    vi.mocked(s3Service.getObject).mockResolvedValue({
+      buffer: Buffer.from('image'),
+      contentType: 'image/jpeg',
+    })
+    await expect(
+      generateImageEmbeddingActivity({
+        teamId: 't1',
+        assetKey: 'img.jpg',
+        mediaType: 'image/jpeg',
+      }),
+    ).rejects.toThrow('Invalid embedding')
+  })
+
   it('should convert webp image to jpeg with gemma-embedding-2-openai', async () => {
     process.env.EMBEDDING_PROVIDER = 'gemma-embedding-2-openai'
     const mockFetch = vi.fn().mockResolvedValue({
@@ -250,7 +269,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: webpBuffer,
       contentType: 'image/webp',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateImageEmbeddingActivity({
       teamId: 't1',
@@ -289,7 +308,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from(archiveBytes.buffer, archiveBytes.byteOffset, archiveBytes.byteLength),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateVideoChunkEmbeddingActivity({
       teamId: 't1',
@@ -366,7 +385,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from(archiveBytes.buffer, archiveBytes.byteOffset, archiveBytes.byteLength),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateVideoChunkEmbeddingActivity({
       teamId: 't1',
@@ -401,7 +420,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from(archiveBytes.buffer, archiveBytes.byteOffset, archiveBytes.byteLength),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     const res = await generateVideoChunkEmbeddingActivity({
       teamId: 't1',
@@ -423,7 +442,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from(archiveBytes.buffer, archiveBytes.byteOffset, archiveBytes.byteLength),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     await expect(
       generateVideoChunkEmbeddingActivity({
@@ -438,7 +457,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from('corrupted non-tar bytes'),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     await expect(
       generateVideoChunkEmbeddingActivity({
@@ -458,7 +477,7 @@ describe('AI Activities Unit Tests', () => {
     vi.mocked(s3Service.getObject).mockResolvedValue({
       buffer: Buffer.from(archiveBytes.buffer, archiveBytes.byteOffset, archiveBytes.byteLength),
       contentType: 'application/x-tar',
-    } as unknown as { buffer: Buffer; contentType: string })
+    })
 
     await expect(
       generateVideoChunkEmbeddingActivity({
@@ -472,14 +491,13 @@ describe('AI Activities Unit Tests', () => {
 describe('AI Database Activities Integration', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- variables hold Prisma model output types that are difficult to type explicitly in tests
-  let team: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- variables hold Prisma model output types that are difficult to type explicitly in tests
-  let user: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- variables hold Prisma model output types that are difficult to type explicitly in tests
-  let asset: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- variables hold Prisma model output types that are difficult to type explicitly in tests
-  let storageKey: any
+  let team: import('@shumai/db').Team
+
+  let user: import('@shumai/db').User
+
+  let asset: import('@shumai/db').Asset
+
+  let storageKey: import('@shumai/db').StorageKey
 
   beforeEach(async () => {
     vi.restoreAllMocks()
@@ -681,8 +699,9 @@ describe('AI Database Activities Integration', () => {
       })
 
       // Query raw embeddings from DB
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- db query output is a raw postgres result array typed as any
-      const dbEmbeddings: any[] = await prisma.$queryRaw`
+      const dbEmbeddings = await prisma.$queryRaw<
+        { id: string; assetId: string; startTime: number | null; endTime: number | null }[]
+      >`
         SELECT id, asset_id as "assetId", start_time as "startTime", end_time as "endTime"
         FROM asset_embeddings
         WHERE asset_id = ${asset.id}
@@ -713,8 +732,9 @@ describe('AI Database Activities Integration', () => {
       })
 
       // Query raw embeddings from DB
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- db query output is a raw postgres result array typed as any
-      const dbEmbeddings: any[] = await prisma.$queryRaw`
+      const dbEmbeddings = await prisma.$queryRaw<
+        { id: string; assetId: string; has768: boolean; has1536: boolean }[]
+      >`
         SELECT id, asset_id as "assetId", (embedding_768 IS NOT NULL) as "has768", (embedding IS NOT NULL) as "has1536"
         FROM asset_embeddings
         WHERE asset_id = ${asset.id}

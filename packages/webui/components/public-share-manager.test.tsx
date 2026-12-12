@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicShareManager } from './public-share-manager'
-import { client } from '@/ui/api/client'
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const mockNavigate = vi.fn()
@@ -53,18 +53,24 @@ vi.mock('@/ui/hooks/use-permissions', () => ({
   }),
 }))
 
+const { info, file, children, fields } = vi.hoisted(() => ({
+  info: vi.fn<() => Promise<Response>>(),
+  file: vi.fn<() => Promise<Response>>(),
+  children: vi.fn<(request: { query: { assetType: string } }) => Promise<Response>>(),
+  fields: vi.fn<() => Promise<Response>>(),
+}))
 vi.mock('@/ui/api/client', () => ({
   client: {
     api: {
       shares: {
         ':shareId': {
           info: {
-            $get: vi.fn(),
+            $get: info,
           },
           folders: {
             ':folderId': {
               children: {
-                $get: vi.fn(),
+                $get: children,
               },
               search: {
                 $post: vi.fn(),
@@ -85,11 +91,11 @@ vi.mock('@/ui/api/client', () => ({
           },
           files: {
             ':fileId': {
-              $get: vi.fn(),
+              $get: file,
             },
           },
           fields: {
-            $get: vi.fn(),
+            $get: fields,
           },
         },
       },
@@ -162,18 +168,8 @@ describe('PublicShareManager selection and card click behavior', () => {
       defaultOptions: { queries: { retry: false } },
     })
 
-    const shareClient = client.api.shares[':shareId']
-    type InfoResponse = Awaited<ReturnType<typeof shareClient.info.$get>>
-    type FileResponse = Awaited<ReturnType<(typeof shareClient.files)[':fileId']['$get']>>
-    type ChildrenResponse = Awaited<
-      ReturnType<(typeof shareClient.folders)[':folderId']['children']['$get']>
-    >
-    type FieldsResponse = Awaited<ReturnType<typeof shareClient.fields.$get>>
-
-    vi.mocked(shareClient.info.$get).mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
+    info.mockResolvedValue(
+      Response.json({
         id: 'share-1',
         name: 'Test Share',
         rootFolderId: 'root-folder-1',
@@ -182,47 +178,43 @@ describe('PublicShareManager selection and card click behavior', () => {
         isDisabled: false,
         isExpired: false,
         hasPassword: false,
-        expireAt: null,
       }),
-    } as unknown as InfoResponse)
-
-    vi.mocked(shareClient.files[':fileId'].$get).mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        id: 'root-folder-1',
-        name: 'Root',
-        type: 'folder',
-      }),
-    } as unknown as FileResponse)
-
-    vi.mocked(shareClient.folders[':folderId'].children.$get).mockImplementation(
-      async ({ query }: { query?: { assetType?: string } }) => {
-        if (query?.assetType === 'folder') {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({ data: [], pageInfo: { total: 0 } }),
-          } as unknown as ChildrenResponse
-        }
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ data: mockFiles, pageInfo: { total: 4 } }),
-        } as unknown as ChildrenResponse
-      },
     )
-
-    vi.mocked(shareClient.fields.$get).mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => [],
-    } as unknown as FieldsResponse)
+    file.mockResolvedValue(Response.json({ id: 'root-folder-1', name: 'Root', type: 'folder' }))
+    children.mockImplementation(async ({ query }) => {
+      const data = query.assetType === 'folder' ? [] : mockFiles
+      return Response.json({ data, pageInfo: { total: data.length } })
+    })
+    fields.mockResolvedValue(Response.json([]))
   })
 
   afterEach(() => {
     cleanup()
   })
+
+  it.each([403, 404, 500] as const)(
+    'does not cache failed share requests as data (HTTP %i)',
+    async (status) => {
+      const failure = async () => Response.json({ error: 'Unavailable' }, { status })
+      fields.mockImplementation(failure)
+      children.mockImplementation(failure)
+      render(
+        <QueryClientProvider client={queryClient}>
+          <PublicShareManager shareId="share-1" />
+        </QueryClientProvider>,
+      )
+      await waitFor(() => {
+        const queries = ['public-share-fields', 'public-share-children'].flatMap((key) =>
+          queryClient.getQueryCache().findAll({ queryKey: [key], type: 'active' }),
+        )
+        expect(queries).toHaveLength(3)
+        for (const query of queries) {
+          expect(query.state.status).toBe('error')
+          expect(query.state.data).toBeUndefined()
+        }
+      })
+    },
+  )
 
   it('navigates immediately on single clicking card body even if already selected', async () => {
     render(

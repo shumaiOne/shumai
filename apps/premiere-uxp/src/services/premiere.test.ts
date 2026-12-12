@@ -14,11 +14,8 @@ describe('premiere service', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     // Reset any global require mocks on globalThis
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).require
+    vi.unstubAllGlobals()
     // Reset window mock on globalThis
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).window
   })
 
   describe('module getters', () => {
@@ -33,13 +30,12 @@ describe('premiere service', () => {
     it('resolves premiere module from global require when present', () => {
       const mockPpro = { Project: { getActiveProject: vi.fn() } }
       // Mocking UXP window environment on globalThis
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       expect(getPremiereModule()).toBe(mockPpro)
     })
@@ -54,8 +50,7 @@ describe('premiere service', () => {
     it('returns active project when available', async () => {
       const mockProject = { name: 'MyProject.prproj' }
       // Mocking UXP window environment on globalThis
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') {
             return {
@@ -66,7 +61,7 @@ describe('premiere service', () => {
           }
           return null
         }),
-      }
+      })
 
       const project = await getActiveProject()
       expect(project).toBe(mockProject)
@@ -116,8 +111,7 @@ describe('premiere service', () => {
         getEntries: vi.fn().mockResolvedValue([]),
       }
       // Mocking UXP window environment on globalThis
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'uxp') {
             return {
@@ -130,7 +124,7 @@ describe('premiere service', () => {
           }
           return null
         }),
-      }
+      })
 
       const folder = await promptSelectFolder()
       expect(folder).toBe(mockFolder)
@@ -151,8 +145,7 @@ describe('premiere service', () => {
         write: vi.fn(),
       }
       // Mocking UXP window environment on globalThis
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'uxp') {
             return {
@@ -165,7 +158,7 @@ describe('premiere service', () => {
           }
           return null
         }),
-      }
+      })
 
       const file = await promptSaveFile('test.mp4')
       expect(file).toBe(mockFile)
@@ -183,8 +176,7 @@ describe('premiere service', () => {
       }
 
       // Mocking UXP window environment on globalThis
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'uxp') {
             return {
@@ -195,7 +187,7 @@ describe('premiere service', () => {
           }
           return null
         }),
-      }
+      })
 
       const dummyBuffer = new ArrayBuffer(16)
       await writeBinaryFile(mockFile, dummyBuffer)

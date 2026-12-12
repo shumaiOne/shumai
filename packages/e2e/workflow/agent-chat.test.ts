@@ -1,4 +1,3 @@
-import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { initAgentWorkflows } from '@shumai/agent'
 import { agentSessionService } from '@shumai/core/src/agent/session-service'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -24,7 +23,7 @@ describe('Workflow E2E - agentChat', () => {
         content: [{ type: 'text', text: 'E2E Agent Chat Response Success' }],
         usage: { input: 10, output: 20 },
         stopReason: 'stop',
-      } as unknown as AssistantMessage
+      }
     })
 
     await workflowService.startWorkers(TaskQueueAgent)
@@ -338,9 +337,7 @@ describe('Workflow E2E - agentChat', () => {
 
     // 4. Verification
     expect(completedTask.status).toBe('completed')
-    expect((completedTask.output as unknown as { sessionId: string })?.sessionId).toBe(
-      'direct-session-456',
-    )
+    expect(completedTask.output?.sessionId).toBe('direct-session-456')
   }, 50000)
 
   it('should run agentChat workflow with version stack asset successfully', async () => {
@@ -475,8 +472,6 @@ describe('Workflow E2E - agentChat', () => {
     const completedTask = await workflowService.executeWait(task, 45000)
 
     expect(completedTask.status).toBe('completed')
-    expect((completedTask.output as unknown as { sessionId: string })?.sessionId).toBe(
-      'vs-session-789',
-    )
+    expect(completedTask.output?.sessionId).toBe('vs-session-789')
   }, 50000)
 })

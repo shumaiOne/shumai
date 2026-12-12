@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import * as crypto from 'crypto'
 import { HTTPException } from 'hono/http-exception'
 import { ulid } from 'ulid'
@@ -9,21 +10,22 @@ import { sanitizeFilename } from '@shumai/core/src/utils/filename'
 export type PendingUploadKind = 'file' | 'version'
 
 /** An upload that was started but not finished yet. Carried by its signed upload ID. */
-export interface PendingUpload {
-  kind: PendingUploadKind
+const pendingUploadSchema = z.object({
+  kind: z.enum(['file', 'version']),
   /** The user who started it; only they can finish it. */
-  userId: string
+  userId: z.string(),
   /** The folder (file uploads) or the file / version stack (version uploads). */
-  parentId: string
-  name: string
+  parentId: z.string(),
+  name: z.string(),
   /** Storage key the file is uploaded to. */
-  key: string
-  contentType: string
+  key: z.string(),
+  contentType: z.string(),
   /** Creation Context metadata to record on the new file. */
-  metadata?: Record<string, unknown>
+  metadata: z.record(z.string(), z.unknown()).optional(),
   /** Expiry, in milliseconds since the epoch. */
-  expiresAt: number
-}
+  expiresAt: z.number(),
+})
+export type PendingUpload = z.infer<typeof pendingUploadSchema>
 
 export interface StartedUpload {
   /** Opaque, signed ID that finishes the upload. */
@@ -97,7 +99,9 @@ export class PendingUploadService {
 
     let pending: PendingUpload
     try {
-      pending = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as PendingUpload
+      pending = pendingUploadSchema.parse(
+        JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')),
+      )
     } catch {
       throw invalid()
     }

@@ -10,8 +10,7 @@ import { appendSessionEntries } from './session-test-utils'
 describe('AgentService', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async function setupTestData(db: any) {
+  async function setupTestData(db: typeof prisma) {
     const team = await db.team.create({
       data: {
         name: 'Test Team',
@@ -33,7 +32,13 @@ describe('AgentService', () => {
         modelId: 'gemini-pro',
         name: 'Gemini Pro',
         providerId: provider.id,
-        config: {},
+        config: {
+          reasoning: false,
+          input: ['text'],
+          contextWindow: 128000,
+          maxTokens: 4096,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        },
       },
     })
 
@@ -147,8 +152,8 @@ describe('AgentService', () => {
       })
 
       expect(agent?.id).toBeDefined()
-      const config = agent?.config as unknown as PrismaJson.AgentConfig
-      expect(config.deniedTools).toEqual(['bash', 'screenshot'])
+      const config = agent?.config
+      expect(config?.deniedTools).toEqual(['bash', 'screenshot'])
     })
 
     test('Create Agent validation fails if model mismatch', async () => {
@@ -214,8 +219,8 @@ describe('AgentService', () => {
         deniedTools: ['list_assets'],
       })
       expect(reUpdated.skills?.length).toBe(1)
-      const config = reUpdated.config as unknown as PrismaJson.AgentConfig
-      expect(config.deniedTools).toEqual(['list_assets'])
+      const config = reUpdated.config
+      expect(config?.deniedTools).toEqual(['list_assets'])
     })
 
     test('Create Agent with presigned URL extracts S3 key', async () => {
@@ -443,7 +448,7 @@ describe('AgentService', () => {
         modelId: model.id,
       })
       expect(agent2!.user.image).toBe('files/avatars/avatar-2.webp')
-      expect((agent2!.config as unknown as PrismaJson.AgentConfig).avatarPreset).toBe('avatar-2')
+      expect(agent2!.config.avatarPreset).toBe('avatar-2')
       const initialKey = agent2!.user.image
 
       // 1b. Create another agent with the SAME preset avatar (should share identical storage key)
@@ -471,9 +476,7 @@ describe('AgentService', () => {
         modelId: model.id,
       })
       expect(agentDefault!.user.image).toBe('files/avatars/avatar-1.webp')
-      expect((agentDefault!.config as unknown as PrismaJson.AgentConfig).avatarPreset).toBe(
-        'avatar-1',
-      )
+      expect(agentDefault!.config.avatarPreset).toBe('avatar-1')
 
       const agentInfo = await svc.toAgentInfo(agentDefault!)
       expect(agentInfo.avatarPreset).toBe('avatar-1')
@@ -491,9 +494,7 @@ describe('AgentService', () => {
       })
       expect(updatedPreset.user.image).toBe('files/avatars/avatar-3.webp')
       expect(updatedPreset.user.image).not.toBe(initialKey)
-      expect((updatedPreset.config as unknown as PrismaJson.AgentConfig).avatarPreset).toBe(
-        'avatar-3',
-      )
+      expect(updatedPreset.config.avatarPreset).toBe('avatar-3')
 
       // 3b. Update agent with the SAME preset avatar (should preserve image key without re-upload)
       const keyBeforeSameUpdate = updatedPreset.user.image
@@ -508,9 +509,7 @@ describe('AgentService', () => {
         modelId: model.id,
       })
       expect(updatedSamePreset.user.image).toBe(keyBeforeSameUpdate)
-      expect((updatedSamePreset.config as unknown as PrismaJson.AgentConfig).avatarPreset).toBe(
-        'avatar-3',
-      )
+      expect(updatedSamePreset.config.avatarPreset).toBe('avatar-3')
 
       // 4. Update with presigned URL containing .webp extension
       const updatedPresigned = await svc.updateAgent({
@@ -524,9 +523,7 @@ describe('AgentService', () => {
         modelId: model.id,
       })
       expect(updatedPresigned.user.image).toBe('files/01JK23456789ABCDEF01234567.webp')
-      expect(
-        (updatedPresigned.config as unknown as PrismaJson.AgentConfig).avatarPreset,
-      ).toBeUndefined()
+      expect(updatedPresigned.config.avatarPreset).toBeUndefined()
 
       // 4b. Update with presigned URL pointing to a preset avatar path
       const updatedPresignedPreset = await svc.updateAgent({

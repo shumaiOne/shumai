@@ -1,4 +1,4 @@
-import { prisma } from '@shumai/db'
+import { prisma, type User, type Team, type Project } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
 import { inviteService } from '@shumai/core/src/invite/invite'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -6,12 +6,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 describe('Invite Service', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let admin: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let team: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let project: any
+  let admin: User
+
+  let team: Team
+
+  let project: Project
 
   beforeEach(async () => {
     admin = await prisma.user.create({
@@ -35,6 +34,32 @@ describe('Invite Service', () => {
       data: { name: 'Project A', teamId: team.id },
     })
   })
+
+  it.each(['team', 'project'])(
+    'rejects a %s invite without a role before claiming it',
+    async (scope) => {
+      const invite = await prisma.invite.create({
+        data: {
+          code: 'missing-role',
+          teamId: team.id,
+          inviterId: admin.id,
+          projectId: scope === 'project' ? project.id : null,
+          role: null,
+        },
+      })
+      const user = await prisma.user.create({
+        data: { email: 'missing-role@example.com', name: 'New user' },
+      })
+      expect(await inviteService.validateInvite(invite.code)).toBe(false)
+      await expect(inviteService.consumeInvite(invite.code, user.id)).rejects.toThrow(
+        'missing role',
+      )
+      expect(await prisma.invite.findUniqueOrThrow({ where: { id: invite.id } })).toMatchObject({
+        used: false,
+      })
+      expect(await prisma.teamMember.count({ where: { userId: user.id } })).toBe(0)
+    },
+  )
 
   it('handles Team Invite', async () => {
     const inv = await inviteService.createTeamInvite({

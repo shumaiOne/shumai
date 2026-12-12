@@ -12,8 +12,7 @@ describe('MCP server on remote HTTP BETTER_AUTH_URL', () => {
   const originalEnv = process.env.BETTER_AUTH_URL
   let user: User
   let token: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let app: Hono<any>
+  let app: Pick<Hono, 'request'>
   let isMcpOauthEnabled: boolean
 
   beforeAll(async () => {

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import React, { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,7 +63,7 @@ class MockResizeObserver {
   constructor(private callback: ResizeObserverCallback) {}
 }
 
-const mockAsset: AssetInfo = {
+const mockAsset: AssetInfo = assetFixture({
   id: 'asset-3d-1',
   name: 'robot.glb',
   proxyType: '3d',
@@ -88,7 +89,7 @@ const mockAsset: AssetInfo = {
   preview: {
     thumbnailUrl: 'https://example.com/robot-poster.webp',
   },
-} as unknown as AssetInfo
+})
 
 describe('ModelViewer', () => {
   beforeEach(() => {
@@ -115,14 +116,14 @@ describe('ModelViewer', () => {
   })
 
   it('prioritizes videoTranscodes URL over videoPreview URL for watermarked share compatibility', () => {
-    const fileWithBoth = {
+    const fileWithBoth = assetFixture({
       ...mockAsset,
       media: {
         ...mockAsset.media,
         videoPreview: { url: 'https://example.com/unwatermarked-turntable.mp4' },
         videoTranscodes: [{ url: 'https://example.com/watermarked-turntable.mp4' }],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<ModelViewer file={fileWithBoth} />)
     const video = container.querySelector('video')
@@ -468,13 +469,13 @@ describe('ModelViewer', () => {
   })
 
   it('hides the download button when original key is missing', () => {
-    const assetWithoutOriginal = {
+    const assetWithoutOriginal = assetFixture({
       ...mockAsset,
       media: {
         ...mockAsset.media,
         original: undefined,
       },
-    } as unknown as AssetInfo
+    })
 
     const { queryByTitle } = render(<ModelViewer file={assetWithoutOriginal} />)
     expect(queryByTitle('Download asset')).toBeNull()

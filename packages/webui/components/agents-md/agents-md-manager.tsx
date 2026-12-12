@@ -6,7 +6,7 @@ import { useChatbotStore } from '@/ui/stores/chatbot'
 import { useTopNavStore } from '@/ui/stores/top-nav'
 import { useUiStore } from '@/ui/stores/ui'
 import { useUserMetadataStore } from '@/ui/stores/user-metadata'
-import type { AncestorFolder, AssetInfo } from '@shumai/dtos'
+import type { AncestorFolder } from '@shumai/dtos'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -46,7 +46,7 @@ export default function AgentsMdManager({
         param: { folderId: assetId },
       })
       if (!res.ok) throw new Error('failed to fetch folder')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!assetId,
   })

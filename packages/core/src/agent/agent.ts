@@ -41,7 +41,7 @@ interface AgentInfoSource {
   providerId: string | null
   modelId: string | null
   runnerId?: string | null
-  config: unknown
+  config: PrismaJson.AgentConfig
   soul: string | null
   user: { name: string; image: string | null }
   skills?: Array<{ id: string; skillId: string; skill: { id: string; name: string } }>
@@ -136,7 +136,7 @@ export class AgentService {
     })
     if (!skill) return {}
 
-    const config = skill.config as unknown as PrismaJson.SkillConfig
+    const config = skill.config
     const envs: Record<string, string> = {}
     if (config?.environmentVariables && Array.isArray(config.environmentVariables)) {
       for (const envVar of config.environmentVariables) {
@@ -246,8 +246,7 @@ export class AgentService {
           modelId: modelId || null,
           runnerId: runnerId || null,
           soul,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: agentConfig as any,
+          config: agentConfig,
           skills: {
             create:
               skills?.map((skillId) => ({
@@ -321,7 +320,7 @@ export class AgentService {
       }
     }
 
-    const currentConfig = (agent.config as unknown as PrismaJson.AgentConfig) || {}
+    const currentConfig = agent.config || {}
     let newAvatarPreset: string | undefined = currentConfig.avatarPreset
     let imageKey: string | null | undefined
 
@@ -401,8 +400,7 @@ export class AgentService {
           modelId: modelId || null,
           ...(runnerId !== undefined ? { runnerId: runnerId || null } : {}),
           soul,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: agentConfig as any,
+          config: agentConfig,
           skills: {
             create:
               skills?.map((skillId) => ({
@@ -474,7 +472,7 @@ export class AgentService {
    * Shared by the team-level agent list and the project-scoped chat-agent list.
    */
   async toAgentInfo(agent: AgentInfoSource): Promise<AgentInfo> {
-    const config = agent.config as unknown as PrismaJson.AgentConfig
+    const config = agent.config
     const isReadOnly = getSystemAgentSetting(agent.type) !== undefined
 
     return {
