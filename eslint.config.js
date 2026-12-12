@@ -93,6 +93,27 @@ export default tseslint.config(
     },
   },
   {
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: [
+      '**/*.test.*',
+      '**/*.spec.*',
+      '**/e2e/**',
+      '**/test/**',
+      '**/testing/**',
+      '**/*test-utils.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ":matches(TSAsExpression, TSTypeAssertion) > :matches(TSAsExpression, TSTypeAssertion).expression[typeAnnotation.type='TSUnknownKeyword']",
+          message: 'Narrow or validate the input instead of casting through unknown.',
+        },
+      ],
+    },
+  },
+  {
     // Operations hold policy and orchestration only; data access belongs in core services.
     files: ['packages/core/src/operations/**/*.ts'],
     ignores: ['**/*.test.ts'],
