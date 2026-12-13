@@ -19,7 +19,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/components/ui/dialog'
 import type { CommentInfo, CommentReactionCount, UserInfo } from '@shumai/dtos'
 import type { MemberInfo } from '@/ui/stores/members'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { type InfiniteData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Lock, MoreHorizontal, Pencil, Smile, Trash2 } from 'lucide-react'
 import React from 'react'
 import Markdown from 'react-markdown'
@@ -277,15 +277,13 @@ export const MessageCard: React.FC<MessageCardProps> = ({
       const previousData = queryClient.getQueriesData({
         predicate: (query) => query.queryKey.includes('comments'),
       })
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<InfiniteData<{ data: CommentInfo[] }>>(
         { predicate: (query) => query.queryKey.includes('comments') },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Query cache structure is dynamic across infinite query pages
-        (old: any) => {
+        (old) => {
           if (!old || !old.pages) return old
           return {
             ...old,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Query page object
-            pages: old.pages.map((page: any) => ({
+            pages: old.pages.map((page) => ({
               ...page,
               data: updateCommentTreeReactions(page.data || [], message.id, code, true),
             })),
@@ -324,15 +322,13 @@ export const MessageCard: React.FC<MessageCardProps> = ({
       const previousData = queryClient.getQueriesData({
         predicate: (query) => query.queryKey.includes('comments'),
       })
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<InfiniteData<{ data: CommentInfo[] }>>(
         { predicate: (query) => query.queryKey.includes('comments') },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Query cache structure is dynamic across infinite query pages
-        (old: any) => {
+        (old) => {
           if (!old || !old.pages) return old
           return {
             ...old,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TanStack Query page object
-            pages: old.pages.map((page: any) => ({
+            pages: old.pages.map((page) => ({
               ...page,
               data: updateCommentTreeReactions(page.data || [], message.id, code, false),
             })),

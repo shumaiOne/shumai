@@ -5,7 +5,6 @@ import {
   type EntryId,
   type EntryRecord,
   type Storage,
-  type UsageState,
 } from '@earendil-works/pi-durable'
 import { prisma, type Prisma, type TeamMemberRole } from '@shumai/db'
 import { acquireAdvisoryLock } from '@shumai/db/src/advisory-lock'
@@ -26,7 +25,7 @@ export async function readSessionUsage(storage: Storage): Promise<PrismaJson.Age
     BACKGROUND_CONTEXT,
   )
   const stored = doc ? await storage.document(doc.id, 'current', BACKGROUND_CONTEXT) : undefined
-  const state = stored?.value as unknown as UsageState | undefined
+  const state = stored?.value
   const totals = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, totalTokens: 0, cost: 0 }
   for (const usage of Object.values(state?.models ?? {})) {
     totals.inputTokens += usage.input

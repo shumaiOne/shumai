@@ -179,14 +179,13 @@ export function FieldsManager({ projectId, onManageFields, onSave }: FieldsManag
 
   const $patchOrder = client.api.projects[':projectId'].fields.order.$patch
   const { mutate: updateFieldsOrder } = useMutation<
-    InferResponseType<typeof $patchOrder>,
+    void,
     Error,
     InferRequestType<typeof $patchOrder>
   >({
     mutationFn: async (request) => {
       const res = await $patchOrder(request)
       if (!res.ok) throw new Error(m.failed_update_fields_order())
-      return null as unknown as InferResponseType<typeof $patchOrder>
     },
   })
   const $post = client.api.projects[':projectId'].fields.$post

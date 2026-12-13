@@ -68,7 +68,7 @@ export function buildDirectTools(
       name: tool.name,
       description:
         tool.description || `Call ${tool.originalName} on MCP server ${opts.serverName}.`,
-      parameters: parameters as unknown as import('typebox').TSchema,
+      parameters: parameters,
       execute: async (args): Promise<AgentToolResult> => {
         const result = await opts.callTool(
           opts.serverId,

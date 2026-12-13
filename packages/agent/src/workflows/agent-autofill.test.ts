@@ -32,25 +32,46 @@ vi.mock('../activities/agent', async () => {
 describe('Agent Autofill Workflow', () => {
   setupTestDbHooks()
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mockActivities holds mock functions cast to expected types
-  let mockActivities: any
+  const mockActivities = {
+    updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAssetActivity: vi.mocked(agentActivities.getAssetActivity, { partial: true, deep: true }),
+    getProjectAutofillFieldsActivity: vi.mocked(agentActivities.getProjectAutofillFieldsActivity, {
+      partial: true,
+      deep: true,
+    }),
+    getAgentAutofillContextActivity: vi.mocked(agentActivities.getAgentAutofillContextActivity, {
+      partial: true,
+      deep: true,
+    }),
+    autofillAiActivity: vi.mocked(agentActivities.autofillAiActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateAssetMetadataActivity: vi.mocked(agentActivities.updateAssetMetadataActivity, {
+      partial: true,
+      deep: true,
+    }),
+    createCommentActivity: vi.mocked(agentActivities.createCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+    updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity, {
+      partial: true,
+      deep: true,
+    }),
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()
 
-    mockActivities = {
-      updateTaskStatusActivity: vi.mocked(workflowCore.updateTaskStatusActivity),
-      getAssetActivity: vi.mocked(agentActivities.getAssetActivity),
-      getProjectAutofillFieldsActivity: vi.mocked(agentActivities.getProjectAutofillFieldsActivity),
-      getAgentAutofillContextActivity: vi.mocked(agentActivities.getAgentAutofillContextActivity),
-      autofillAiActivity: vi.mocked(agentActivities.autofillAiActivity),
-      updateTaskUsageActivity: vi.mocked(workflowCore.updateTaskUsageActivity),
-      updateAssetMetadataActivity: vi.mocked(agentActivities.updateAssetMetadataActivity),
-      createCommentActivity: vi.mocked(agentActivities.createCommentActivity),
-      updateCommentActivity: vi.mocked(agentActivities.updateCommentActivity),
-    }
-
-    mockActivities.updateTaskStatusActivity.mockResolvedValue({})
+    mockActivities.updateTaskStatusActivity.mockResolvedValue(undefined)
     mockActivities.createCommentActivity.mockResolvedValue({ id: 'comment-placeholder-id' })
     mockActivities.getAssetActivity.mockResolvedValue({
       id: 'a1',

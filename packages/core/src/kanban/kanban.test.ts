@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { describe, it, expect } from 'vitest'
 import { prisma } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -1111,7 +1112,7 @@ describe('KanbanService', () => {
           sortIndex: 'a', // 'a' < 'b', so v2 is the latest version
           sizeByte: 2000,
           storageKeyId: storageKeyV2.id,
-          media: {
+          media: mediaFixture({
             proxyType: 'video',
             poster: {
               key: 'posters/v2_poster.webp',
@@ -1121,7 +1122,7 @@ describe('KanbanService', () => {
               width: 1920,
               height: 1080,
             },
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 
@@ -1170,11 +1171,11 @@ describe('KanbanService', () => {
           projectId: project.id,
           creatorId: owner.id,
           storageKeyId: videoStorage.id,
-          media: {
+          media: mediaFixture({
             proxyType: 'video',
             poster: { key: 'posters/video_poster.webp' },
             videoPreview: { key: 'previews/video_preview.mp4' },
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 
@@ -1190,11 +1191,11 @@ describe('KanbanService', () => {
           projectId: project.id,
           creatorId: owner.id,
           storageKeyId: imageStorage.id,
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             thumbnail: { key: 'thumbnails/photo_300p.webp' },
             imageTranscodes: [{ key: 'transcodes/photo_1080p.webp' }],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 
@@ -1210,10 +1211,10 @@ describe('KanbanService', () => {
           projectId: project.id,
           creatorId: owner.id,
           storageKeyId: pdfStorage.id,
-          media: {
+          media: mediaFixture({
             proxyType: 'pdf',
             poster: { key: 'posters/doc_poster.webp' },
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 

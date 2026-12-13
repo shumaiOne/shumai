@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { metadataService } from '@shumai/core/src/metadata/metadata'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { prisma, AssetStatus, AssetType } from '@shumai/db'
@@ -13,9 +14,24 @@ import { sampleVideoChunkSprite } from '@shumai/core/src/transcode/video-chunk-s
 import * as child_process from 'child_process'
 import * as fs from 'fs'
 
-vi.mock('child_process', () => ({
-  execFile: vi.fn(),
-}))
+type ExecCallback = (err: Error | null, result: { stdout: string; stderr: string }) => void
+type ExecHandler = (command: string, args: string[], callback: ExecCallback) => void
+type ExecWithOptions = (
+  command: string,
+  args: string[],
+  options: { signal?: AbortSignal },
+  callback: ExecCallback,
+) => void
+
+// The promisified calls use both the plain and options overloads.
+const execFileStub = vi.hoisted(() => vi.fn())
+vi.mock('child_process', () => ({ execFile: execFileStub }))
+function mockExec(handler: ExecHandler) {
+  execFileStub.mockImplementation(handler)
+}
+function mockExecWithOptions(handler: ExecWithOptions) {
+  execFileStub.mockImplementation(handler)
+}
 vi.mock('@shumai/core/src/transcode/video-chunk-sprite', () => ({
   composeVideoChunkSprite: vi.fn(),
   sampleVideoChunkSprite: vi.fn(),
@@ -718,13 +734,12 @@ describe('Transcode Activities', () => {
       },
     })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mediaInfo: any = { duration: 123 }
+    const mediaInfo = mediaFixture({ duration: 123 })
     await updateAssetMediaActivity({ assetId: asset.id, mediaInfo })
 
     const updated = await prisma.asset.findUnique({ where: { id: asset.id } })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((updated?.media as any).duration).toBe(123)
+    expect(updated).not.toBeNull()
+    expect(updated?.media?.duration).toBe(123)
     expect(updated?.hasJpegPreview).toBe(false)
     expect(s3Service.putObject).toHaveBeenCalled()
   })
@@ -745,7 +760,7 @@ describe('Transcode Activities', () => {
     await expect(
       updateAssetMediaActivity({
         assetId: asset.id,
-        mediaInfo: { duration: 100 } as unknown as PrismaJson.MediaInfo,
+        mediaInfo: mediaFixture({ duration: 100 }),
       }),
     ).rejects.toThrow('Asset not found, has no key, or is being purged')
 
@@ -764,16 +779,14 @@ describe('Transcode Activities', () => {
 
     const putObjectSpy = vi.mocked(s3Service.putObject)
     putObjectSpy.mockClear()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    putObjectSpy.mockImplementationOnce(async (): Promise<any> => {
+    putObjectSpy.mockImplementationOnce(async () => {
       await prisma.asset.delete({ where: { id: asset.id } })
-      return {}
     })
 
     await expect(
       updateAssetMediaActivity({
         assetId: asset.id,
-        mediaInfo: { duration: 100 } as unknown as PrismaJson.MediaInfo,
+        mediaInfo: mediaFixture({ duration: 100 }),
       }),
     ).resolves.toBeUndefined()
   })
@@ -1099,7 +1112,7 @@ describe('Transcode Activities', () => {
         generateSpriteActivity({
           assetKey: 'v.mp4',
           filePath: '/tmp/v.mp4',
-          mediaInfo: { duration: 10 } as unknown as PrismaJson.MediaInfo,
+          mediaInfo: mediaFixture({ duration: 10 }),
           spriteSpec: { key: 'sprite.webp', frames: 100, tileX: 10, tileY: 10 },
           posterSpec: { key: 'poster.webp' },
         }),
@@ -1118,14 +1131,14 @@ describe('Transcode Activities', () => {
       await generateSpriteActivity({
         assetKey: 'files/asset-1/video.mp4',
         filePath: '/tmp/video.mp4',
-        mediaInfo: {
+        mediaInfo: mediaFixture({
           duration: 10,
           metadata: {
             isHdr: true,
             hdrType: 'pq',
             colorTransfer: 'smpte2084',
           },
-        } as unknown as PrismaJson.MediaInfo,
+        }),
         spriteSpec: { key: 'files/asset-1/sprite.webp', frames: 100, tileX: 10, tileY: 10 },
         posterSpec: { key: 'files/asset-1/poster.webp' },
       })
@@ -1157,12 +1170,12 @@ describe('Transcode Activities', () => {
       await generateSpriteActivity({
         assetKey: 'files/asset-1/video.mp4',
         filePath: '/tmp/video.mp4',
-        mediaInfo: {
+        mediaInfo: mediaFixture({
           duration: 10,
           metadata: {
             videoStreamIndex: 1,
           },
-        } as unknown as PrismaJson.MediaInfo,
+        }),
         spriteSpec: { key: 'files/asset-1/sprite.webp', frames: 100, tileX: 10, tileY: 10 },
         posterSpec: { key: 'files/asset-1/poster.webp' },
       })
@@ -1199,9 +1212,9 @@ describe('Transcode Activities', () => {
         assetKey: 'files/asset-1/doc.docx',
         inputKey: 'files/asset-1/proxy.pdf',
         filePath: targetPath,
-        mediaInfo: {
+        mediaInfo: mediaFixture({
           duration: 10,
-        } as unknown as PrismaJson.MediaInfo,
+        }),
         spriteSpec: { key: 'files/asset-1/sprite.webp', frames: 100, tileX: 10, tileY: 10 },
         posterSpec: { key: 'files/asset-1/poster.webp' },
       })
@@ -1281,8 +1294,7 @@ describe('Transcode Activities', () => {
 
     it('should transcode video chunk using ffmpeg and upload to S3', async () => {
       // Mock child_process.execFile to simulate ffmpeg succeeding
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           file: string,
           args: string[],
@@ -1336,8 +1348,7 @@ describe('Transcode Activities', () => {
     })
 
     it('should transcode video chunk using assetKey directly via resolveInput', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           file: string,
           args: string[],
@@ -1372,8 +1383,7 @@ describe('Transcode Activities', () => {
     })
 
     it('should extract frames archive when format is frames', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _file: string,
           args: string[],
@@ -1436,8 +1446,7 @@ describe('Transcode Activities', () => {
     })
 
     it('should sample uniform 16 frames when chunk duration > 16s', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- child_process.execFile mockImplementation returns void rather than ChildProcess in unit tests
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _cmd: unknown,
           _args: unknown,
@@ -1474,8 +1483,7 @@ describe('Transcode Activities', () => {
           endTime: 10,
         })
       } catch (err: unknown) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect((err as any).nonRetryable).toBe(true)
+        expect(err).toMatchObject({ nonRetryable: true })
         expect((err as Error).message).toContain(
           'Neither filePath nor assetKey was provided for video chunk transcoding',
         )
@@ -1483,8 +1491,7 @@ describe('Transcode Activities', () => {
     })
 
     it('should throw retryable ApplicationFailure when ffmpeg fails', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _file: string,
           _args: string[],
@@ -1503,8 +1510,7 @@ describe('Transcode Activities', () => {
           endTime: 10,
         })
       } catch (err: unknown) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expect((err as any).nonRetryable).toBe(false)
+        expect(err).toMatchObject({ nonRetryable: false })
         expect((err as Error).message).toContain('Failed to transcode video chunk')
       }
     })
@@ -1540,8 +1546,7 @@ describe('Transcode Activities', () => {
       const abortController = new AbortController()
       registerLocalTaskAbortController(taskId, abortController)
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- execFile mockImplementation uses 4-arg overload with options
-      ;(child_process.execFile as any).mockImplementation(
+      mockExecWithOptions(
         (
           _file: string,
           _args: string[],
@@ -1586,8 +1591,7 @@ describe('Transcode Activities', () => {
         },
       })
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- execFile mockImplementation returns void rather than ChildProcess
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _file: string,
           _args: string[],
@@ -1613,8 +1617,7 @@ describe('Transcode Activities', () => {
     })
 
     it('should return existing poster if already present in S3', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(s3Service.headObject).mockResolvedValue({} as any)
+      vi.mocked(s3Service.headObject, { partial: true }).mockResolvedValue({})
 
       const res = await extractPosterActivity({
         assetKey: 'video.mp4',
@@ -1708,8 +1711,7 @@ describe('Transcode Activities', () => {
       const controller = new AbortController()
 
       const abortErr = new Error('The operation was aborted')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(abortErr as any).code = 'ABORT_ERR'
+      Object.assign(abortErr, { code: 'ABORT_ERR' })
       vi.mocked(transcodeService.generatePoster).mockRejectedValue(abortErr)
 
       await expect(
@@ -1830,8 +1832,7 @@ describe('Transcode Activities', () => {
           type: 'autofill',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -1841,8 +1842,7 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          media: { proxyType: 'image' } as any,
+          media: mediaFixture({ proxyType: 'image' }),
         },
       })
 
@@ -1857,8 +1857,7 @@ describe('Transcode Activities', () => {
       })
       expect(task).toBeDefined()
       expect(task?.status).toBe('pending')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((task?.payload as any)?.agent?.agentId).toBe(autofillAgent.id)
+      expect(task?.payload?.agent?.agentId).toBe(autofillAgent.id)
     })
 
     it('should create ai_metadata_autofill task when autofill agent exists and asset is pdf', async () => {
@@ -1880,8 +1879,7 @@ describe('Transcode Activities', () => {
           type: 'autofill',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -1891,8 +1889,7 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          media: { proxyType: 'pdf' } as any,
+          media: mediaFixture({ proxyType: 'pdf' }),
         },
       })
 
@@ -1907,8 +1904,7 @@ describe('Transcode Activities', () => {
       })
       expect(task).toBeDefined()
       expect(task?.status).toBe('pending')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((task?.payload as any)?.agent?.agentId).toBe(autofillAgent.id)
+      expect(task?.payload?.agent?.agentId).toBe(autofillAgent.id)
     })
 
     it('should create ai_metadata_autofill task when autofill agent exists and asset is audio', async () => {
@@ -1930,8 +1926,7 @@ describe('Transcode Activities', () => {
           type: 'autofill',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -1941,8 +1936,7 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          media: { proxyType: 'audio' } as any,
+          media: mediaFixture({ proxyType: 'audio' }),
         },
       })
 
@@ -1957,8 +1951,7 @@ describe('Transcode Activities', () => {
       })
       expect(task).toBeDefined()
       expect(task?.status).toBe('pending')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((task?.payload as any)?.agent?.agentId).toBe(autofillAgent.id)
+      expect(task?.payload?.agent?.agentId).toBe(autofillAgent.id)
     })
 
     it('should not create ai_metadata_autofill task if asset is a folder', async () => {
@@ -1980,8 +1973,7 @@ describe('Transcode Activities', () => {
           type: 'autofill',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const folderAsset = await prisma.asset.create({
@@ -2024,8 +2016,7 @@ describe('Transcode Activities', () => {
           type: 'autofill',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -2036,8 +2027,7 @@ describe('Transcode Activities', () => {
           status: 'trashed',
           isDeleted: true,
           projectId: project.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          media: { proxyType: 'video' } as any,
+          media: mediaFixture({ proxyType: 'video' }),
         },
       })
 
@@ -2052,8 +2042,7 @@ describe('Transcode Activities', () => {
       })
       expect(task).toBeDefined()
       expect(task?.status).toBe('pending')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((task?.payload as any)?.agent?.agentId).toBe(autofillAgent.id)
+      expect(task?.payload?.agent?.agentId).toBe(autofillAgent.id)
     })
   })
 
@@ -2077,8 +2066,7 @@ describe('Transcode Activities', () => {
           type: 'embedding',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -2088,7 +2076,7 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             imageTranscodes: [
               {
@@ -2099,7 +2087,7 @@ describe('Transcode Activities', () => {
                 format: 'webp',
               },
             ],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 
@@ -2114,8 +2102,7 @@ describe('Transcode Activities', () => {
       })
       expect(task).toBeDefined()
       expect(task?.status).toBe('pending')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((task?.payload as any)?.agent?.agentId).toBe(embeddingAgent.id)
+      expect(task?.payload?.agent?.agentId).toBe(embeddingAgent.id)
     })
 
     it('should NOT create ai_embedding task for 3D asset without imageTranscodes', async () => {
@@ -2137,8 +2124,7 @@ describe('Transcode Activities', () => {
           type: 'embedding',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -2148,10 +2134,10 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             imageTranscodes: [],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 
@@ -2186,8 +2172,7 @@ describe('Transcode Activities', () => {
           type: 'embedding',
           enabled: true,
           teamId: team.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          config: { provider: 'test', model: 'test' } as any,
+          config: { provider: 'test', model: 'test' },
         },
       })
       const asset = await prisma.asset.create({
@@ -2197,7 +2182,7 @@ describe('Transcode Activities', () => {
           type: 'file',
           status: 'processed',
           projectId: project.id,
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             imageTranscodes: [
               {
@@ -2208,7 +2193,7 @@ describe('Transcode Activities', () => {
                 format: 'webp',
               },
             ],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
 

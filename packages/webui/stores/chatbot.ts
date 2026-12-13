@@ -267,7 +267,7 @@ export const useChatbotStore = create<ChatbotState>((set) => ({
           second: second ?? undefined,
           annotations:
             annotations && annotations.length > 0
-              ? (annotations as unknown as Record<string, unknown>[])
+              ? annotations.map((item) => ({ ...item }))
               : undefined,
         },
       })

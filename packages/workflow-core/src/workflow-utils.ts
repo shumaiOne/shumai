@@ -148,8 +148,13 @@ export interface LocalTaskContext {
   abortController: AbortController
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const globalObjWithCancel = globalThis as any
+declare global {
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- shared global key
+  var __localCancelHandlers: Map<string, () => void> | undefined
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- shared global key
+  var __localTaskAbortControllers: Map<string, AbortController> | undefined
+}
+const globalObjWithCancel = globalThis
 if (!globalObjWithCancel.__localCancelHandlers) {
   globalObjWithCancel.__localCancelHandlers = new Map<string, () => void>()
 }
@@ -167,8 +172,7 @@ interface LocalTaskStorageHolder {
 }
 
 function getLocalTaskStorage(): LocalTaskStorageHolder | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (globalThis as any).__localTaskStorage
+  return globalThis.__localTaskStorage
 }
 
 export function registerLocalTaskAbortController(

@@ -22,8 +22,7 @@ function CollectionPage() {
   })
 
   const { mutate: updateCollection } = useMutation({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    mutationFn: async (updates: { name?: string; filter?: any }) => {
+    mutationFn: async (updates: import('@shumai/dtos').UpdateCollectionRequest) => {
       const res = await client.api.collections[':collectionId'].$patch({
         param: { collectionId },
         json: updates,
@@ -63,8 +62,7 @@ function CollectionPage() {
       projectName={projectInfo.name ?? ''}
       assetId={sourceFolderId}
       rootFolderId={rootFolderId}
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      collection={collection as any}
+      collection={collection}
       onUpdateCollection={updateCollection}
     />
   )

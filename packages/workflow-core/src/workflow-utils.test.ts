@@ -41,8 +41,7 @@ describe('workflow-utils defineStep and DBOS steps', () => {
     const isWithinWorkflowSpy = vi.spyOn(DBOS, 'isWithinWorkflow').mockReturnValue(true)
     const runStepSpy = vi
       .spyOn(DBOS, 'runStep')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .mockImplementation(async (fn: () => unknown) => fn() as any)
+      .mockImplementation(async (fn: () => unknown) => fn())
 
     const result = await step('step-arg')
 

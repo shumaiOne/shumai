@@ -544,8 +544,7 @@ describe('MetadataService', () => {
     // Passing invalid items like number or null
     await expect(
       metadataService.updateAssetMetadata(asset.id, [
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        { key: selectMultiField.key, value: ['tag1', 123 as any] },
+        { key: selectMultiField.key, value: ['tag1', 123] },
       ]),
     ).rejects.toThrow('expected string or {newOption}')
   })

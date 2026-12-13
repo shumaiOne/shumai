@@ -107,7 +107,7 @@ export interface ServiceListProjectsRequest {
 export interface ServiceAddProjectMemberRequest {
   projectId: string
   userId: string
-  role: 'owner' | 'editor' | 'reviewer' | 'bot' | 'unknown'
+  role: AddProjectMemberRequest['role']
 }
 
 export interface ServiceListProjectMembersRequest {

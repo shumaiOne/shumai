@@ -15,7 +15,7 @@ class MockResizeObserver {
   unobserve = vi.fn()
   disconnect = vi.fn()
 }
-globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+globalThis.ResizeObserver = MockResizeObserver
 
 describe('SpriteScrubber', () => {
   afterEach(() => {

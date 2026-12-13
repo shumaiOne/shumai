@@ -48,36 +48,42 @@ vi.mock('../activities/transcode', () => ({
 }))
 
 describe('transcodeVideoWorkflow', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mockActivities holds mock functions cast to allow partial mock payloads in unit tests
-  let mockActivities: any
+  const mockActivities = {
+    updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity, { partial: true, deep: true }),
+    updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity, { partial: true, deep: true }),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
+    getMediaInfoActivity: vi.mocked(getMediaInfoActivity, { partial: true, deep: true }),
+    transcodeVideoActivity: vi.mocked(transcodeVideoActivity, { partial: true, deep: true }),
+    transcodeHlsActivity: vi.mocked(transcodeHlsActivity, { partial: true, deep: true }),
+    transcodeAudioActivity: vi.mocked(transcodeAudioActivity, { partial: true, deep: true }),
+    transcodeImageActivity: vi.mocked(transcodeImageActivity, { partial: true, deep: true }),
+    generateSpriteActivity: vi.mocked(generateSpriteActivity, { partial: true, deep: true }),
+    updateAssetMediaActivity: vi.mocked(updateAssetMediaActivity, { partial: true, deep: true }),
+    downloadMediaToTmpActivity: vi.mocked(downloadMediaToTmpActivity, {
+      partial: true,
+      deep: true,
+    }),
+    cleanupTmpDirActivity: vi.mocked(cleanupTmpDirActivity, { partial: true, deep: true }),
+    createEmbeddingTaskIfEnabledActivity: vi.mocked(createEmbeddingTaskIfEnabledActivity, {
+      partial: true,
+      deep: true,
+    }),
+    createAutofillTaskIfEnabledActivity: vi.mocked(createAutofillTaskIfEnabledActivity, {
+      partial: true,
+      deep: true,
+    }),
+    extractPosterActivity: vi.mocked(extractPosterActivity, { partial: true, deep: true }),
+  }
 
   beforeEach(() => {
     vi.clearAllMocks()
-
-    mockActivities = {
-      updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
-      updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity),
-      getAssetActivity: vi.mocked(getAssetActivity),
-      getMediaInfoActivity: vi.mocked(getMediaInfoActivity),
-      transcodeVideoActivity: vi.mocked(transcodeVideoActivity),
-      transcodeHlsActivity: vi.mocked(transcodeHlsActivity),
-      transcodeAudioActivity: vi.mocked(transcodeAudioActivity),
-      transcodeImageActivity: vi.mocked(transcodeImageActivity),
-      generateSpriteActivity: vi.mocked(generateSpriteActivity),
-      updateAssetMediaActivity: vi.mocked(updateAssetMediaActivity),
-      downloadMediaToTmpActivity: vi.mocked(downloadMediaToTmpActivity),
-      cleanupTmpDirActivity: vi.mocked(cleanupTmpDirActivity),
-      createEmbeddingTaskIfEnabledActivity: vi.mocked(createEmbeddingTaskIfEnabledActivity),
-      createAutofillTaskIfEnabledActivity: vi.mocked(createAutofillTaskIfEnabledActivity),
-      extractPosterActivity: vi.mocked(extractPosterActivity),
-    }
 
     mockActivities.downloadMediaToTmpActivity.mockResolvedValue({
       filePath: '/tmp/video.mp4',
       tmpDir: '/tmp',
     })
     mockActivities.extractPosterActivity.mockResolvedValue({
-      poster: { key: 'files/asset-1/poster.webp', width: 1920, height: 1080 },
+      poster: { key: 'files/asset-1/poster.webp' },
     })
   })
 
@@ -399,7 +405,7 @@ describe('transcodeVideoWorkflow', () => {
     })
 
     mockActivities.extractPosterActivity.mockResolvedValue({
-      poster: { key: 'files/asset-poster/poster.webp', width: 1920, height: 1080 },
+      poster: { key: 'files/asset-poster/poster.webp' },
     })
 
     await transcodeVideoWorkflow(task)
@@ -415,7 +421,7 @@ describe('transcodeVideoWorkflow', () => {
     expect(mockActivities.updateAssetMediaActivity).toHaveBeenCalledWith({
       assetId: 'asset-poster',
       mediaInfo: expect.objectContaining({
-        poster: { key: 'files/asset-poster/poster.webp', width: 1920, height: 1080 },
+        poster: { key: 'files/asset-poster/poster.webp' },
       }),
     })
   })
@@ -781,7 +787,11 @@ describe('transcodeVideoWorkflow', () => {
 
     mockActivities.transcodeHlsActivity.mockResolvedValue({
       key: 'files/asset-hls/hls/master.m3u8',
-      resolutions: ['1080p', '720p', '480p'],
+      resolutions: [
+        { resolution: '1080p', width: 1920, height: 1080 },
+        { resolution: '720p', width: 1280, height: 720 },
+        { resolution: '480p', width: 854, height: 480 },
+      ],
     })
 
     await transcodeVideoWorkflow(task)
@@ -803,7 +813,11 @@ describe('transcodeVideoWorkflow', () => {
         isHls: true,
         hls: {
           key: 'files/asset-hls/hls/master.m3u8',
-          resolutions: ['1080p', '720p', '480p'],
+          resolutions: [
+            { resolution: '1080p', width: 1920, height: 1080 },
+            { resolution: '720p', width: 1280, height: 720 },
+            { resolution: '480p', width: 854, height: 480 },
+          ],
         },
       }),
     })

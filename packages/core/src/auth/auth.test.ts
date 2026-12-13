@@ -25,23 +25,13 @@ describe('Auth Signup Locale Hook', () => {
     async (locale) => {
       const email = `signup-locale-${locale}-${Date.now()}@example.com`
 
-      // We must use any here because 'locale' is a custom property we extract in
-      // our auth hooks, but better-auth's signUpEmail typescript interface does
-      // not recognize it.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await (auth.api.signUpEmail as any)({
-        headers: new Headers(),
-        body: {
-          email,
-          password: 'testpassword',
-          name: 'Locale Tester',
-          locale,
-        },
-      })
-
-      if (res.error) {
-        console.error('SIGNUP ERROR:', res.error)
+      const body = {
+        email,
+        password: 'testpassword',
+        name: 'Locale Tester',
+        locale,
       }
+      const res = await auth.api.signUpEmail({ headers: new Headers(), body })
 
       expect(res).toBeDefined()
       expect(res.user).toBeDefined()
@@ -64,23 +54,13 @@ describe('Auth Signup Locale Hook', () => {
   it('should not save locale metadata if locale is invalid or missing', async () => {
     const email = `signup-no-locale-${Date.now()}@example.com`
 
-    // We must use any here because 'locale' is a custom property we extract in
-    // our auth hooks, but better-auth's signUpEmail typescript interface does
-    // not recognize it.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await (auth.api.signUpEmail as any)({
-      headers: new Headers(),
-      body: {
-        email,
-        password: 'testpassword',
-        name: 'No Locale Tester',
-        locale: 'fr', // invalid locale
-      },
-    })
-
-    if (res.error) {
-      console.error('SIGNUP ERROR 2:', res.error)
+    const body = {
+      email,
+      password: 'testpassword',
+      name: 'No Locale Tester',
+      locale: 'fr', // invalid locale
     }
+    const res = await auth.api.signUpEmail({ headers: new Headers(), body })
 
     expect(res).toBeDefined()
     expect(res.user).toBeDefined()

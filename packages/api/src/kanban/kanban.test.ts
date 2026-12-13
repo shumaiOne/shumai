@@ -55,8 +55,8 @@ describe('Kanban API Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
-    vi.mocked(auditLogService.logAction).mockResolvedValue({} as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-    vi.mocked(notificationService.notifyKanbanTaskEvent).mockResolvedValue(undefined as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    vi.mocked(auditLogService.logAction, { partial: true }).mockResolvedValue({})
+    vi.mocked(notificationService.notifyKanbanTaskEvent).mockResolvedValue(undefined)
     app = new Hono()
     app.use('*', authMiddleware)
     app.route('/', kanbanRoute)

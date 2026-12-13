@@ -151,8 +151,7 @@ export async function agentChat(task: WorkflowTask): Promise<void> {
     const assetPath = pathHierarchy?.path || ''
     const ancestors = pathHierarchy?.ancestors || []
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mediaInfo = asset.media as any
+    const mediaInfo = asset.media
     const proxyType =
       (asset.media as PrismaJson.MediaInfo | null)?.proxyType ||
       getProxyType(asset.mediaType, asset.name) ||

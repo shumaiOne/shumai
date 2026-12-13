@@ -19,7 +19,7 @@ export async function overlayImageAnnotationWorkflow(task: WorkflowTask): Promis
     const asset = await getAssetActivity(task.assetId)
     let key = asset?.storageKey?.key
     if (asset?.media) {
-      const mediaInfo = asset.media as unknown as PrismaJson.MediaInfo
+      const mediaInfo = asset.media
       if (mediaInfo.imageTranscodes && mediaInfo.imageTranscodes.length > 0) {
         key = mediaInfo.imageTranscodes[0].key || key
       }

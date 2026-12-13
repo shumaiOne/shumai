@@ -8,7 +8,7 @@ interface UserMetadataState {
 
   fetchMetadata: (teamId: string) => Promise<void>
   setMetadata: (teamId: string, key: string, value: unknown) => Promise<void>
-  getMetadata: <T>(key: string, defaultValue?: T) => T | undefined
+  getStringMetadata: (key: string) => string | undefined
 }
 
 export const useUserMetadataStore = create<UserMetadataState>((set, get) => ({
@@ -56,11 +56,8 @@ export const useUserMetadataStore = create<UserMetadataState>((set, get) => ({
     }
   },
 
-  getMetadata: (key, defaultValue) => {
-    const val = get().metadata[key]
-    // We use a cast here because the metadata store holds unknown values,
-    // and we want to allow the caller to specify the expected type.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (val !== undefined ? val : defaultValue) as any
+  getStringMetadata: (key) => {
+    const value = get().metadata[key]
+    return typeof value === 'string' ? value : undefined
   },
 }))

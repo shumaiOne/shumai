@@ -66,7 +66,7 @@ export interface FileItemProps {
   asset: AssetSummary
   endpoint?: string
   apiKey?: string
-  onClick: (e: React.MouseEvent) => void
+  onClick: (e: React.MouseEvent | React.KeyboardEvent) => void
   onImportRaw?: (asset: AssetSummary) => void
   onSelectVideoForImport?: (asset: AssetSummary) => void
   onLinkSequence?: (asset: AssetSummary) => void
@@ -162,7 +162,7 @@ export const FileItem: React.FC<FileItemProps> = ({
     }
   }
 
-  const handleRowClick = (e: React.MouseEvent) => {
+  const handleRowClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     if (isFolder) {
       onClick(e)
     } else {
@@ -180,7 +180,7 @@ export const FileItem: React.FC<FileItemProps> = ({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          handleRowClick(e as unknown as React.MouseEvent)
+          handleRowClick(e)
         }
       }}
     >
@@ -340,7 +340,7 @@ export const FileCardItem: React.FC<FileItemProps> = ({
     }
   }
 
-  const handleCardClick = (e: React.MouseEvent) => {
+  const handleCardClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     if (isFolder) {
       onClick(e)
     }
@@ -379,7 +379,7 @@ export const FileCardItem: React.FC<FileItemProps> = ({
           ? (e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
-                handleCardClick(e as unknown as React.MouseEvent)
+                handleCardClick(e)
               }
             }
           : undefined

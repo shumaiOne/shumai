@@ -67,9 +67,7 @@ describe('notification api', () => {
   })
 
   it('POST /teams/:teamId/notifications/read', async () => {
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(notificationService.markRead).mockResolvedValue(undefined as any)
+    vi.mocked(notificationService.markRead).mockResolvedValue(undefined)
 
     const res = await app.request('/teams/t1/notifications/read', {
       method: 'POST',
@@ -126,8 +124,7 @@ describe('notification api', () => {
   })
 
   it('POST /teams/:teamId/notifications/settings - saves settings', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(userMetadataService.upsertMetadata).mockResolvedValue(undefined as any)
+    vi.mocked(userMetadataService.upsertMetadata, { partial: true }).mockResolvedValue({})
 
     const res = await app.request('/teams/t1/notifications/settings', {
       method: 'POST',

@@ -53,6 +53,10 @@ interface ChatbotSidebarProps {
   selectedMessageId?: string | null
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function ChatbotSidebar({
   projectId,
   contextAssetId,
@@ -254,7 +258,7 @@ export function ChatbotSidebar({
     switch (role) {
       case 'user':
       case 'custom': {
-        const msgObj = payload as unknown as Record<string, unknown>
+        const msgObj: Record<string, unknown> = isRecord(payload) ? payload : {}
         if (role === 'custom' && msgObj.customType === 'context_display_info') {
           const details = msgObj.details as
             { assets?: Array<{ id: string; name: string; type: string }> } | undefined
@@ -463,13 +467,13 @@ export function ChatbotSidebar({
         )
       }
       case 'assistant': {
-        const msgObj = payload as unknown as Record<string, unknown>
-        const content = msgObj.content as unknown[]
-        if (!content) return null
+        const msgObj: Record<string, unknown> = isRecord(payload) ? payload : {}
+        const content = msgObj.content
+        if (!Array.isArray(content)) return null
         const renderedBlocks: React.ReactNode[] = []
         content.forEach((block: unknown, idx: number) => {
-          if (!block || typeof block !== 'object') return
-          const b = block as unknown as Record<string, unknown>
+          if (!isRecord(block)) return
+          const b = block
           switch (b.type) {
             case 'text': {
               const text = b.text
@@ -619,7 +623,7 @@ export function ChatbotSidebar({
         )
       }
       case 'thinking_level_change': {
-        const msgObj = payload as unknown as Record<string, unknown>
+        const msgObj: Record<string, unknown> = isRecord(payload) ? payload : {}
         const systemContent =
           msgObj.content ||
           (typeof msgObj.thinkingLevel === 'string'

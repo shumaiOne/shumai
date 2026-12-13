@@ -1,10 +1,10 @@
 import { zValidator } from '@hono/zod-validator'
+import { mapToInviteInfo } from './invite-info'
 import { Hono } from 'hono'
 import {
   createProjectInviteRequestSchema,
   createTeamInviteRequestSchema,
   joinRequestSchema,
-  InviteInfo,
   AuditAction,
 } from '@shumai/dtos'
 import { authzService, Permission, ResourceType } from '@shumai/core/src/authz/authz'
@@ -15,25 +15,6 @@ import type { Prisma } from '@shumai/db'
 import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 
 type User = Prisma.UserGetPayload<Record<string, never>>
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mapToInviteInfo = (inv: any): InviteInfo => {
-  const info: InviteInfo = {
-    code: inv.code,
-    role: inv.role!,
-    teamId: inv.teamId,
-    teamName: inv.team.name,
-    inviterName: inv.inviter.name,
-    isUsed: inv.used,
-  }
-
-  if (inv.project) {
-    info.projectId = inv.project.id
-    info.projectName = inv.project.name
-  }
-
-  return info
-}
 
 const route = new Hono<{ Variables: { user: User } }>()
   .post('/teams/:teamId/invite', zValidator('json', createTeamInviteRequestSchema), async (c) => {
@@ -50,8 +31,7 @@ const route = new Hono<{ Variables: { user: User } }>()
 
     const inv = await inviteService.createTeamInvite({
       teamId,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      role: req.role as any,
+      role: req.role,
       inviterId: user.id,
     })
 
@@ -81,8 +61,7 @@ const route = new Hono<{ Variables: { user: User } }>()
 
       const inv = await inviteService.createProjectInvite({
         projectId,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        role: req.role as any,
+        role: req.role,
         inviterId: user.id,
       })
 

@@ -1,4 +1,3 @@
-import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { initAgentWorkflows } from '@shumai/agent'
 import { mcpService } from '@shumai/core/src/mcp/mcp-service'
 import {
@@ -45,14 +44,9 @@ describe('Workflow E2E - MCP tools', () => {
           content: [{ type: 'text', text: 'NO_MCP_TOOL' }],
           usage: { input: 10, output: 20 },
           stopReason: 'stop',
-        } as unknown as AssistantMessage
+        }
       }
-      const result = await (
-        mcpTool.execute as unknown as (
-          id: string,
-          params: { server: string; tool: string; args: Record<string, unknown> },
-        ) => Promise<{ content: Array<{ type: string; text?: string }> }>
-      )('e2e-call', {
+      const result = await mcpTool.execute('e2e-call', {
         server: 'e2e-mcp',
         tool: 'echo',
         args: { text: 'hello from mcp e2e' },
@@ -64,7 +58,7 @@ describe('Workflow E2E - MCP tools', () => {
         content: [{ type: 'text', text }],
         usage: { input: 10, output: 20 },
         stopReason: 'stop',
-      } as unknown as AssistantMessage
+      }
     })
 
     await workflowService.startWorkers(TaskQueueAgent)
@@ -251,14 +245,9 @@ describe('Workflow E2E - MCP tools', () => {
           content: [{ type: 'text', text: 'NO_DIRECT_TOOL' }],
           usage: { input: 1, output: 1 },
           stopReason: 'stop',
-        } as unknown as AssistantMessage
+        }
       }
-      const result = await (
-        echoTool.execute as unknown as (
-          id: string,
-          params: Record<string, unknown>,
-        ) => Promise<{ content: Array<{ type: string; text?: string }> }>
-      )('e2e-direct', {
+      const result = await echoTool.execute('e2e-direct', {
         text: 'direct call',
       })
       const text = result.content
@@ -268,7 +257,7 @@ describe('Workflow E2E - MCP tools', () => {
         content: [{ type: 'text', text }],
         usage: { input: 1, output: 1 },
         stopReason: 'stop',
-      } as unknown as AssistantMessage
+      }
     })
 
     const userComment = await prisma.assetComment.create({

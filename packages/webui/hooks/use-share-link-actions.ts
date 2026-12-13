@@ -31,7 +31,7 @@ export function useShareLinkActions({ projectId, enabled = true }: UseShareLinkA
         query: { first: '100' },
       })
       if (!res.ok) throw new Error(m.failed_fetch_share_links())
-      return (await res.json()) as unknown as { data: ShareLinkInfo[] }
+      return await res.json()
     },
     enabled: !!projectId && enabled,
   })
@@ -57,7 +57,7 @@ export function useShareLinkActions({ projectId, enabled = true }: UseShareLinkA
         json: { name },
       })
       if (!res.ok) throw new Error(m.failed_create_share_link())
-      const share = (await res.json()) as unknown as ShareLinkInfo
+      const share = await res.json()
 
       const assetsRes = await client.api.shares[':shareId'].assets.$post({
         param: { shareId: share.id },

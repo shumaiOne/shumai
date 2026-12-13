@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AssetType,
@@ -78,15 +79,15 @@ describe('AssetReadService', () => {
     })
   }
 
-  const imageMedia = {
+  const imageMedia = mediaFixture({
     proxyType: 'image',
     imageTranscodes: [{ key: 'proxy/photo.webp' }],
-  } as unknown as PrismaJson.MediaInfo
+  })
 
   async function createVideo() {
     return createFile('clip.mp4', {
       mediaType: 'video/mp4',
-      media: { proxyType: 'video' } as unknown as PrismaJson.MediaInfo,
+      media: mediaFixture({ proxyType: 'video' }),
       key: 'raw/clip.mp4',
     })
   }
@@ -266,10 +267,10 @@ describe('AssetReadService', () => {
         mediaType: 'application/pdf',
         key: 'raw/report.pdf',
         status: 'archived',
-        media: {
+        media: mediaFixture({
           proxyType: 'pdf',
-          pdfTranscode: { key: 'raw/report.pdf', numPages: 3 },
-        } as unknown as PrismaJson.MediaInfo,
+          pdfTranscode: { key: 'raw/report.pdf' },
+        }),
       })
       await expect(
         assetReadService.read(
@@ -286,10 +287,10 @@ describe('AssetReadService', () => {
         mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         key: 'raw/deck.pptx',
         status: 'archived',
-        media: {
+        media: mediaFixture({
           proxyType: 'pdf',
-          pdfTranscode: { key: 'transcoded/deck/proxy.pdf', numPages: 3 },
-        } as unknown as PrismaJson.MediaInfo,
+          pdfTranscode: { key: 'transcoded/deck/proxy.pdf' },
+        }),
       })
       const officeOutcome = await assetReadService.read(
         user(owner),
@@ -340,7 +341,7 @@ describe('AssetReadService', () => {
             [10, 10],
           ],
         },
-      ] as unknown as PrismaJson.AnnotationList
+      ] satisfies PrismaJson.AnnotationList
       const comment = await prisma.assetComment.create({
         data: { assetId: image.id, creatorId: owner.id, message: 'here', annotation },
       })
@@ -372,10 +373,10 @@ describe('AssetReadService', () => {
     it('stores reader context for 3D angles and collects it later', async () => {
       const model = await createFile('robot.glb', {
         mediaType: 'model/gltf-binary',
-        media: {
+        media: mediaFixture({
           proxyType: '3d',
           videoTranscodes: [{ key: 'proxy/turntable.mp4' }],
-        } as unknown as PrismaJson.MediaInfo,
+        }),
       })
       const pending = await assetReadService.read(
         user(owner),
@@ -575,7 +576,7 @@ describe('read_asset and get_asset_render Operations', () => {
           ...base,
           name: 'clip.mp4',
           mediaType: 'video/mp4',
-          media: { proxyType: 'video' } as unknown as PrismaJson.MediaInfo,
+          media: mediaFixture({ proxyType: 'video' }),
         },
       })
     ).id
@@ -585,10 +586,10 @@ describe('read_asset and get_asset_render Operations', () => {
           ...base,
           name: 'photo.png',
           mediaType: 'image/png',
-          media: {
+          media: mediaFixture({
             proxyType: 'image',
             imageTranscodes: [{ key: 'proxy/photo.webp' }],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
     ).id

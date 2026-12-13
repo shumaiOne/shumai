@@ -3421,12 +3421,12 @@ function renderAnnotationsToSvg(
   const svgElements: string[] = []
 
   for (const ann of annotations) {
+    if (!ann.points || ann.points.length < 2) continue
     const color = ann.color || '#ff0000'
     const type = ann.type
 
     switch (type) {
       case 'box': {
-        if (ann.points.length < 2) continue
         const [start, end] = ann.points
         const x = Math.min(start[0], end[0]) * width
         const y = Math.min(start[1], end[1]) * height
@@ -3440,7 +3440,6 @@ function renderAnnotationsToSvg(
       }
       case 'line':
       case 'freehand': {
-        if (ann.points.length < 2) continue
         const pointsStr = ann.points.map(([px, py]) => `${px * width},${py * height}`).join(' ')
         svgElements.push(
           `<polyline points="${pointsStr}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="none" />`,
@@ -3448,7 +3447,6 @@ function renderAnnotationsToSvg(
         break
       }
       case 'arrow': {
-        if (ann.points.length < 2) continue
         const pts = ann.points.map(([px, py]) => [px * width, py * height])
         const pointsStr = pts.map(([x, y]) => `${x},${y}`).join(' ')
 

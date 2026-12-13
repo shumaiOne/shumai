@@ -51,8 +51,7 @@ describe('Chat API', () => {
         ],
         pageInfo: { total: 1 },
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(chatService.listSessions).mockResolvedValue(mockSessions as any)
+      vi.mocked(chatService.listSessions).mockResolvedValue(mockSessions)
 
       const res = await app.request('/teams/team1/chat/sessions?first=10')
       expect(res.status).toBe(200)

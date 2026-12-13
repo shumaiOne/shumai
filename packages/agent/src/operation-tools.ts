@@ -105,9 +105,14 @@ export function toToolParameters(
   extension?: AgentToolExtension,
   options: AgentToolOptions = {},
 ): TSchema {
-  const schema = z.toJSONSchema(toolInputSchema(op, extension), {
+  const rawSchema = z.toJSONSchema(toolInputSchema(op, extension), {
     io: 'input',
-  }) as unknown as ToolParametersSchema
+  })
+  const schema: ToolParametersSchema = {
+    ...rawSchema,
+    type: 'object',
+    properties: rawSchema.properties ?? {},
+  }
   // `$schema` is not understood by the harness validator or every model provider.
   delete schema.$schema
   for (const name of extension?.hiddenParameters ?? []) {
@@ -116,7 +121,7 @@ export function toToolParameters(
   }
   extension?.adjustParameters?.(schema, options)
   Compile(schema)
-  return schema as unknown as TSchema
+  return schema
 }
 
 /** Split agent-only parameters from the Operation input. */

@@ -287,8 +287,7 @@ describe('generate_image tool', () => {
         'call-5',
         {
           prompt: 'A sunset',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          model: 'non-existent-model' as any,
+          model: 'non-existent-model',
           aspectRatio: null,
           size: null,
           seed: null,

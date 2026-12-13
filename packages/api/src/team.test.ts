@@ -24,8 +24,10 @@ vi.mock('@shumai/core/src/authz/authz', () => ({
 }))
 
 vi.mock('./middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
     c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },
@@ -89,24 +91,39 @@ vi.mock('@shumai/core/src/runner', () => ({
 
 describe('team api', () => {
   const app = new Hono().use('*', authMiddleware).route('/', teamRoute)
-  let mockGetUserTeams: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockGetMe: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockGetTeamMembers: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockGetSettings: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockUpdateSettings: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockListUserMetadata: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockUpsertUserMetadata: any // eslint-disable-line @typescript-eslint/no-explicit-any
-  let mockUpdateMe: any // eslint-disable-line @typescript-eslint/no-explicit-any
+  const spyGetUserTeams = () =>
+    vi.mocked(vi.spyOn(teamService, 'getUserTeams'), { partial: true, deep: true })
+  let mockGetUserTeams: ReturnType<typeof spyGetUserTeams>
+  const spyGetMe = () => vi.mocked(vi.spyOn(teamService, 'getMe'), { partial: true, deep: true })
+  let mockGetMe: ReturnType<typeof spyGetMe>
+  const spyGetTeamMembers = () =>
+    vi.mocked(vi.spyOn(teamService, 'getTeamMembers'), { partial: true, deep: true })
+  let mockGetTeamMembers: ReturnType<typeof spyGetTeamMembers>
+  const spyGetSettings = () =>
+    vi.mocked(vi.spyOn(teamService, 'getSettings'), { partial: true, deep: true })
+  let mockGetSettings: ReturnType<typeof spyGetSettings>
+  const spyUpdateSettings = () =>
+    vi.mocked(vi.spyOn(teamService, 'updateSettings'), { partial: true, deep: true })
+  let mockUpdateSettings: ReturnType<typeof spyUpdateSettings>
+  const spyListUserMetadata = () =>
+    vi.mocked(vi.spyOn(userMetadataService, 'listMetadata'), { partial: true, deep: true })
+  let mockListUserMetadata: ReturnType<typeof spyListUserMetadata>
+  const spyUpsertUserMetadata = () =>
+    vi.mocked(vi.spyOn(userMetadataService, 'upsertMetadata'), { partial: true, deep: true })
+  let mockUpsertUserMetadata: ReturnType<typeof spyUpsertUserMetadata>
+  const spyUpdateMe = () =>
+    vi.mocked(vi.spyOn(teamService, 'updateMe'), { partial: true, deep: true })
+  let mockUpdateMe: ReturnType<typeof spyUpdateMe>
 
   beforeEach(() => {
-    mockGetUserTeams = vi.spyOn(teamService, 'getUserTeams')
-    mockGetMe = vi.spyOn(teamService, 'getMe')
-    mockGetTeamMembers = vi.spyOn(teamService, 'getTeamMembers')
-    mockGetSettings = vi.spyOn(teamService, 'getSettings')
-    mockUpdateSettings = vi.spyOn(teamService, 'updateSettings')
-    mockListUserMetadata = vi.spyOn(userMetadataService, 'listMetadata')
-    mockUpsertUserMetadata = vi.spyOn(userMetadataService, 'upsertMetadata')
-    mockUpdateMe = vi.spyOn(teamService, 'updateMe')
+    mockGetUserTeams = spyGetUserTeams()
+    mockGetMe = spyGetMe()
+    mockGetTeamMembers = spyGetTeamMembers()
+    mockGetSettings = spyGetSettings()
+    mockUpdateSettings = spyUpdateSettings()
+    mockListUserMetadata = spyListUserMetadata()
+    mockUpsertUserMetadata = spyUpsertUserMetadata()
+    mockUpdateMe = spyUpdateMe()
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
   })
 
@@ -774,8 +791,7 @@ describe('team api', () => {
     it('DELETE /teams/:teamId/api-tokens/:tokenId', async () => {
       const { apiTokenService } = await import('@shumai/core/src/user/api-token')
       // Mocking return value of deleteToken is simpler with any casting
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      vi.mocked(apiTokenService.deleteToken).mockResolvedValue({} as any)
+      vi.mocked(apiTokenService.deleteToken, { partial: true }).mockResolvedValue({})
 
       const res = await app.request('/teams/t1/api-tokens/token1', {
         method: 'DELETE',
@@ -896,8 +912,8 @@ describe('team api', () => {
             teamId: 't1',
             projectId: 'p1',
             assetId: 'a1',
-            type: 'transcode_video' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
-            status: 'processing' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+            type: 'transcode_video',
+            status: 'processing',
             payload: {},
             output: null,
             heartbeat: null,
@@ -941,8 +957,8 @@ describe('team api', () => {
             teamId: 't1',
             projectId: 'p1',
             assetId: 'a1',
-            type: 'transcode_video' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
-            status: 'completed' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+            type: 'transcode_video',
+            status: 'completed',
             payload: {},
             output: null,
             heartbeat: null,
@@ -978,8 +994,8 @@ describe('team api', () => {
           teamId: 't1',
           projectId: 'p1',
           assetId: 'a1',
-          type: 'transcode_video' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
-          status: 'failed' as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+          type: 'transcode_video',
+          status: 'failed',
           payload: {},
           output: { error: 'Task was stopped by user' },
           heartbeat: null,

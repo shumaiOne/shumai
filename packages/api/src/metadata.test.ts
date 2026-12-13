@@ -44,15 +44,17 @@ describe('metadata api', () => {
 
   it('GET /teams/:teamId/fields', async () => {
     const mockField = {
+      id: 'id1',
+      teamId: 't1',
+      projectId: null,
       key: 'field1',
-      scope: 'TEAM',
-      config: { name: 'Test Field', type: 'text', autofillSource: 'CONTENT' },
+      scope: 'TEAM' as const,
+      config: { name: 'Test Field', type: 'text' as const, autofillSource: 'CONTENT' as const },
       readOnly: false,
       description: 'desc',
     }
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(metadataService.listTeamFields).mockResolvedValue([mockField as any]) // eslint-disable-line @typescript-eslint/no-explicit-any
+    vi.mocked(metadataService.listTeamFields).mockResolvedValue([mockField])
 
     const res = await app.request('/teams/t1/fields')
 
@@ -70,23 +72,42 @@ describe('metadata api', () => {
     })
   })
 
+  it('displays the key for legacy fields with no configuration', async () => {
+    vi.mocked(metadataService.listTeamFields).mockResolvedValue([
+      {
+        id: 'field',
+        key: 'legacy',
+        scope: 'TEAM',
+        config: null,
+        teamId: 't1',
+        projectId: null,
+        readOnly: false,
+        description: '',
+      },
+    ])
+    const res = await app.request('/teams/t1/fields')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject([
+      { id: 'legacy', config: { name: 'legacy', type: 'text' } },
+    ])
+  })
+
   it('POST /teams/:teamId/fields', async () => {
     const mockField = {
       key: 'newfield',
-      scope: 'TEAM',
-      config: { name: 'New Field', type: 'text', autofillSource: 'CONTENT' },
+      scope: 'TEAM' as const,
+      config: { name: 'New Field', type: 'text' as const, autofillSource: 'CONTENT' as const },
       readOnly: false,
       description: 'desc',
     }
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(metadataService.createTeamField).mockResolvedValue(mockField as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    vi.mocked(metadataService.createTeamField, { partial: true }).mockResolvedValue(mockField)
 
     const res = await app.request('/teams/t1/fields', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        config: { name: 'New Field', type: 'text', autofillSource: 'CONTENT' },
+        config: { name: 'New Field', type: 'text' as const, autofillSource: 'CONTENT' as const },
         description: 'desc',
       }),
     })
@@ -110,15 +131,18 @@ describe('metadata api', () => {
 
   it('GET /projects/:projectId/fields', async () => {
     const mockField = {
+      id: 'id1',
+      teamId: 't1',
+      projectId: null,
       key: 'field1',
-      scope: 'PROJECT',
-      config: { name: 'Project Field', type: 'text', autofillSource: 'NONE' },
+      scope: 'PROJECT' as const,
+      config: { name: 'Project Field', type: 'text' as const, autofillSource: 'NONE' as const },
       readOnly: false,
       description: 'desc',
     }
 
     vi.mocked(metadataService.listProjectFields).mockResolvedValue([
-      { field: mockField, visible: true } as any, // eslint-disable-line @typescript-eslint/no-explicit-any
+      { field: mockField, visible: true },
     ])
 
     const res = await app.request('/projects/p1/fields')
@@ -137,9 +161,7 @@ describe('metadata api', () => {
   })
 
   it('PATCH /projects/:projectId/fields/order', async () => {
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(metadataService.updateProjectFieldsOrder).mockResolvedValue(undefined as any)
+    vi.mocked(metadataService.updateProjectFieldsOrder).mockResolvedValue(undefined)
 
     const res = await app.request('/projects/p1/fields/order', {
       method: 'PATCH',
@@ -160,14 +182,12 @@ describe('metadata api', () => {
   })
 
   it('DELETE /fields/:fieldId', async () => {
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(metadataService.getFieldByKey).mockResolvedValue({
+    vi.mocked(metadataService.getFieldByKey, { partial: true }).mockResolvedValue({
       key: 'f1',
       teamId: 't1',
-    } as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(metadataService.deleteTeamField).mockResolvedValue(undefined as any)
+    })
+
+    vi.mocked(metadataService.deleteTeamField).mockResolvedValue(undefined)
 
     const res = await app.request('/fields/f1', {
       method: 'DELETE',
@@ -193,23 +213,25 @@ describe('metadata api', () => {
   it('PUT /fields/:fieldId', async () => {
     const mockField = {
       key: 'f1',
-      scope: 'TEAM',
-      config: { name: 'Updated Field', type: 'text', autofillSource: 'CONTENT' },
+      scope: 'TEAM' as const,
+      config: { name: 'Updated Field', type: 'text' as const, autofillSource: 'CONTENT' as const },
       readOnly: false,
       description: 'desc',
       teamId: 't1',
     }
 
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(metadataService.getFieldByKey).mockResolvedValue(mockField as any) // eslint-disable-line @typescript-eslint/no-explicit-any
-    // Using any here because mocking complex service return types or Hono context is overly verbose for this test.
-    vi.mocked(metadataService.updateTeamField).mockResolvedValue(mockField as any) // eslint-disable-line @typescript-eslint/no-explicit-any
+    vi.mocked(metadataService.getFieldByKey, { partial: true }).mockResolvedValue(mockField)
+    vi.mocked(metadataService.updateTeamField, { partial: true }).mockResolvedValue(mockField)
 
     const res = await app.request('/fields/f1', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        config: { name: 'Updated Field', type: 'text', autofillSource: 'CONTENT' },
+        config: {
+          name: 'Updated Field',
+          type: 'text' as const,
+          autofillSource: 'CONTENT' as const,
+        },
         description: 'desc',
       }),
     })

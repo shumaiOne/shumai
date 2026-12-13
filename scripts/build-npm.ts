@@ -88,7 +88,7 @@ const targets = [
   { platform: 'linux', arch: 'x64', bunTarget: 'bun-linux-x64', suffix: '' },
   { platform: 'win32', arch: 'arm64', bunTarget: 'bun-windows-arm64', suffix: '.exe' },
   { platform: 'win32', arch: 'x64', bunTarget: 'bun-windows-x64', suffix: '.exe' },
-]
+] as const
 
 // Function to compile a single application binary
 async function compileApp({
@@ -104,16 +104,15 @@ async function compileApp({
   entrypoint: string
   outdir: string
   binaryName: string
-  bunTarget?: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins?: any[]
+  bunTarget?: (typeof targets)[number]['bunTarget']
+
+  plugins?: Bun.BunPlugin[]
   external?: string[]
 }) {
   console.log(`\n📦 Building binary for ${name}${bunTarget ? ` (${bunTarget})` : ''}...`)
   await mkdir(outdir, { recursive: true })
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const compileOptions: Record<string, any> = {
+  const compileOptions: { autoloadPackageJson: boolean; target?: typeof bunTarget } = {
     autoloadPackageJson: true,
   }
   if (bunTarget) {
@@ -163,8 +162,7 @@ async function compileApp({
 async function buildPlatformPackages(
   appName: string,
   entrypoint: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins: any[] = [],
+  plugins: Bun.BunPlugin[] = [],
   external?: string[],
 ) {
   for (const target of targets) {
@@ -217,8 +215,7 @@ async function buildMainPackage({
   description: string
   hasPrisma: boolean
   entrypoint: string
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins?: any[]
+  plugins?: Bun.BunPlugin[]
   extraDependencies?: Record<string, string>
   external?: string[]
 }) {

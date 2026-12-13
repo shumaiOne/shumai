@@ -241,8 +241,14 @@ export const QuotaRuleDialog: React.FC<QuotaRuleDialogProps> = ({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        throw new Error((err as any)?.message || m.failed_to_create_quota())
+        throw new Error(
+          (err &&
+            typeof err === 'object' &&
+            'message' in err &&
+            typeof err.message === 'string' &&
+            err.message) ||
+            m.failed_to_create_quota(),
+        )
       }
       return await res.json()
     },
@@ -289,8 +295,14 @@ export const QuotaRuleDialog: React.FC<QuotaRuleDialogProps> = ({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        throw new Error((err as any)?.message || m.failed_to_update_quota())
+        throw new Error(
+          (err &&
+            typeof err === 'object' &&
+            'message' in err &&
+            typeof err.message === 'string' &&
+            err.message) ||
+            m.failed_to_update_quota(),
+        )
       }
       return await res.json()
     },

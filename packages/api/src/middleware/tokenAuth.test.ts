@@ -2,7 +2,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import { requireApiTokenMiddleware, tokenAuthMiddleware } from './tokenAuth'
 import { apiTokenService } from '@shumai/core/src/user/api-token'
-import type { Prisma } from '@shumai/db'
 
 vi.mock('@shumai/core/src/user/api-token', () => ({
   apiTokenService: {
@@ -30,11 +29,11 @@ describe('tokenAuthMiddleware', () => {
   })
 
   it('sets user when valid Authorization Bearer token is provided', async () => {
-    vi.mocked(apiTokenService.validateToken).mockResolvedValue({
+    vi.mocked(apiTokenService.validateToken, { partial: true }).mockResolvedValue({
       id: 'user123',
       name: 'John Doe',
       email: 'john@example.com',
-    } as unknown as Prisma.UserGetPayload<Record<string, never>>)
+    })
 
     const res = await app.request('/test', {
       headers: {
@@ -47,11 +46,11 @@ describe('tokenAuthMiddleware', () => {
   })
 
   it('sets user when valid x-api-key header is provided', async () => {
-    vi.mocked(apiTokenService.validateToken).mockResolvedValue({
+    vi.mocked(apiTokenService.validateToken, { partial: true }).mockResolvedValue({
       id: 'user123',
       name: 'John Doe',
       email: 'john@example.com',
-    } as unknown as Prisma.UserGetPayload<Record<string, never>>)
+    })
 
     const res = await app.request('/test', {
       headers: {
@@ -120,9 +119,9 @@ describe('requireApiTokenMiddleware', () => {
   it.each<Record<string, string>>([{ Authorization: 'Bearer good' }, { 'x-api-key': 'good' }])(
     'sets the user for a valid token (%o)',
     async (headers) => {
-      vi.mocked(apiTokenService.validateToken).mockResolvedValue({
+      vi.mocked(apiTokenService.validateToken, { partial: true }).mockResolvedValue({
         id: 'user123',
-      } as unknown as Prisma.UserGetPayload<Record<string, never>>)
+      })
 
       const res = await app.request('/test', { method: 'POST', headers })
 

@@ -105,8 +105,7 @@ interface FileBrowserProps {
   onRemoveFromShare?: (items: AssetInfo[]) => void
   fieldVisibility?: Record<string, boolean>
   collection?: CollectionInfo
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onUpdateCollection?: (updates: { name?: string; filter?: any }) => void
+  onUpdateCollection?: (updates: import('@shumai/dtos').UpdateCollectionRequest) => void
   rootFolderId?: string
   shareId?: string
   sharePassword?: string
@@ -332,7 +331,7 @@ export function FileBrowser({
     mutationFn: async (request) => {
       const res = await $reparent(request)
       if (!res.ok) throw new Error('Failed to move assets')
-      return null as unknown as InferResponseType<typeof $reparent, 204>
+      return null
     },
   })
 
@@ -345,7 +344,7 @@ export function FileBrowser({
     mutationFn: async (request) => {
       const res = await $copy(request)
       if (!res.ok) throw new Error('Failed to copy assets')
-      return null as unknown as InferResponseType<typeof $copy, 204>
+      return null
     },
   })
 
@@ -659,7 +658,7 @@ export function FileBrowser({
     }
   }
 
-  const onContextMenu = (_e: React.MouseEvent, item?: AssetInfo) => {
+  const onContextMenu = (_e: React.MouseEvent | MouseEvent, item?: AssetInfo) => {
     if (item === undefined) {
       // Two possibilities when item is undefined:
       // 1. User right-clicked on empty space → fileContextMenu should be false.

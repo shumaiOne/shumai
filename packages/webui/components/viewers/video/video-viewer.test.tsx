@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -237,7 +238,7 @@ describe('VideoViewer', () => {
   })
 
   it('reloads video player with new video source when file prop changes without unmounting', () => {
-    const videoA: AssetInfo = {
+    const videoA: AssetInfo = assetFixture({
       id: 'video-a',
       name: 'video-a.mp4',
       proxyType: 'video',
@@ -258,9 +259,9 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
-    const videoB: AssetInfo = {
+    const videoB: AssetInfo = assetFixture({
       id: 'video-b',
       name: 'video-b.mp4',
       proxyType: 'video',
@@ -281,7 +282,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container, rerender } = render(<VideoViewer file={videoA} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -297,7 +298,7 @@ describe('VideoViewer', () => {
   })
 
   it('initializes video when transcode URL becomes available after initially empty with same ID', () => {
-    const initialVideo: AssetInfo = {
+    const initialVideo: AssetInfo = assetFixture({
       id: 'video-pending',
       name: 'pending.mp4',
       proxyType: 'video',
@@ -318,9 +319,9 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
-    const detailedVideo: AssetInfo = {
+    const detailedVideo: AssetInfo = assetFixture({
       ...initialVideo,
       media: {
         ...initialVideo.media,
@@ -333,7 +334,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container, rerender } = render(<VideoViewer file={initialVideo} autoPlay={true} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -361,7 +362,7 @@ describe('VideoViewer', () => {
       dispatchEvent: vi.fn(),
     }))
 
-    const hdrVideo: AssetInfo = {
+    const hdrVideo: AssetInfo = assetFixture({
       id: 'video-hdr',
       name: 'video-hdr.mp4',
       proxyType: 'video',
@@ -390,7 +391,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={hdrVideo} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -413,7 +414,7 @@ describe('VideoViewer', () => {
       dispatchEvent: vi.fn(),
     }))
 
-    const hdrVideo: AssetInfo = {
+    const hdrVideo: AssetInfo = assetFixture({
       id: 'video-sdr-fallback',
       name: 'video-sdr-fallback.mp4',
       proxyType: 'video',
@@ -442,7 +443,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={hdrVideo} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -453,7 +454,7 @@ describe('VideoViewer', () => {
   })
 
   it('shows play button and darkened overlay initially, but never again after playing (even when paused or scrubbed back to start)', () => {
-    const testVideo: AssetInfo = {
+    const testVideo: AssetInfo = assetFixture({
       id: 'test-video-lifecycle',
       name: 'test.mp4',
       proxyType: 'video',
@@ -474,7 +475,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={testVideo} />)
     const videoArea = container.querySelector('[data-testid="video-area"]')
@@ -505,7 +506,7 @@ describe('VideoViewer', () => {
   })
 
   it('initializes Hls.js with capLevelToPlayerSize false when video is HLS', () => {
-    const hlsVideo: AssetInfo = {
+    const hlsVideo: AssetInfo = assetFixture({
       id: 'video-hls',
       name: 'video-hls.m3u8',
       proxyType: 'video',
@@ -527,7 +528,7 @@ describe('VideoViewer', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={hlsVideo} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -545,7 +546,7 @@ describe('VideoViewer', () => {
   })
 
   it('switches HLS resolution immediately using currentLevel', () => {
-    const hlsVideo: AssetInfo = {
+    const hlsVideo: AssetInfo = assetFixture({
       id: 'video-hls-switch',
       name: 'video-hls-switch.m3u8',
       proxyType: 'video',
@@ -567,7 +568,7 @@ describe('VideoViewer', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={hlsVideo} />)
 
@@ -605,7 +606,7 @@ describe('VideoViewer', () => {
   it('does not hijack subsequent seeks if paused HLS switch did not emit seeked', () => {
     vi.useFakeTimers()
     try {
-      const hlsVideo: AssetInfo = {
+      const hlsVideo: AssetInfo = assetFixture({
         id: 'video-hls-stale-seek',
         name: 'video-hls-stale-seek.m3u8',
         proxyType: 'video',
@@ -627,7 +628,7 @@ describe('VideoViewer', () => {
             totalFrames: 300,
           },
         },
-      } as unknown as AssetInfo
+      })
 
       const { container } = render(<VideoViewer file={hlsVideo} />)
       const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -669,7 +670,7 @@ describe('VideoViewer', () => {
   it('displays 2160p instead of 3840p for 4K vertical video when HLS switches level on Auto', () => {
     mockHlsInstance.levels = [{ height: 3840, width: 2160, bitrate: 10000000 }]
 
-    const hlsVideo: AssetInfo = {
+    const hlsVideo: AssetInfo = assetFixture({
       id: 'video-hls-vertical-4k',
       name: 'vertical-4k.m3u8',
       proxyType: 'video',
@@ -688,7 +689,7 @@ describe('VideoViewer', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={hlsVideo} />)
 
@@ -707,7 +708,7 @@ describe('VideoViewer', () => {
   })
 
   it('derives resolution from long side for legacy portrait MP4 transcode without explicit resolution', () => {
-    const legacyPortraitVideo: AssetInfo = {
+    const legacyPortraitVideo: AssetInfo = assetFixture({
       id: 'legacy-portrait-mp4',
       name: 'portrait.mp4',
       proxyType: 'video',
@@ -729,7 +730,7 @@ describe('VideoViewer', () => {
           totalFrames: 300,
         },
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={legacyPortraitVideo} />)
     const settingsButton = container.querySelector('button:has(.lucide-settings)')
@@ -738,7 +739,7 @@ describe('VideoViewer', () => {
   })
 
   it('sets poster on video element from file.preview.thumbnailUrl and blurs until playback starts', () => {
-    const videoWithThumb: AssetInfo = {
+    const videoWithThumb: AssetInfo = assetFixture({
       id: 'video-thumb',
       name: 'thumb.mp4',
       proxyType: 'video',
@@ -762,7 +763,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={videoWithThumb} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -779,7 +780,7 @@ describe('VideoViewer', () => {
   })
 
   it('shows loading spinner initially and transitions to play overlay on loadeddata', () => {
-    const testVideo: AssetInfo = {
+    const testVideo: AssetInfo = assetFixture({
       id: 'video-loading-test',
       name: 'loading.mp4',
       proxyType: 'video',
@@ -800,7 +801,7 @@ describe('VideoViewer', () => {
           },
         ],
       },
-    } as unknown as AssetInfo
+    })
 
     const { container } = render(<VideoViewer file={testVideo} />)
     const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -827,7 +828,7 @@ describe('VideoViewer', () => {
   it('debounces waiting stall with 200ms delay and cancels spinner on quick recovery', () => {
     vi.useFakeTimers()
     try {
-      const testVideo: AssetInfo = {
+      const testVideo: AssetInfo = assetFixture({
         id: 'video-stall-test',
         name: 'stall.mp4',
         proxyType: 'video',
@@ -848,7 +849,7 @@ describe('VideoViewer', () => {
             },
           ],
         },
-      } as unknown as AssetInfo
+      })
 
       const { container } = render(<VideoViewer file={testVideo} />)
       const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -900,7 +901,7 @@ describe('VideoViewer', () => {
   it('does not cancel waiting stall debounce when progress events fire during stall', () => {
     vi.useFakeTimers()
     try {
-      const testVideo: AssetInfo = {
+      const testVideo: AssetInfo = assetFixture({
         id: 'video-stall-progress-test',
         name: 'stall-progress.mp4',
         proxyType: 'video',
@@ -921,7 +922,7 @@ describe('VideoViewer', () => {
             },
           ],
         },
-      } as unknown as AssetInfo
+      })
 
       const { container } = render(<VideoViewer file={testVideo} />)
       const video = container.querySelector('[data-testid="video-area"] video') as HTMLVideoElement
@@ -972,7 +973,7 @@ describe('VideoViewer', () => {
   })
 
   it('renders failed state when file has no media and status is failed', () => {
-    const failedVideo = {
+    const failedVideo = assetFixture({
       id: 'failed-video',
       name: 'failed-video.mp4',
       proxyType: 'video',
@@ -980,7 +981,7 @@ describe('VideoViewer', () => {
       media: {
         error: 'Transcoding failed due to server error',
       },
-    } as unknown as AssetInfo
+    })
 
     const { getByTestId, getByText } = render(<VideoViewer file={failedVideo} />)
     expect(getByTestId('video-viewer-failed-state')).toBeDefined()

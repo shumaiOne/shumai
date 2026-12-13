@@ -324,8 +324,14 @@ function ProviderDetailsDialog({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        throw new Error((err as any)?.message || 'Failed to update provider')
+        throw new Error(
+          (err &&
+            typeof err === 'object' &&
+            'message' in err &&
+            typeof err.message === 'string' &&
+            err.message) ||
+            'Failed to update provider',
+        )
       }
       return await res.json()
     },

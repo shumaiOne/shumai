@@ -160,11 +160,18 @@ const oauthHandler = isMcpOauthEnabled
         if (!userId) {
           throw new Error('OAuth token has no sub claim')
         }
-        const clientId = (claims.azp as string) ?? (claims.client_id as string) ?? ''
+        const clientId =
+          typeof claims.azp === 'string'
+            ? claims.azp
+            : typeof claims.client_id === 'string'
+              ? claims.client_id
+              : ''
         const scopes =
           typeof claims.scope === 'string'
             ? claims.scope.split(' ')
-            : ((claims.scopes as string[]) ?? [])
+            : Array.isArray(claims.scopes)
+              ? claims.scopes.filter((scope: unknown): scope is string => typeof scope === 'string')
+              : []
         return mcpHandler.fetch(req, {
           authInfo: {
             token: '',
@@ -178,6 +185,7 @@ const oauthHandler = isMcpOauthEnabled
         resource: mcpResource,
         // In-process verification: avoids HTTP loopback round-trip and works even in test environments
         // where no HTTP port is bound.
+        // eslint-disable-next-line no-restricted-syntax -- Better Auth accepts a JWKS callback at runtime but declares only string URLs.
         jwksUrl: (async () => {
           const res = await auth.handler(new Request(`${authBaseUrl}/api/auth/jwks`))
           if (!res.ok) {

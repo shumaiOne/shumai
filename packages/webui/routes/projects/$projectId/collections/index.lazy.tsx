@@ -19,7 +19,6 @@ import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { Bookmark, Calendar, LayoutGrid, Loader2 } from 'lucide-react'
 import { useInView } from 'react-intersection-observer'
-import type { CollectionInfo } from '@shumai/dtos'
 import { ProjectFolderSkeleton } from '@/ui/components/loading-skeletons'
 import { projectInfoQueryOptions } from './index'
 
@@ -66,10 +65,7 @@ function CollectionsPage() {
         query: { first: '20', after: pageParam as string },
       })
       if (!res.ok) throw new Error('Failed to fetch collections')
-      return (await res.json()) as unknown as {
-        data: CollectionInfo[]
-        pageInfo: { cursor?: string; total?: number }
-      }
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,

@@ -9,11 +9,11 @@ import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import { s3Service } from '@shumai/core/src/s3/s3'
 
 vi.mock('./middleware/auth', () => ({
-  // any is used here because Hono's Context and Next types are complex to mock in vitest.mock
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    c.set('user', { id: 'user1', name: 'Test User' } as any)
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
+    c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },
 }))
@@ -47,8 +47,7 @@ describe('Attachment API', () => {
 
   it('POST /projects/:projectId/attachments', async () => {
     // We only need the id for this test
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(assetService.createAsset).mockResolvedValue({ id: 'asset1' } as any)
+    vi.mocked(assetService.createAsset, { partial: true }).mockResolvedValue({ id: 'asset1' })
 
     const res = await app.request('/projects/project1/attachments', {
       method: 'POST',
@@ -87,8 +86,7 @@ describe('Attachment API', () => {
   })
 
   it('keeps the upload key inside the attachment folder', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(assetService.createAsset).mockResolvedValue({ id: 'asset1' } as any)
+    vi.mocked(assetService.createAsset, { partial: true }).mockResolvedValue({ id: 'asset1' })
     vi.mocked(s3Service.presign).mockResolvedValue('http://mock-s3-url')
 
     const fileName = '../../files/01JAAAAAAAAAAAAAAAAAAAAAAA/master.mov'

@@ -8,9 +8,9 @@ import type {
   SearchCondition,
   SearchSort,
 } from '@shumai/dtos'
-import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
+
 import { useMutation } from '@tanstack/react-query'
-import { InferRequestType, InferResponseType } from 'hono/client'
+import { InferRequestType } from 'hono/client'
 
 import { useChatbotStore } from '@/ui/stores/chatbot'
 import { useFieldStore } from '@/ui/stores/fields'
@@ -42,8 +42,7 @@ type FileSystemManagerProps = {
   assetId: string
   rootFolderId: string
   collection?: CollectionInfo
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  onUpdateCollection?: (updates: { name?: string; filter?: any }) => void
+  onUpdateCollection?: (updates: import('@shumai/dtos').UpdateCollectionRequest) => void
 }
 
 export default function FileSystemManager({
@@ -61,14 +60,13 @@ export default function FileSystemManager({
   const { setFields } = useFieldStore()
   const $patchMetadata = client.api.files[':fileId'].metadata.$patch
   const { mutate: patchMetadata } = useMutation<
-    InferResponseType<typeof $patchMetadata>,
+    void,
     Error,
     InferRequestType<typeof $patchMetadata>
   >({
     mutationFn: async (request) => {
       const res = await $patchMetadata(request)
       if (!res.ok) throw new Error('Failed to patch metadata')
-      return null as unknown as InferResponseType<typeof $patchMetadata>
     },
   })
 
@@ -86,7 +84,7 @@ export default function FileSystemManager({
 
   useEffect(() => {
     if (fields) {
-      setFields(fields as unknown as MetadataFieldInfo[], projectId)
+      setFields(fields, projectId)
     }
   }, [fields, projectId, setFields])
 
@@ -154,7 +152,7 @@ export default function FileSystemManager({
               param: { folderId: assetId },
             })
             if (!res.ok) throw new Error('failed to fetch folder')
-            return (await res.json()) as unknown as AssetInfo
+            return await res.json()
           },
         })
 
@@ -221,7 +219,7 @@ export default function FileSystemManager({
             },
           })
           if (!res.ok) throw new Error('failed to fetch recently deleted folders')
-          return (await res.json()) as unknown as AssetInfoPaginatedList
+          return await res.json()
         }
         return { data: [], pageInfo: { total: 0 } }
       }
@@ -240,7 +238,7 @@ export default function FileSystemManager({
         },
       })
       if (!res.ok) throw new Error('failed to search folders')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      return await res.json()
     },
     enabled: !isFiltering && !isRecents, // Disable folders when filtering or in recents
     initialPageParam: '',
@@ -271,7 +269,7 @@ export default function FileSystemManager({
           },
         })
         if (!res.ok) throw new Error('failed to fetch recently deleted files')
-        return (await res.json()) as unknown as AssetInfoPaginatedList
+        return await res.json()
       }
 
       if (isRecents) {
@@ -283,7 +281,7 @@ export default function FileSystemManager({
           },
         })
         if (!res.ok) throw new Error('failed to fetch recent files')
-        return (await res.json()) as unknown as AssetInfoPaginatedList
+        return await res.json()
       }
 
       const res = await client.api.folders[':folderId'].search.$post({
@@ -297,7 +295,7 @@ export default function FileSystemManager({
         },
       })
       if (!res.ok) throw new Error('failed to search files')
-      return (await res.json()) as unknown as AssetInfoPaginatedList
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => {

@@ -8,7 +8,6 @@ import {
   updateCollectionRequestSchema,
   listCollectionsRequestSchema,
   CollectionInfo,
-  CollectionFilter,
 } from '@shumai/dtos'
 import type { Prisma } from '@shumai/db'
 
@@ -21,7 +20,7 @@ async function toCollectionInfo(
   return {
     id: c.id,
     name: c.name,
-    filter: c.filter as unknown as CollectionFilter,
+    filter: c.filter,
     projectId: c.projectId,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
@@ -66,8 +65,7 @@ const route = new Hono<{ Variables: { user: User } }>()
 
       const collections = await collectionService.listCollections(projectId, req)
       return c.json({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        data: await Promise.all(collections.data.map((c: any) => toCollectionInfo(c))),
+        data: await Promise.all(collections.data.map(toCollectionInfo)),
         pageInfo: collections.pageInfo,
       })
     },

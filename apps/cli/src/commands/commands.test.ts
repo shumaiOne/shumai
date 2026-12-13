@@ -1,95 +1,83 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { getClient } from '../client'
+const { getClient, request } = vi.hoisted(() => ({
+  getClient: vi.fn<() => typeof mockClient>(),
+  request: vi.fn(),
+}))
 import { upload } from './upload'
 import { createVersion } from './create-version'
 import fs from 'node:fs'
-import http from 'node:http'
 
 vi.mock('../client', () => ({
-  getClient: vi.fn(),
+  getClient,
 }))
 
 vi.mock('node:http', () => ({
   default: {
-    request: vi.fn(),
+    request,
   },
 }))
 
-describe('CLI upload commands', () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let logSpy: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let writeSpy: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let errorSpy: any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let exitSpy: any
-
-  const mockClient = {
-    api: {
-      projects: {
+const mockClient = {
+  api: {
+    projects: {
+      $get: vi.fn(),
+      ':projectId': {
         $get: vi.fn(),
-        ':projectId': {
+        reparent: {
+          $post: vi.fn(),
+        },
+      },
+    },
+    folders: {
+      $post: vi.fn(),
+      $delete: vi.fn(),
+      ':folderId': {
+        $get: vi.fn(),
+        $put: vi.fn(),
+        children: {
           $get: vi.fn(),
-          reparent: {
+        },
+      },
+    },
+    files: {
+      $delete: vi.fn(),
+      ':fileId': {
+        $get: vi.fn(),
+        $put: vi.fn(),
+      },
+    },
+    teams: {
+      ':teamId': {
+        upload: {
+          tasks: {
             $post: vi.fn(),
-          },
-        },
-      },
-      folders: {
-        $post: vi.fn(),
-        $delete: vi.fn(),
-        ':folderId': {
-          $get: vi.fn(),
-          $put: vi.fn(),
-          children: {
-            $get: vi.fn(),
-          },
-        },
-      },
-      files: {
-        $delete: vi.fn(),
-        ':fileId': {
-          $get: vi.fn(),
-          $put: vi.fn(),
-        },
-      },
-      teams: {
-        ':teamId': {
-          upload: {
-            tasks: {
-              $post: vi.fn(),
-              ':taskId': {
-                $patch: vi.fn(),
-              },
+            ':taskId': {
+              $patch: vi.fn(),
             },
           },
         },
       },
     },
-  }
+  },
+}
 
+describe('CLI upload commands', () => {
   const originalAllowDelete = process.env.SHUMAI_ALLOW_DELETE
 
   beforeEach(() => {
     vi.resetAllMocks()
-    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    writeSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    exitSpy = vi
-      .spyOn(process, 'exit')
-      .mockImplementation((code?: string | number | null): never => {
-        throw new Error(`process.exit(${code})`)
-      })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(getClient).mockReturnValue(mockClient as any)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(process, 'exit').mockImplementation((code?: string | number | null): never => {
+      throw new Error(`process.exit(${code})`)
+    })
+
+    getClient.mockReturnValue(mockClient)
   })
 
   afterEach(() => {
-    logSpy.mockRestore()
-    writeSpy.mockRestore()
-    errorSpy.mockRestore()
-    exitSpy.mockRestore()
+    vi.restoreAllMocks()
     if (originalAllowDelete !== undefined) {
       process.env.SHUMAI_ALLOW_DELETE = originalAllowDelete
     } else {
@@ -105,16 +93,12 @@ describe('CLI upload commands', () => {
       mockClient.api.folders[':folderId'].$get.mockResolvedValue({
         ok: true,
         json: async () => ({ projectId: 'p123' }),
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       mockClient.api.projects[':projectId'].$get.mockResolvedValue({
         ok: true,
         json: async () => ({ teamId: 't123' }),
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       mockClient.api.teams[':teamId'].upload.tasks.$post.mockImplementation(
         async (req: unknown) => {
@@ -128,17 +112,13 @@ describe('CLI upload commands', () => {
               ],
               createdAssets: [{ tempId: rootNodeId, assetId: 'file-123' }],
             }),
-            // We use any here because we are mocking the hono client response shape in a unit test context
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any
+          }
         },
       )
 
       mockClient.api.teams[':teamId'].upload.tasks[':taskId'].$patch.mockResolvedValue({
         ok: true,
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       const mockRes = {
         statusCode: 200,
@@ -158,15 +138,15 @@ describe('CLI upload commands', () => {
         destroy: vi.fn(),
       }
 
-      vi.mocked(http.request).mockImplementation(((
-        _options: unknown,
-        callback: (res: { statusCode: number; resume: () => void }) => void,
-      ) => {
-        mockReqCallback = callback
-        return mockReq
-        // We use any here because we are mocking the http request function in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      }) as any)
+      request.mockImplementation(
+        (
+          _options: unknown,
+          callback: (res: { statusCode: number; resume: () => void }) => void,
+        ) => {
+          mockReqCallback = callback
+          return mockReq
+        },
+      )
 
       await upload(tempFile, 'folder-123')
 
@@ -211,9 +191,7 @@ describe('CLI upload commands', () => {
       mockClient.api.folders[':folderId'].$get.mockResolvedValue({
         ok: true,
         json: async () => ({ type: 'folder', projectId: 'p123' }),
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       await expect(createVersion(tempFile, 'folder-123')).rejects.toThrow('process.exit(1)')
 
@@ -231,16 +209,12 @@ describe('CLI upload commands', () => {
       mockClient.api.folders[':folderId'].$get.mockResolvedValue({
         ok: true,
         json: async () => ({ type: 'file', projectId: 'p123' }),
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       mockClient.api.projects[':projectId'].$get.mockResolvedValue({
         ok: true,
         json: async () => ({ teamId: 't123' }),
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       mockClient.api.teams[':teamId'].upload.tasks.$post.mockImplementation(
         async (req: unknown) => {
@@ -254,17 +228,13 @@ describe('CLI upload commands', () => {
               ],
               createdAssets: [{ tempId: rootNodeId, assetId: 'file-123' }],
             }),
-            // We use any here because we are mocking the hono client response shape in a unit test context
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } as any
+          }
         },
       )
 
       mockClient.api.teams[':teamId'].upload.tasks[':taskId'].$patch.mockResolvedValue({
         ok: true,
-        // We use any here because we are mocking the hono client response shape in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any)
+      })
 
       const mockRes = {
         statusCode: 200,
@@ -284,15 +254,15 @@ describe('CLI upload commands', () => {
         destroy: vi.fn(),
       }
 
-      vi.mocked(http.request).mockImplementation(((
-        _options: unknown,
-        callback: (res: { statusCode: number; resume: () => void }) => void,
-      ) => {
-        mockReqCallback = callback
-        return mockReq
-        // We use any here because we are mocking the http request function in a unit test context
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      }) as any)
+      request.mockImplementation(
+        (
+          _options: unknown,
+          callback: (res: { statusCode: number; resume: () => void }) => void,
+        ) => {
+          mockReqCallback = callback
+          return mockReq
+        },
+      )
 
       await createVersion(tempFile, 'file-123')
 

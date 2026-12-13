@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { describe, expect, it } from 'vitest'
 import { prisma, AssetType, WorkflowTaskStatus, WorkflowTaskType } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -107,12 +108,12 @@ describe('EmbeddingService', () => {
         type: AssetType.file,
         status: 'processed',
         mediaType: 'model/gltf-binary',
-        media: {
+        media: mediaFixture({
           proxyType: '3d',
           imageTranscodes: [
             { key: 'files/3d/view.webp', format: 'webp', width: 100, height: 100, quality: 80 },
           ],
-        } as unknown as PrismaJson.MediaInfo,
+        }),
         projectId: project.id,
       },
     })

@@ -165,7 +165,7 @@ export class McpOauthProvider implements OAuthClientProvider {
   private async getDiscoveredIssuer(): Promise<string | undefined> {
     const snapshot = await this.store.getDiscoverySnapshot(this.serverId)
     if (!snapshot) return undefined
-    const metadata = snapshot['authorizationServerMetadata'] as { issuer?: string } | undefined
+    const metadata = snapshot.authorizationServerMetadata
     const issuer = metadata?.issuer
     if (typeof issuer === 'string' && issuer.length > 0) return issuer
     const serverUrl = snapshot['authorizationServerUrl']
@@ -386,8 +386,7 @@ export class McpOauthProvider implements OAuthClientProvider {
 
   async discoveryState(): Promise<OAuthDiscoveryState | undefined> {
     this.throwIfInactive()
-    const snapshot = await this.store.getDiscoverySnapshot(this.serverId)
-    return snapshot as unknown as OAuthDiscoveryState | undefined
+    return this.store.getDiscoverySnapshot(this.serverId)
   }
 
   /** Save the OAuth state parameter for CSRF protection. */

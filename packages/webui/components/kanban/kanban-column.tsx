@@ -7,7 +7,7 @@ import { cn } from '@/ui/lib/utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { Button } from '@/ui/components/ui/button'
 import { ScrollArea } from '@/ui/components/ui/scroll-area'
-import { KanbanTaskStatus, type KanbanTaskInfo, type ListKanbanTasksResponse } from '@shumai/dtos'
+import { KanbanTaskStatus, type KanbanTaskInfo } from '@shumai/dtos'
 import { getStatusColor, getStatusLabel } from './kanban-types'
 import { KanbanCard } from './kanban-card'
 import { Plus, Loader2 } from 'lucide-react'
@@ -54,7 +54,7 @@ export function KanbanColumn({
         },
       })
       if (!res.ok) throw new Error('Failed to fetch column tasks')
-      return (await res.json()) as unknown as ListKanbanTasksResponse
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,

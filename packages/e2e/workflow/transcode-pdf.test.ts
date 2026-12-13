@@ -1,3 +1,4 @@
+import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -104,19 +105,14 @@ describe('Workflow E2E - transcodePdfWorkflow', () => {
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
     // Verify media info contains pdf details, poster, sprite, and pageCount
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      poster: { key: string }
-      sprite: { key: string }
-      frames?: number
-      pageCount?: number
-      metadata?: { totalFrames?: number; pageCount?: number }
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
-    expect(mediaInfo.poster).toBeDefined()
+    assert.isDefined(mediaInfo.poster)
     expect(mediaInfo.poster.key).toContain('poster.webp')
-    expect(mediaInfo.sprite).toBeDefined()
+    assert.isDefined(mediaInfo.sprite)
     expect(mediaInfo.sprite.key).toContain('sprite.webp')
     expect(mediaInfo.frames ?? mediaInfo.metadata?.totalFrames).toBeGreaterThan(0)
   }, 50000)
@@ -192,13 +188,9 @@ describe('Workflow E2E - transcodePdfWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      pdfTranscode?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-      frames?: number
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
     expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')
@@ -276,13 +268,9 @@ describe('Workflow E2E - transcodePdfWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType?: string
-      pdfTranscode?: { key: string }
-      poster?: { key: string }
-      sprite?: { key: string }
-      frames?: number
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('pdf')
     expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')
@@ -400,13 +388,9 @@ describe('Workflow E2E - transcodePdfWorkflow', () => {
       })
       expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-      const mediaInfo = updatedAsset?.media as unknown as {
-        proxyType?: string
-        pdfTranscode?: { key: string }
-        poster?: { key: string }
-        sprite?: { key: string }
-        frames?: number
-      }
+      const mediaInfo = updatedAsset?.media
+      assert.isDefined(mediaInfo)
+      assert.isNotNull(mediaInfo)
       expect(mediaInfo).toBeDefined()
       expect(mediaInfo.proxyType).toBe('pdf')
       expect(mediaInfo.pdfTranscode?.key).toBe('projects/e2e/proxy.pdf')

@@ -1,3 +1,4 @@
+import { embeddingResponse } from './embedding-response'
 import { GoogleGenAI } from '@google/genai'
 import { LruTtlCache } from '@shumai/core/src/cache/lru-ttl-cache'
 import { logger } from '@shumai/core/src/logger'
@@ -167,20 +168,11 @@ export class TextEmbeddingService {
       throw new Error(`Embedding server returned status ${response.status}: ${errorText}`)
     }
 
-    const json = (await response.json()) as {
-      model?: string
-      data?: Array<{ embedding?: number[] }>
-      // eslint-disable-next-line @typescript-eslint/naming-convention
-      usage?: { prompt_tokens?: number }
-    }
-
-    const embedding = json.data?.[0]?.embedding
-    if (!embedding || !Array.isArray(embedding)) {
-      throw new Error('Invalid embedding returned from embedding server')
-    }
-
+    const result = embeddingResponse.safeParse(await response.json())
+    if (!result.success) throw new Error('Invalid embedding returned from embedding server')
+    const json = result.data
     return {
-      embedding,
+      embedding: json.data[0].embedding,
       usage: {
         model: json.model || model,
         inputTokens: json.usage?.prompt_tokens ?? 0,

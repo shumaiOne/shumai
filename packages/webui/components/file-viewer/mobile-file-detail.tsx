@@ -164,14 +164,20 @@ export function MobileFileDetail({
   const downloadInfo = useMemo(() => {
     return {
       originalKey: file.media?.original?.key,
-      videoTranscodes: file.media?.videoTranscodes?.map((t) => ({
-        key: t.key,
-        width: t.width,
-        height: t.height,
-        resolution: t.resolution,
-        hdr: t.hdr,
-        codec: t.codec,
-      })),
+      videoTranscodes: file.media?.videoTranscodes?.flatMap((t) =>
+        t.key
+          ? [
+              {
+                key: t.key,
+                width: t.width,
+                height: t.height,
+                resolution: t.resolution,
+                hdr: t.hdr,
+                codec: t.codec,
+              },
+            ]
+          : [],
+      ),
     }
   }, [file.media])
 

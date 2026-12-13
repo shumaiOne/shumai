@@ -25,10 +25,11 @@ vi.mock('@shumai/core/src/skill/skill', () => ({
 }))
 
 vi.mock('./middleware/auth', () => ({
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  authMiddleware: async (c: any, next: any) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    c.set('user', { id: 'user1', name: 'Test User' } as any)
+  authMiddleware: async (
+    c: import('hono').Context<{ Variables: { user: { id: string; name?: string } } }>,
+    next: import('hono').Next,
+  ) => {
+    c.set('user', { id: 'user1', name: 'Test User' })
     await next()
   },
 }))
@@ -54,10 +55,10 @@ describe('Skill API', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
-    vi.mocked(skillService.getSkill).mockResolvedValue({
+    vi.mocked(skillService.getSkill, { partial: true }).mockResolvedValue({
       id: 'skill1',
       teamId: 'team1',
-    } as unknown as Awaited<ReturnType<typeof skillService.getSkill>>)
+    })
   })
 
   describe('GET /teams/:teamId/skills', () => {

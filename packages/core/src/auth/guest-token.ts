@@ -1,10 +1,12 @@
 import * as crypto from 'crypto'
 
-export interface GuestTokenPayload {
-  userId: string
-  shareId: string
-  expiresAt: number
-}
+import { z } from 'zod'
+const guestTokenSchema = z.object({
+  userId: z.string().min(1),
+  shareId: z.string().min(1),
+  expiresAt: z.number(),
+})
+export type GuestTokenPayload = z.infer<typeof guestTokenSchema>
 
 const GUEST_TOKEN_CONTEXT = 'shumai-guest-token:v1'
 const DEFAULT_TTL_SECONDS = 30 * 24 * 60 * 60 // 30 days
@@ -50,12 +52,9 @@ export function verifyGuestToken(token: string, expectedShareId: string): GuestT
   }
 
   try {
-    const payload = JSON.parse(
-      Buffer.from(payloadB64, 'base64url').toString('utf8'),
-    ) as GuestTokenPayload
-    if (!payload.userId || !payload.shareId || typeof payload.expiresAt !== 'number') {
-      return null
-    }
+    const payload = guestTokenSchema.parse(
+      JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')),
+    )
     if (payload.shareId !== expectedShareId) {
       return null
     }

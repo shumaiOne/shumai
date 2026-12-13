@@ -1,3 +1,4 @@
+import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -102,11 +103,9 @@ describe('Workflow E2E - transcodeImageWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      imageTranscodes: unknown[]
-      thumbnail: unknown
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('image')
     expect(mediaInfo.imageTranscodes).toBeDefined()
@@ -183,11 +182,9 @@ describe('Workflow E2E - transcodeImageWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      imageTranscodes: unknown[]
-      thumbnail: unknown
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('image')
     expect(mediaInfo.imageTranscodes).toBeDefined()
@@ -264,11 +261,9 @@ describe('Workflow E2E - transcodeImageWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      proxyType: string
-      imageTranscodes: unknown[]
-      thumbnail: unknown
-    }
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('image')
     expect(mediaInfo.imageTranscodes).toBeDefined()
@@ -346,12 +341,11 @@ describe('Workflow E2E - transcodeImageWorkflow', () => {
     })
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
-    const mediaInfo = updatedAsset?.media as unknown as {
-      imageTranscodes: Array<{ width: number; height: number }>
-      metadata: { originalWidth: number; originalHeight: number }
-    }
-    expect(mediaInfo.metadata.originalWidth).toBe(400)
-    expect(mediaInfo.metadata.originalHeight).toBe(600)
+    const mediaInfo = updatedAsset?.media
+    assert.isDefined(mediaInfo)
+    assert.isNotNull(mediaInfo)
+    expect(mediaInfo.metadata?.originalWidth).toBe(400)
+    expect(mediaInfo.metadata?.originalHeight).toBe(600)
     expect(mediaInfo.imageTranscodes[0].width).toBe(400)
     expect(mediaInfo.imageTranscodes[0].height).toBe(600)
   }, 50000)

@@ -48,10 +48,9 @@ describe('SkillService', () => {
     const getObjectSpy = vi.spyOn(s3Service, 'getObject').mockResolvedValue({
       buffer: zipBuffer,
       contentType: 'application/zip',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined as any)
+    })
+
+    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined)
 
     const skill = await skillService.upsertSkill(team.id, {
       assetId: asset.id,
@@ -94,8 +93,7 @@ describe('SkillService', () => {
       arrayBuffer: async () => zipBuffer.buffer,
     } as Response)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined as any)
+    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined)
 
     const skill = await skillService.upsertSkill(team.id, {
       githubUrl: 'https://github.com/owner/repo/tree/main/skills/pptx-generator',
@@ -135,8 +133,7 @@ describe('SkillService', () => {
       arrayBuffer: async () => zipBuffer.buffer,
     } as Response)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined as any)
+    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined)
 
     const skill = await skillService.upsertSkill(team.id, {
       githubUrl: 'https://github.com/owner/repo/blob/main/SKILL.md',
@@ -167,8 +164,7 @@ describe('SkillService', () => {
       arrayBuffer: async () => zipBuffer.buffer,
     } as Response)
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined as any)
+    const putObjectSpy = vi.spyOn(s3Service, 'putObject').mockResolvedValue(undefined)
 
     const skill = await skillService.upsertSkill(team.id, {
       githubUrl: 'https://github.com/owner/repo/my-path',

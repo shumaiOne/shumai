@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import type { ToolRegistration } from '@earendil-works/pi-durable'
 import { Harness, createRegistry } from '@earendil-works/pi-durable'
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
@@ -1756,7 +1757,7 @@ describe('Agent Database Activities Integration', () => {
           type: 'file',
           status: 'processed',
           mediaType: 'model/gltf-binary',
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             duration: 0,
             filesize: 0,
@@ -1766,7 +1767,7 @@ describe('Agent Database Activities Integration', () => {
             finishedAt: '',
             metadata: null,
             original: null,
-          } as unknown as PrismaJson.MediaInfo,
+          }),
           projectId: project.id,
         },
       })

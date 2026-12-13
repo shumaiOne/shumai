@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { initAgentWorkflows } from '@shumai/agent'
 import { getAssetRenderOp, readAssetOp, runOperation } from '@shumai/core/src/operations'
@@ -112,7 +113,7 @@ describe('Workflow E2E - read_asset', () => {
     fixture: string,
     name: string,
     mediaType: string,
-    proxyType: string,
+    proxyType: PrismaJson.MediaInfo['proxyType'],
   ) {
     const key = `projects/${projectId}/${name}`
     const buffer = fs.readFileSync(path.join(fixturesDir, fixture))
@@ -127,7 +128,7 @@ describe('Workflow E2E - read_asset', () => {
         projectId,
         parentId,
         storageKeyId: storageKey.id,
-        media: { proxyType } as unknown as PrismaJson.MediaInfo,
+        media: mediaFixture({ proxyType }),
       },
     })
   }

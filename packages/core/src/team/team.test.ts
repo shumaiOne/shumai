@@ -8,6 +8,15 @@ import type { TeamSettingsResponse } from '@shumai/dtos'
 describe('TeamService', () => {
   setupTestDbHooks()
 
+  it('rejects invalid transcode settings before changing the team', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    await expect(
+      teamService.updateSettings(team.id, 'transcode.threads', 'invalid'),
+    ).rejects.toMatchObject({ status: 400 })
+    const after = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
+    expect(after.settings).toEqual(team.settings)
+  })
+
   it('should ensure default team', async () => {
     const team = await teamService.ensureDefaultTeam()
     expect(team).toBeDefined()

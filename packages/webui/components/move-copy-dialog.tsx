@@ -19,7 +19,6 @@ import { useQuery } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
 import { FolderTree } from './folder-tree'
 import { AssetInfo } from '@shumai/dtos'
-import { ProjectInfo } from '@shumai/dtos'
 import { ScrollArea } from './ui/scroll-area'
 import { Loader2 } from 'lucide-react'
 
@@ -52,7 +51,7 @@ export function MoveCopyDialog({
         query: { first: '100' },
       })
       if (!res.ok) throw new Error('Failed to fetch projects')
-      return (await res.json()) as unknown as { data: ProjectInfo[] }
+      return await res.json()
     },
     enabled: !!teamId && isOpen,
   })

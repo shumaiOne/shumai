@@ -50,11 +50,11 @@ function useCompareAsset(id: string, isPublic: boolean, shareId?: string) {
           { headers: { 'x-share-password': password } },
         )
         if (!res.ok) throw new Error('Failed to fetch version asset')
-        return (await res.json()) as unknown as AssetInfo
+        return await res.json()
       }
       const res = await client.api.files[':fileId'].$get({ param: { fileId: id } })
       if (!res.ok) throw new Error('Failed to fetch version asset')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: !!id && (!isPublic || !!shareId),
   })

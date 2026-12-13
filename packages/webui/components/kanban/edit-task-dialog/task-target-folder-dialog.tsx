@@ -19,7 +19,7 @@ import { client } from '@/ui/api/client'
 import { FolderTree } from '@/ui/components/folder-tree'
 import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { m } from '@/ui/paraglide/messages.js'
-import type { AssetInfo, ProjectInfo } from '@shumai/dtos'
+import type { AssetInfo } from '@shumai/dtos'
 import { Loader2, Folder } from 'lucide-react'
 
 interface TaskTargetFolderDialogProps {
@@ -50,7 +50,7 @@ export function TaskTargetFolderDialog({
         query: { first: '100' },
       })
       if (!res.ok) throw new Error('Failed to fetch projects')
-      return (await res.json()) as unknown as { data: ProjectInfo[] }
+      return await res.json()
     },
     enabled: !!teamId && isOpen,
   })

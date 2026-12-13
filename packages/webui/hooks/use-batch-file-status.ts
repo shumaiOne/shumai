@@ -62,7 +62,7 @@ export function useBatchFileStatus({ teamId, items }: UseBatchFileStatusOptions)
             json: { ids: chunkIds },
           })
           if (!res.ok) throw new Error('Failed to fetch batch file statuses')
-          return (await res.json()) as unknown as AssetInfo[]
+          return await res.json()
         }),
       )
 

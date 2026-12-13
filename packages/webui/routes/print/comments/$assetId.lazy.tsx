@@ -50,7 +50,7 @@ function PrintCommentsPage() {
         if (!res.ok) {
           throw new PrintAuthError(res.status, 'Failed to fetch printable comments')
         }
-        return (await res.json()) as unknown as PrintCommentsResponse
+        return await res.json()
       }
 
       const res = await client.api.files[':fileId'].comments.print.$get({
@@ -59,7 +59,7 @@ function PrintCommentsPage() {
       if (!res.ok) {
         throw new PrintAuthError(res.status, 'Failed to fetch printable comments')
       }
-      return (await res.json()) as unknown as PrintCommentsResponse
+      return await res.json()
     },
     retry: false,
   })

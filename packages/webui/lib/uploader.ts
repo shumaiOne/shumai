@@ -108,15 +108,19 @@ export class UploadHttpError extends Error {
   }
 }
 
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- shared global key
+    __SHUMAI_UPLOAD_BASE_DELAY__?: number
+  }
+}
 export function calculateBackoffDelay(
   attempts: number,
   maxDelayMs = MAX_RETRY_DELAY_MS,
   baseDelayMs = BASE_RETRY_DELAY_MS,
 ): number {
   const effectiveBaseDelay =
-    (typeof window !== 'undefined' &&
-      (window as unknown as Record<string, number | undefined>)['__SHUMAI_UPLOAD_BASE_DELAY__']) ||
-    baseDelayMs
+    (typeof window !== 'undefined' && window.__SHUMAI_UPLOAD_BASE_DELAY__) || baseDelayMs
   const exponentialDelay = Math.min(Math.pow(2, attempts) * effectiveBaseDelay, maxDelayMs)
   const jitter = exponentialDelay * (Math.random() * 0.3 - 0.15) // ±15%
   return Math.min(maxDelayMs, Math.max(effectiveBaseDelay, Math.round(exponentialDelay + jitter)))
@@ -135,6 +139,13 @@ export function isLocalhostStorageMismatch(uploadUrlString?: string): boolean {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+function asString(value: unknown) {
+  return typeof value === 'string' ? value : undefined
+}
+
 export function isNetworkIssue(error?: unknown): boolean {
   if (!error) {
     return typeof navigator !== 'undefined' && !navigator.onLine
@@ -148,7 +159,7 @@ export function isNetworkIssue(error?: unknown): boolean {
     return true
   }
 
-  const err = (typeof error === 'object' && error !== null ? error : {}) as Record<string, unknown>
+  const err = isRecord(error) ? error : {}
 
   // 2. HTTP status inspection (check first before generic offline or NetworkError flags,
   // so non-retryable HTTP 500 / 4xx responses delivered as the browser transitions offline
@@ -156,8 +167,8 @@ export function isNetworkIssue(error?: unknown): boolean {
   const status =
     typeof err.status === 'number'
       ? err.status
-      : typeof (err.request as Record<string, unknown> | undefined)?.status === 'number'
-        ? ((err.request as Record<string, unknown>).status as number)
+      : isRecord(err.request) && typeof err.request.status === 'number'
+        ? err.request.status
         : undefined
 
   if (status !== undefined) {
@@ -286,7 +297,7 @@ export async function uploadFilesWithUppy({
         if (size > 1 * 1024 * 1024 * 1024) return 16 * 1024 * 1024 // 16MB
         return 8 * 1024 * 1024 // 8MB
       },
-      generateObjectKey: (file) => (file.meta.key as string) || file.name,
+      generateObjectKey: (file) => asString(file.meta.key) || file.name,
       signRequest: async (req) => {
         const uploadId = 'uploadId' in req ? req.uploadId : undefined
         const partNumber = 'partNumber' in req ? req.partNumber : undefined
@@ -329,7 +340,9 @@ export async function uploadFilesWithUppy({
           })
         }
 
-        const data = (await res.json()) as { url: string }
+        const data: unknown = await res.json()
+        if (!isRecord(data) || typeof data.url !== 'string' || !data.url)
+          throw new Error('Invalid upload signing response')
         if (fileId) {
           const active = activeUploads.get(fileId)
           if (active) {
@@ -343,7 +356,7 @@ export async function uploadFilesWithUppy({
     uppy.use(XHRUpload, {
       endpoint: (fileOrBundle) => {
         const file = Array.isArray(fileOrBundle) ? fileOrBundle[0] : fileOrBundle
-        return (file?.meta?.url as string) || ''
+        return asString(file?.meta?.url) || ''
       },
       method: 'PUT',
       formData: false,
@@ -416,7 +429,7 @@ export async function uploadFilesWithUppy({
 
   uppy.on('upload-progress', (file, progress) => {
     if (!file) return
-    const fileId = file.meta.fileId as string
+    const fileId = asString(file.meta.fileId)
     if (!fileId || progress.bytesUploaded == null) return
 
     const now = Date.now()
@@ -460,12 +473,11 @@ export async function uploadFilesWithUppy({
 
   uppy.on('upload-success', (file) => {
     if (!file) return
-    const fileId = file.meta.fileId as string
-    if (fileId) {
-      pendingNetworkRetries.delete(fileId)
-      retryCounts.delete(fileId)
-      fileSpeedTrackers.delete(fileId)
-    }
+    const fileId = asString(file.meta.fileId)
+    if (!fileId) return
+    pendingNetworkRetries.delete(fileId)
+    retryCounts.delete(fileId)
+    fileSpeedTrackers.delete(fileId)
     activeUploads.delete(fileId)
 
     const confirmPromise = (async () => {
@@ -495,10 +507,10 @@ export async function uploadFilesWithUppy({
     file: { name: string; meta: Record<string, unknown> },
     error: unknown,
   ) => {
-    const fileId = file.meta.fileId as string
-    if (!activeUploads.has(fileId)) return
+    const fileId = asString(file.meta.fileId)
+    if (!fileId || !activeUploads.has(fileId)) return
     const active = activeUploads.get(fileId)
-    const uploadUrl = (file.meta?.url as string | undefined) || active?.url
+    const uploadUrl = asString(file.meta?.url) || active?.url
 
     activeUploads.delete(fileId)
     fileSpeedTrackers.delete(fileId)
@@ -520,7 +532,8 @@ export async function uploadFilesWithUppy({
           json: {
             fileId,
             errorMessage:
-              (error as Error)?.message || (typeof error === 'string' ? error : 'Upload failed'),
+              (isRecord(error) && typeof error.message === 'string' && error.message) ||
+              (typeof error === 'string' ? error : 'Upload failed'),
           },
         })
       } catch (err) {
@@ -536,10 +549,9 @@ export async function uploadFilesWithUppy({
     if (!file) return
     console.error(`[Uploader] upload-error for ${file.name}:`, error)
 
-    const fileId = file.meta?.fileId as string | undefined
+    const fileId = asString(file.meta?.fileId)
     const uploadUrl =
-      (file.meta?.url as string | undefined) ||
-      (fileId ? activeUploads.get(fileId)?.url : undefined)
+      asString(file.meta?.url) || (fileId ? activeUploads.get(fileId)?.url : undefined)
 
     if (isLocalhostStorageMismatch(uploadUrl)) {
       console.warn(
@@ -619,18 +631,17 @@ export async function uploadFilesWithUppy({
   // Wait until Uppy completes all files and all confirmations settle
   try {
     await new Promise<void>((resolve) => {
-      const checkCompletion = (result?: { failed?: unknown[] }) => {
+      uppy.on('complete', (result) => {
         if (activeUploads.size === 0) {
           resolve()
           return
         }
 
         const failedFiles = result?.failed || []
-        for (const f of failedFiles) {
-          const file = f as { name: string; meta: Record<string, unknown> }
-          const fId = file.meta?.fileId as string | undefined
+        for (const file of failedFiles) {
+          const fId = asString(file.meta?.fileId)
           if (fId && !pendingNetworkRetries.has(fId)) {
-            const err = (f as { error?: unknown })?.error
+            const err = file.error
             if (isNetworkIssue(err)) {
               pendingNetworkRetries.add(fId)
               continue
@@ -649,9 +660,7 @@ export async function uploadFilesWithUppy({
         if (activeUploads.size === 0) {
           resolve()
         }
-      }
-
-      uppy.on('complete', checkCompletion)
+      })
       uppy.on('cancel-all', () => {
         resolve()
       })

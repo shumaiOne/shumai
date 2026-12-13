@@ -87,10 +87,7 @@ function SharesPage() {
         query: { first: '20', after: pageParam as string },
       })
       if (!res.ok) throw new Error('Failed to fetch share links')
-      return (await res.json()) as unknown as {
-        data: ShareLinkInfo[]
-        pageInfo: { cursor?: string; total?: number }
-      }
+      return await res.json()
     },
     initialPageParam: '',
     getNextPageParam: (lastPage) => lastPage.pageInfo?.cursor || undefined,

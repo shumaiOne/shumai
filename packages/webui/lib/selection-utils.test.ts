@@ -1,3 +1,4 @@
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { describe, expect, it, vi } from 'vitest'
 import {
   computeNextItemSelection,
@@ -5,19 +6,18 @@ import {
   handleCardClick,
   type ItemSelectionState,
 } from './selection-utils'
-import type { AssetInfo } from '@shumai/dtos'
 
 describe('getSelectedRangeIds', () => {
   const folders = [
     { id: 'folder1', name: 'Folder 1', type: 'folder', status: 'processed' },
     { id: 'folder2', name: 'Folder 2', type: 'folder', status: 'processed' },
-  ] as unknown as AssetInfo[]
+  ].map(assetFixture)
 
   const files = [
     { id: 'stack1', name: 'Version Stack 1', type: 'version_stack', status: 'processed' },
     { id: 'file1', name: 'Image 1.png', type: 'file', status: 'processed' },
     { id: 'file2', name: 'Image 2.png', type: 'file', status: 'processed' },
-  ] as unknown as AssetInfo[]
+  ].map(assetFixture)
 
   it('selects range when starting with version_stack and ending with a regular file', () => {
     const lastSelectedItem = files[0] // version_stack
@@ -101,7 +101,7 @@ describe('computeNextItemSelection', () => {
     { id: 'f2', name: 'File 2', type: 'file' },
     { id: 'f3', name: 'File 3', type: 'file' },
     { id: 'f4', name: 'File 4', type: 'file' },
-  ] as unknown as AssetInfo[]
+  ].map(assetFixture)
 
   it('selects single item on plain click', () => {
     const initialState: ItemSelectionState = {
@@ -196,7 +196,7 @@ describe('computeNextItemSelection', () => {
 })
 
 describe('handleCardClick', () => {
-  const mockItem = { id: 'item-1', name: 'File 1' } as unknown as AssetInfo
+  const mockItem = assetFixture({ id: 'item-1', name: 'File 1' })
 
   it('in public mode, ignores click with detail > 1 (Finding 1 double-click fix)', () => {
     const onSelect = vi.fn()

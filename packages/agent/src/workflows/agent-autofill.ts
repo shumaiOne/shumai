@@ -74,7 +74,7 @@ export async function agentAutofillMedia(task: WorkflowTask): Promise<void> {
       projectId: asset.projectId ?? undefined,
       fields: fields.map((f) => ({
         id: f.key,
-        config: (f.config as unknown as PrismaJson.FieldConfig) ?? {},
+        config: f.config,
         description: f.description,
       })),
       context,

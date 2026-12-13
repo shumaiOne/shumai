@@ -151,7 +151,7 @@ export function FileCard({
         param: { fileId: item.id || '' },
       })
       if (!res.ok) throw new Error('failed to fetch file')
-      return (await res.json()) as unknown as AssetInfo
+      return await res.json()
     },
     enabled: false,
   })

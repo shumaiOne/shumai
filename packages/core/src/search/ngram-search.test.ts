@@ -204,7 +204,7 @@ describe('N-gram Search Integration', () => {
                 configurable: true,
                 writable: true,
               })
-              return promise as unknown as ReturnType<typeof prisma.$queryRaw>
+              return promise
             }
           }
           const val = Reflect.get(target, prop)
@@ -254,7 +254,7 @@ describe('N-gram Search Integration', () => {
                 configurable: true,
                 writable: true,
               })
-              return promise as unknown as ReturnType<typeof prisma.$queryRaw>
+              return promise
             }
           }
           const val = Reflect.get(target, prop)

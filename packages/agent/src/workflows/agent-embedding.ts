@@ -40,21 +40,10 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
     }
 
     // 1. Fetch Agent Context
-    const context = (await getEmbeddingContextActivity({
+    const context = await getEmbeddingContextActivity({
       teamId: task.teamId,
       assetId: task.assetId,
-    })) as unknown as {
-      asset: {
-        id: string
-        mediaType: string | null
-        storageKey?: { key: string } | null
-        media?: unknown
-      }
-      chunkDuration: number
-      chunkOverlap: number
-      embeddingProvider: string
-      existingEmbeddings?: ExistingAssetEmbeddingInfo[]
-    }
+    })
 
     const { asset, chunkDuration, chunkOverlap, embeddingProvider, existingEmbeddings } = context
     const isGemmaProvider = embeddingProvider === LOCAL_EMBEDDING_PROVIDER
@@ -75,7 +64,7 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
 
     const validExistingChunks = existing.filter((e) => !incompatibleIds.includes(e.id))
 
-    const mediaInfo = asset.media as PrismaJson.MediaInfo | null
+    const mediaInfo = asset.media
     const is3dWithViews =
       mediaInfo?.proxyType === '3d' && (mediaInfo.imageTranscodes?.length ?? 0) > 0
     const isImage = asset.mediaType?.startsWith('image/') || is3dWithViews
@@ -92,18 +81,17 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
     let embeddingKey = asset.storageKey?.key
     let embeddingMediaType = asset.mediaType
     if (asset.media) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const media = asset.media as any
+      const media = asset.media
       if (isVideo) {
         if (media.videoTranscodes && media.videoTranscodes.length > 0) {
-          const transcode = media.videoTranscodes[0] as PrismaJson.VideoTranscode
+          const transcode = media.videoTranscodes[0]
           if (transcode?.key) {
             embeddingKey = transcode.key
           }
         }
       } else if (isImage) {
         if (media.imageTranscodes && media.imageTranscodes.length > 0) {
-          const transcode = media.imageTranscodes[0] as PrismaJson.ImageTranscode
+          const transcode = media.imageTranscodes[0]
           if (transcode?.key) {
             embeddingKey = transcode.key
             if (transcode.format) {
@@ -146,8 +134,7 @@ export async function agentEmbeddingMedia(task: WorkflowTask): Promise<void> {
       }
     } else if (isVideo) {
       // Get video duration
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const duration = (asset.media as any)?.duration || 0
+      const duration = asset.media?.duration || 0
       const limit = chunkDuration || 60.0
       const overlap = chunkOverlap ?? 5.0
       const step = Math.max(1, limit - overlap)

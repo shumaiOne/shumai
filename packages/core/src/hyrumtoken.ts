@@ -1,8 +1,7 @@
 import { Buffer } from 'buffer'
 import nacl from 'tweetnacl'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function marshal(key: Uint8Array, v: any): string {
+export function marshal(key: Uint8Array, v: unknown): string {
   const b = Buffer.from(JSON.stringify(v), 'utf8')
   const nonce = nacl.randomBytes(nacl.secretbox.nonceLength)
   const d = nacl.secretbox(b, nonce, key)
@@ -11,8 +10,7 @@ export function marshal(key: Uint8Array, v: any): string {
   return combined.toString('base64url')
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function unmarshal(key: Uint8Array, s: string): any {
+export function unmarshal(key: Uint8Array, s: string): unknown {
   if (!s) {
     return null
   }

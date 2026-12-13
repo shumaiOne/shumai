@@ -163,6 +163,9 @@ describe('McpDbStore', () => {
 
     const pending = await store.getPendingAuth(serverId)
     expect(pending?.state).toBe('state-abc')
+    await store.clearDiscoverySnapshot(serverId)
+    expect(await store.getDiscoverySnapshot(serverId)).toBeUndefined()
+    expect(await store.getPendingAuth(serverId)).toEqual(pending)
   })
 
   it('persists and clears the discovery snapshot', async () => {

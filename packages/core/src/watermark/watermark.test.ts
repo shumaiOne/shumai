@@ -175,8 +175,7 @@ describe('WatermarkService', () => {
       where: { assetId: asset.id, type: 'transcode_watermark' },
     })
     expect(tasks.length).toBeGreaterThan(0)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((tasks[0].payload as any)?.watermark?.watermarkConfigId).toBe(updated.watermarkConfigId)
+    expect(tasks[0].payload?.watermark?.watermarkConfigId).toBe(updated.watermarkConfigId)
 
     // Attempting update while status is processing should throw conflict error
     await expect(

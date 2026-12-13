@@ -32,10 +32,10 @@ describe('transcodeMedia Fallback Dispatcher', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
     updateAssetStatusActivity: vi.mocked(updateAssetStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
     renderPdfPagesActivity: vi.mocked(renderPdfPagesActivity),
     downloadMediaToTmpActivity: vi.mocked(downloadMediaToTmpActivity),
-    getMediaInfoActivity: vi.mocked(getMediaInfoActivity),
+    getMediaInfoActivity: vi.mocked(getMediaInfoActivity, { partial: true, deep: true }),
   }
 
   beforeEach(() => {
@@ -72,8 +72,7 @@ describe('transcodeMedia Fallback Dispatcher', () => {
       id: 'asset-pdf',
       storageKey: { key: 'doc.pdf' },
       mediaType: 'application/pdf',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.renderPdfPagesActivity.mockResolvedValue([])
 

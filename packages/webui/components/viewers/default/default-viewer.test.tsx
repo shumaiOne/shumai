@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { assetFixture } from '@/ui/test/asset-fixture'
 import { cleanup, render, screen } from '@testing-library/react'
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DefaultViewer } from './default-viewer'
-import type { AssetInfo } from '@shumai/dtos'
 
 vi.mock('@/ui/paraglide/messages.js', () => ({
   m: new Proxy({}, { get: () => () => '' }),
@@ -14,14 +14,14 @@ describe('DefaultViewer', () => {
     cleanup()
   })
   it('renders failed state when file status is failed', () => {
-    const file = {
+    const file = assetFixture({
       id: 'failed-doc',
       name: 'failed.docx',
       status: 'failed',
       media: {
         error: 'PDF generation failed',
       },
-    } as unknown as AssetInfo
+    })
 
     render(<DefaultViewer file={file} />)
     expect(screen.getByTestId('default-viewer-failed-state')).toBeDefined()
@@ -29,7 +29,7 @@ describe('DefaultViewer', () => {
   })
 
   it('renders standard download view when file is not failed', () => {
-    const file = {
+    const file = assetFixture({
       id: 'file-1',
       name: 'archive.zip',
       status: 'processed',
@@ -37,7 +37,7 @@ describe('DefaultViewer', () => {
       media: {
         original: { key: 'raw/archive.zip' },
       },
-    } as unknown as AssetInfo
+    })
 
     render(<DefaultViewer file={file} />)
     expect(screen.queryByTestId('default-viewer-failed-state')).toBeNull()

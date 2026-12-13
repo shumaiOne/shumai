@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { prisma, NotificationType, NotificationEmailStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -374,9 +375,9 @@ describe('NotificationJobService', () => {
         type: 'file',
         status: 'uploaded',
         project: { connect: { id: project.id } },
-        media: {
+        media: mediaFixture({
           thumbnail: { key: 'thumbnails/poster.jpg' },
-        } as unknown as PrismaJson.MediaInfo,
+        }),
       },
     })
 
@@ -462,9 +463,9 @@ describe('NotificationJobService', () => {
           type: 'file',
           status: 'uploaded',
           project: { connect: { id: project.id } },
-          media: {
+          media: mediaFixture({
             thumbnail: { key: `thumbnails/bulk_${i}.jpg` },
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
       await prisma.notification.create({
@@ -531,9 +532,9 @@ describe('NotificationJobService', () => {
         type: 'file',
         status: 'uploaded',
         project: { connect: { id: project.id } },
-        media: {
+        media: mediaFixture({
           thumbnail: { key: 'thumbnails/missing.jpg' },
-        } as unknown as PrismaJson.MediaInfo,
+        }),
       },
     })
 

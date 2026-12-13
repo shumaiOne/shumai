@@ -79,7 +79,7 @@ export async function migrateLegacyAgentAvatars(
           select: { config: true },
         })
         if (agent) {
-          const currentConfig = (agent.config as unknown as PrismaJson.AgentConfig) || {}
+          const currentConfig = agent.config || {}
           await client.agent.update({
             where: { id: user.id },
             data: {

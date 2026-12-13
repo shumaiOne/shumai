@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { describe, expect, it } from 'vitest'
 import { READER_KINDS, readerOptionSchemas } from '@shumai/operations'
 import { findReader, getReader, readers } from '../registry'
@@ -143,11 +144,11 @@ describe('model3dReader', () => {
   const model = asset({
     name: 'robot.glb',
     mediaType: 'model/gltf-binary',
-    media: {
+    media: mediaFixture({
       proxyType: '3d',
       videoTranscodes: [{ key: 'proxy/turntable.mp4' }],
       imageTranscodes: [{ key: 'proxy/views.webp' }],
-    } as unknown as PrismaJson.MediaInfo,
+    }),
   })
 
   it('shows the overview when no degree is given', async () => {

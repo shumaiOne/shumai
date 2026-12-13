@@ -17,8 +17,11 @@ type ProviderModel = z.infer<typeof providerModelSchema>
 export class ProviderService {
   constructor(private readonly prismaClient: typeof prisma = prisma) {}
 
-  async initBuiltinProviders(teamId: string) {
-    const team = await this.prismaClient.team.findUnique({
+  async initBuiltinProviders(
+    teamId: string,
+    db: Pick<typeof prisma, 'team' | 'provider'> = this.prismaClient,
+  ) {
+    const team = await db.team.findUnique({
       where: { id: teamId },
       include: {
         _count: {
@@ -34,7 +37,7 @@ export class ProviderService {
       // and appear first when sorted by id DESC.
       const entries = Object.entries(builtinProviders).reverse()
       for (const [name, data] of entries) {
-        await this.prismaClient.provider.create({
+        await db.provider.create({
           data: {
             teamId: team.id,
             name,

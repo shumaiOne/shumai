@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { prisma, WatermarkFileStatus } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -727,10 +728,10 @@ describe('Watermark Activities', () => {
           mediaType: 'model/gltf-binary',
           status: 'processing',
           storageKeyId: storageKey.id,
-          media: {
+          media: mediaFixture({
             proxyType: '3d',
             videoTranscodes: [],
-          } as unknown as PrismaJson.MediaInfo,
+          }),
         },
       })
       const config = await seedConfig()

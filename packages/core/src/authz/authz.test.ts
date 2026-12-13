@@ -1,5 +1,5 @@
 import { setupTestDbHooks } from '@shumai/db/test'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { prisma } from '@shumai/db'
 import { authzService, Permission, ResourceType } from '@shumai/core/src/authz/authz'
@@ -222,11 +222,10 @@ describe('AuthzService', () => {
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await authzService.hasPermission(tt.req as any)
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (e: any) {
+        } catch (e) {
           err = e
         }
-        expect(err, tt.name).toBeDefined()
+        assert(err instanceof Error, tt.name)
         if (tt.errMessage) {
           expect(err.message).include(tt.errMessage)
         }

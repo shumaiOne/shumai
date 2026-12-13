@@ -27,14 +27,7 @@ export interface AuthEntry {
   serverUrl?: string // Track the URL these credentials are for
 }
 
-export interface PendingAuth {
-  state: string
-  authorizationUrl: string
-  discovery: Record<string, unknown>
-  expiresAt: number // Unix timestamp in seconds
-  grantType?: 'authorization_code' | 'client_credentials'
-  redirectUri?: string
-}
+export type PendingAuth = PrismaJson.McpAuthorization
 
 /** How long an in-flight authorization_code flow is kept in the DB (5 minutes). */
 const PENDING_AUTH_TTL_SECONDS = 5 * 60
@@ -45,7 +38,7 @@ function rowToAuthEntry(row: {
   clientInfo: unknown
   codeVerifier: string | null
   oauthState: string | null
-  pendingAuth: unknown
+  pendingAuth: PrismaJson.McpPendingAuth | null
 }): {
   entry: AuthEntry
   pendingAuth?: PendingAuth
@@ -58,8 +51,8 @@ function rowToAuthEntry(row: {
     ...(row.oauthState ? { oauthState: row.oauthState } : {}),
   }
   let pendingAuth: PendingAuth | undefined
-  if (row.pendingAuth && typeof row.pendingAuth === 'object') {
-    const raw = row.pendingAuth as Partial<PendingAuth>
+  if (row.pendingAuth && typeof row.pendingAuth === 'object' && 'state' in row.pendingAuth) {
+    const raw = row.pendingAuth
     if (typeof raw.state === 'string' && typeof raw.expiresAt === 'number') {
       pendingAuth = {
         state: raw.state,
@@ -300,12 +293,11 @@ export class McpDbStore {
     // Preserve an in-flight discovery snapshot: the OAuth provider's
     // saveDiscoveryState() lives in the same JSON column, and the callback
     // leg needs it for the SEP-2352 issuer check.
-    const existing = (row?.pendingAuth as Record<string, unknown> | null | undefined) ?? {}
-    const discoverySnapshot = existing['discoverySnapshot']
+    const discoverySnapshot = row?.pendingAuth?.discoverySnapshot
     const data = discoverySnapshot !== undefined ? { ...pending, discoverySnapshot } : pending
     await this.prismaClient.mcpServerCredential.update({
       where: { serverId },
-      data: { pendingAuth: data as unknown as PrismaJson.McpPendingAuth },
+      data: { pendingAuth: data },
     })
   }
 
@@ -346,41 +338,40 @@ export class McpDbStore {
   async saveDiscoverySnapshot(serverId: string, serverUrl: string, state: unknown): Promise<void> {
     await this.ensureRow(serverId, serverUrl)
     const row = await this.getRow(serverId)
-    const existing = (row?.pendingAuth as Record<string, unknown> | null | undefined) ?? {}
+    const existing = row?.pendingAuth
     await this.prismaClient.mcpServerCredential.update({
       where: { serverId },
       data: {
         pendingAuth: {
           ...existing,
           discoverySnapshot: state,
-        } as unknown as PrismaJson.McpPendingAuth,
+        },
       },
     })
   }
 
-  async getDiscoverySnapshot(serverId: string): Promise<Record<string, unknown> | undefined> {
+  async getDiscoverySnapshot(
+    serverId: string,
+  ): Promise<import('@modelcontextprotocol/client').OAuthDiscoveryState | undefined> {
     const row = await this.getRow(serverId)
-    const pending = (row?.pendingAuth as Record<string, unknown> | null | undefined) ?? {}
-    const snapshot = pending['discoverySnapshot']
-    return snapshot && typeof snapshot === 'object'
-      ? (snapshot as Record<string, unknown>)
-      : undefined
+    const snapshot = row?.pendingAuth?.discoverySnapshot
+    if (
+      !snapshot ||
+      typeof snapshot !== 'object' ||
+      !('authorizationServerUrl' in snapshot) ||
+      typeof snapshot.authorizationServerUrl !== 'string'
+    )
+      return undefined
+    return { ...snapshot, authorizationServerUrl: snapshot.authorizationServerUrl }
   }
 
   async clearDiscoverySnapshot(serverId: string): Promise<void> {
     const row = await this.getRow(serverId)
     if (!row) return
-    const pending = (row.pendingAuth as Record<string, unknown> | null | undefined) ?? {}
-    const rest: Record<string, unknown> = { ...pending }
-    delete rest['discoverySnapshot']
+    const { pendingAuth } = rowToAuthEntry(row)
     await this.prismaClient.mcpServerCredential.update({
       where: { serverId },
-      data: {
-        pendingAuth:
-          Object.keys(rest).length > 0
-            ? (rest as unknown as PrismaJson.McpPendingAuth)
-            : Prisma.JsonNull,
-      },
+      data: { pendingAuth: pendingAuth ?? Prisma.JsonNull },
     })
   }
 }

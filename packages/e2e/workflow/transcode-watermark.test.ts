@@ -163,8 +163,7 @@ describe('Workflow E2E - transcodeWatermarkWorkflow', () => {
     expect(watermarkFile).toBeDefined()
     expect(watermarkFile?.status).toBe(WatermarkFileStatus.completed)
     expect(watermarkFile?.media).toBeDefined()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    expect((watermarkFile?.media as any)?.imageTranscodes?.length).toBeGreaterThan(0)
+    expect(watermarkFile?.media?.imageTranscodes?.length).toBeGreaterThan(0)
   })
 
   it('should generate watermark proxy for a video asset and update sharelink status to ready', async () => {

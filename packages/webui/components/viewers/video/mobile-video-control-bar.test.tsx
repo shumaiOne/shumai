@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MobileVideoControlBar } from './mobile-video-control-bar'
 import type { AssetInfo } from '@shumai/dtos'
 
-import type { DisplayTranscode } from './video-control-bar'
-
 describe('MobileVideoControlBar', () => {
   afterEach(() => {
     cleanup()
@@ -56,7 +54,7 @@ describe('MobileVideoControlBar', () => {
             width: 1280,
             height: 720,
             resolution: '720p',
-          } as unknown as DisplayTranscode,
+          },
         ]}
         togglePlay={togglePlay}
         toggleLoop={vi.fn()}
@@ -113,7 +111,7 @@ describe('MobileVideoControlBar', () => {
             height: 1080,
             resolution: '1080p',
             hdr: true,
-          } as unknown as DisplayTranscode,
+          },
         ]}
         togglePlay={vi.fn()}
         toggleLoop={vi.fn()}
@@ -157,7 +155,7 @@ describe('MobileVideoControlBar', () => {
             height: 1080,
             resolution: '1080p',
             hdr: false,
-          } as unknown as DisplayTranscode,
+          },
         ]}
         togglePlay={vi.fn()}
         toggleLoop={vi.fn()}

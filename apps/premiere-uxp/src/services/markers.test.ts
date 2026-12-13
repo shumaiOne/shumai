@@ -31,10 +31,7 @@ describe('markers service', () => {
     localStorage.clear()
     vi.restoreAllMocks()
     // Reset global require
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).require
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (globalThis as any).window
+    vi.unstubAllGlobals()
   })
 
   describe('formatCommentBody', () => {
@@ -135,13 +132,12 @@ describe('markers service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const comments: Partial<CommentInfo>[] = [
         { id: 'comm-1', second: 10, message: 'Already synced' },
@@ -246,13 +242,12 @@ describe('markers service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const comments: Partial<CommentInfo>[] = [
         {
@@ -308,13 +303,12 @@ describe('markers service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const comments: Partial<CommentInfo>[] = [
         { id: 'comm-1', second: 10, message: 'Already synced' },
@@ -365,13 +359,12 @@ describe('markers service', () => {
         },
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(globalThis as any).window = {
+      vi.stubGlobal('window', {
         require: vi.fn().mockImplementation((name: string) => {
           if (name === 'premierepro') return mockPpro
           return null
         }),
-      }
+      })
 
       const comments: Partial<CommentInfo>[] = [
         { id: 'comm-1', second: 10, message: 'Already synced' },

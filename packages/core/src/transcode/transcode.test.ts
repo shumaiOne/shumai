@@ -43,12 +43,27 @@ vi.mock('@shumai/core/src/s3/s3', () => ({
 }))
 
 // Mock child_process
-vi.mock('child_process', () => ({
-  execFile: vi.fn(),
-}))
+type ExecCallback = (err: Error | null, result: { stdout: string; stderr: string }) => void
+type ExecHandler = (command: string, args: string[], callback: ExecCallback) => void
+type ExecWithOptions = (
+  command: string,
+  args: string[],
+  options: { signal?: AbortSignal },
+  callback: ExecCallback,
+) => void
+
+// The promisified calls use both the plain and options overloads.
+const execFileStub = vi.hoisted(() => vi.fn())
+vi.mock('child_process', () => ({ execFile: execFileStub }))
+function mockExec(handler: ExecHandler) {
+  execFileStub.mockImplementation(handler)
+}
+function mockExecWithOptions(handler: ExecWithOptions) {
+  execFileStub.mockImplementation(handler)
+}
 
 // Mock sharp
-vi.mock('sharp', () => {
+const sharpStub = vi.hoisted(() => {
   const mockSharp = {
     resize: vi.fn().mockReturnThis(),
     toColorspace: vi.fn().mockReturnThis(),
@@ -65,11 +80,9 @@ vi.mock('sharp', () => {
     }),
     metadata: vi.fn().mockResolvedValue({ width: 800, height: 600, format: 'png' }),
   }
-  const sharpFunc = vi.fn(() => mockSharp)
-  return {
-    default: sharpFunc,
-  }
+  return vi.fn<() => Partial<import('sharp').Sharp>>(() => mockSharp)
 })
+vi.mock('sharp', () => ({ default: sharpStub }))
 
 describe('TranscodeService', () => {
   setupTestDbHooks()
@@ -81,6 +94,7 @@ describe('TranscodeService', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     transcodeService.removeDir(tempDir)
   })
 
@@ -113,8 +127,7 @@ describe('TranscodeService', () => {
     })
     /* eslint-enable @typescript-eslint/naming-convention */
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: mockOutput, stderr: '' })
     })
 
@@ -254,11 +267,10 @@ describe('TranscodeService', () => {
     const mockMetadata = {
       width: 800,
       height: 600,
-      format: 'png',
+      format: 'png' as const,
     }
     const mockSharp = vi.mocked(sharp())
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    mockSharp.metadata.mockResolvedValue(mockMetadata as any)
+    vi.mocked(mockSharp.metadata, { partial: true }).mockResolvedValue(mockMetadata)
 
     const info = await transcodeService.getImageInfo('test.png')
 
@@ -270,8 +282,7 @@ describe('TranscodeService', () => {
   })
 
   it('should construct correct ffmpeg arguments for video transcoding', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -304,8 +315,7 @@ describe('TranscodeService', () => {
   })
 
   it('should handle rational fraction frame rate for video transcoding', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -357,8 +367,7 @@ describe('TranscodeService', () => {
       toFile: vi.fn().mockResolvedValue({}),
       metadata: vi.fn().mockResolvedValue({ width: 1920, height: 1080 }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockSharp169 as any)
+    sharpStub.mockReturnValueOnce(mockSharp169)
     await transcodeService.transcodeImage('169.png', outputFile, 300, 80, { isPreview: true })
     expect(mockSharp169.resize).toHaveBeenCalledWith(533, 300, expect.any(Object))
 
@@ -370,8 +379,7 @@ describe('TranscodeService', () => {
       toFile: vi.fn().mockResolvedValue({}),
       metadata: vi.fn().mockResolvedValue({ width: 200, height: 150 }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockSharpSmall as any)
+    sharpStub.mockReturnValueOnce(mockSharpSmall)
     await transcodeService.transcodeImage('small.png', outputFile, 300, 80, { isPreview: true })
     expect(mockSharpSmall.resize).toHaveBeenCalledWith(200, 150, expect.any(Object))
 
@@ -383,8 +391,7 @@ describe('TranscodeService', () => {
       toFile: vi.fn().mockResolvedValue({}),
       metadata: vi.fn().mockResolvedValue({ width: 1000, height: 10000 }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockSharpTall as any)
+    sharpStub.mockReturnValueOnce(mockSharpTall)
     await transcodeService.transcodeImage('tall.png', outputFile, 300, 80, { isPreview: true })
     expect(mockSharpTall.resize).toHaveBeenCalledWith(53, 533, expect.any(Object))
 
@@ -396,8 +403,7 @@ describe('TranscodeService', () => {
       toFile: vi.fn().mockResolvedValue({}),
       metadata: vi.fn().mockResolvedValue({ width: 10000, height: 10000 }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockSharpSquareProxy as any)
+    sharpStub.mockReturnValueOnce(mockSharpSquareProxy)
     await transcodeService.transcodeImage('square.png', outputFile, 10000, 90, {
       height: 10000,
       isPreview: false,
@@ -623,8 +629,7 @@ describe('TranscodeService', () => {
         format: 'jpeg',
       }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockRotated as any)
+    sharpStub.mockReturnValueOnce(mockRotated)
 
     await transcodeService.transcodeImage(
       'DSCF5056.JPG',
@@ -652,8 +657,7 @@ describe('TranscodeService', () => {
         format: 'jpeg',
       }),
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.mocked(sharp).mockReturnValueOnce(mockRotated as any)
+    sharpStub.mockReturnValueOnce(mockRotated)
 
     const info = await transcodeService.getImageInfo('DSCF5056.JPG')
 
@@ -673,11 +677,7 @@ describe('TranscodeService', () => {
 
   it('should fetch image if input is a URL', async () => {
     const mockBuffer = Buffer.from('fake-image-data')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(global as any).fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: () => Promise.resolve(mockBuffer),
-    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(mockBuffer)))
 
     const outputFile = path.join(tempDir, 'output.webp')
     await transcodeService.transcodeImage('http://example.com/image.png', outputFile, 480, 80)
@@ -734,8 +734,7 @@ describe('TranscodeService', () => {
       hasAudio: true,
       mimeType: 'video/mp4',
     })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -786,8 +785,7 @@ describe('TranscodeService', () => {
     })
     /* eslint-enable @typescript-eslint/naming-convention */
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: mockOutput, stderr: '' })
     })
 
@@ -812,8 +810,7 @@ describe('TranscodeService', () => {
   })
 
   it('should construct correct ffmpeg arguments for audio transcoding', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -847,8 +844,7 @@ describe('TranscodeService', () => {
   })
 
   it('transcodeAudio should pass -threads when threads > 0', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -885,8 +881,7 @@ describe('TranscodeService', () => {
   })
 
   it('transcodeAudio should omit -threads when threads is 0', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation((file: string, args: string[], cb: any) => {
+    mockExec((file, args, cb) => {
       cb(null, { stdout: '', stderr: '' })
     })
 
@@ -921,8 +916,7 @@ describe('TranscodeService', () => {
   })
 
   it('should generate PDF sprite sheet and poster using pdftoppm, ffmpeg, and sharp', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation(
+    mockExec(
       (
         cmd: string,
         args: string[],
@@ -971,8 +965,7 @@ describe('TranscodeService', () => {
   })
 
   it('should extract PDF info metadata using pdftoppm and pdfinfo', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation(
+    mockExec(
       (
         cmd: string,
         args: string[],
@@ -1001,8 +994,7 @@ describe('TranscodeService', () => {
   })
 
   it('should render PDF pages and upload to S3', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ;(child_process.execFile as any).mockImplementation(
+    mockExec(
       (
         cmd: string,
         args: string[],
@@ -1020,9 +1012,7 @@ describe('TranscodeService', () => {
     )
 
     vi.mocked(s3Service.downloadToFile).mockResolvedValue(undefined)
-    vi.mocked(s3Service.putObject).mockResolvedValue(
-      {} as unknown as Awaited<ReturnType<typeof s3Service.putObject>>,
-    )
+    vi.mocked(s3Service.putObject).mockResolvedValue(undefined)
 
     const result = await transcodeService.renderPdfPages({
       assetKey: 'projects/p1/doc.pdf',
@@ -1045,9 +1035,8 @@ describe('TranscodeService', () => {
 
   describe('overlayAnnotationsOnBuffer Pixel Tests', () => {
     it('should draw annotation overlay on a 100x200 image and mutate pixels', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const actualSharp = (await vi.importActual('sharp')) as any
-      const realSharp = (actualSharp.default || actualSharp) as typeof sharp
+      const actualSharp = await vi.importActual<typeof import('sharp')>('sharp')
+      const realSharp = actualSharp.default || actualSharp
 
       const inputBuffer = await realSharp({
         create: {
@@ -1061,6 +1050,8 @@ describe('TranscodeService', () => {
         .toBuffer()
 
       const annotations: PrismaJson.AnnotationList = [
+        // Older messages can include a marker without drawing coordinates.
+        { type: 'line' },
         {
           type: 'box',
           color: '#ff0000',
@@ -1104,9 +1095,8 @@ describe('TranscodeService', () => {
     })
 
     it('should draw annotation overlay on a 200x100 image and mutate pixels', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const actualSharp = (await vi.importActual('sharp')) as any
-      const realSharp = (actualSharp.default || actualSharp) as typeof sharp
+      const actualSharp = await vi.importActual<typeof import('sharp')>('sharp')
+      const realSharp = actualSharp.default || actualSharp
 
       const inputBuffer = await realSharp({
         create: {
@@ -1163,17 +1153,13 @@ describe('TranscodeService', () => {
     })
 
     it('should snap commentTimestamp and overlay annotations when start/end has rounding mismatch', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (file: string, args: string[], cb: any) => {
-          if (file === 'ffmpeg') {
-            const outPath = args[args.length - 1]
-            fs.writeFileSync(outPath, 'fake-webp-image')
-          }
-          cb(null, { stdout: '', stderr: '' })
-        },
-      )
+      mockExec((file, args, cb) => {
+        if (file === 'ffmpeg') {
+          const outPath = args[args.length - 1]
+          fs.writeFileSync(outPath, 'fake-webp-image')
+        }
+        cb(null, { stdout: '', stderr: '' })
+      })
 
       const overlaySpy = vi
         .spyOn(transcodeService, 'overlayAnnotationsOnBuffer')
@@ -1208,17 +1194,13 @@ describe('TranscodeService', () => {
     })
 
     it('should overlay annotation on ONLY the single snapped frame in a multi-screenshot range', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (file: string, args: string[], cb: any) => {
-          if (file === 'ffmpeg') {
-            const outPath = args[args.length - 1]
-            fs.writeFileSync(outPath, 'fake-webp-image')
-          }
-          cb(null, { stdout: '', stderr: '' })
-        },
-      )
+      mockExec((file, args, cb) => {
+        if (file === 'ffmpeg') {
+          const outPath = args[args.length - 1]
+          fs.writeFileSync(outPath, 'fake-webp-image')
+        }
+        cb(null, { stdout: '', stderr: '' })
+      })
 
       const overlaySpy = vi
         .spyOn(transcodeService, 'overlayAnnotationsOnBuffer')
@@ -1258,17 +1240,13 @@ describe('TranscodeService', () => {
       vi.mocked(s3Service.resolveInput).mockClear()
       vi.mocked(s3Service.resolveInput).mockResolvedValue('https://mock-r2.com/video.mp4')
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (file: string, args: string[], cb: any) => {
-          if (file === 'ffmpeg') {
-            const outPath = args[args.length - 1]
-            fs.writeFileSync(outPath, 'fake-webp-image')
-          }
-          cb(null, { stdout: '', stderr: '' })
-        },
-      )
+      mockExec((file, args, cb) => {
+        if (file === 'ffmpeg') {
+          const outPath = args[args.length - 1]
+          fs.writeFileSync(outPath, 'fake-webp-image')
+        }
+        cb(null, { stdout: '', stderr: '' })
+      })
 
       const results = await transcodeService.takeScreenshots({
         assetKey: 'test/video.mp4',
@@ -1289,17 +1267,13 @@ describe('TranscodeService', () => {
     })
 
     it('should save screenshots in the same storage directory as assetKey', async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (file: string, args: string[], cb: any) => {
-          if (file === 'ffmpeg') {
-            const outPath = args[args.length - 1]
-            fs.writeFileSync(outPath, 'fake-webp-image')
-          }
-          cb(null, { stdout: '', stderr: '' })
-        },
-      )
+      mockExec((file, args, cb) => {
+        if (file === 'ffmpeg') {
+          const outPath = args[args.length - 1]
+          fs.writeFileSync(outPath, 'fake-webp-image')
+        }
+        cb(null, { stdout: '', stderr: '' })
+      })
 
       const results = await transcodeService.takeScreenshots({
         assetKey: 'files/storage-ulid-abc/video.mp4',
@@ -1323,9 +1297,8 @@ describe('TranscodeService', () => {
     it('should save overlay annotations in the same storage directory as assetKey', async () => {
       vi.mocked(s3Service.downloadToFile).mockImplementation(async (_bucket, _key, filePath) => {
         // Create a dummy image file
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const actualSharp = (await vi.importActual('sharp')) as any
-        const realSharp = (actualSharp.default || actualSharp) as typeof sharp
+        const actualSharp = await vi.importActual<typeof import('sharp')>('sharp')
+        const realSharp = actualSharp.default || actualSharp
         await realSharp({
           create: {
             width: 100,
@@ -3455,17 +3428,7 @@ describe('TranscodeService', () => {
     })
 
     const mockExecFileStdout = (mockOutput: string) => {
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, _args, cb) => {
+      mockExec((_file, _args, cb) => {
         cb(null, { stdout: mockOutput, stderr: '' })
       })
     }
@@ -3822,17 +3785,7 @@ describe('TranscodeService', () => {
 
     it('transcodeVideo uses explicit streamIndex and audioStreamIndex in mapping', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              callback: (error: Error | null, result: { stdout: string; stderr: string }) => void,
-            ) => void,
-          ) => void
-        }
-      ).mockImplementation((_file, args, callback) => {
+      mockExec((_file, args, callback) => {
         executedArgs = args
         callback(null, { stdout: '', stderr: '' })
       })
@@ -3859,17 +3812,7 @@ describe('TranscodeService', () => {
 
     it('generatePoster uses explicit streamIndex in mapping', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              callback: (error: Error | null, result: { stdout: string; stderr: string }) => void,
-            ) => void,
-          ) => void
-        }
-      ).mockImplementation((_file, args, callback) => {
+      mockExec((_file, args, callback) => {
         executedArgs = args
         callback(null, { stdout: '', stderr: '' })
       })
@@ -3883,17 +3826,7 @@ describe('TranscodeService', () => {
 
     it('transcodeVideo preserves HDR parameters and tags when hdr is true', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         if (args.includes('-filters')) {
           cb(null, { stdout: ' ... zscale ... \n ... tonemap ... ', stderr: '' })
           return {}
@@ -3931,17 +3864,7 @@ describe('TranscodeService', () => {
 
     it('tone maps HDR video to limited-range Rec.709 in both proxy formats', async () => {
       const commands: string[][] = []
-      ;(
-        execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              callback: (error: null, result: { stdout: string; stderr: string }) => void,
-            ) => void,
-          ) => void
-        }
-      ).mockImplementation((_file, args, callback) => {
+      mockExec((_file, args, callback) => {
         commands.push(args)
         callback(null, { stdout: '', stderr: '' })
       })
@@ -3975,17 +3898,7 @@ describe('TranscodeService', () => {
 
     it('transcodeVideo transcodes Dolby Vision Profile 5 to HDR proxy without libplacebo', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         if (args.includes('-filters')) {
           cb(null, { stdout: ' ... zscale ... \n ... tonemap ... ', stderr: '' })
           return {}
@@ -4022,17 +3935,7 @@ describe('TranscodeService', () => {
 
     it('generateSprite extracts smart poster and generates sprite grid for small and short HDR inputs (single-pass)', async () => {
       const executedCommands: string[][] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         if (args.includes('-filters')) {
           cb(null, { stdout: ' ... zscale ... \n ... tonemap ... ', stderr: '' })
           return {}
@@ -4075,17 +3978,7 @@ describe('TranscodeService', () => {
 
     it('generateSprite extracts smart poster and generates sprite grid for small and short SDR inputs (single-pass)', async () => {
       const executedCommands: string[][] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         executedCommands.push(args)
         cb(null, { stdout: '', stderr: '' })
         return {}
@@ -4124,17 +4017,7 @@ describe('TranscodeService', () => {
         .toBuffer()
 
       const executedCommands: string[][] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         if (args.includes('-filters')) {
           cb(null, { stdout: ' ... zscale ... \n ... tonemap ... ', stderr: '' })
           return {}
@@ -4193,17 +4076,7 @@ describe('TranscodeService', () => {
         .webp()
         .toBuffer()
 
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         const outPath = args[args.length - 1]
         // Simulate failure on frame 50
         if (outPath && outPath.includes('frame_050')) {
@@ -4243,18 +4116,7 @@ describe('TranscodeService', () => {
 
       const controller = new AbortController()
 
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              optOrCb: unknown,
-              maybeCb?: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, optOrCb, maybeCb) => {
+      mockExecWithOptions((_file, args, optOrCb, maybeCb) => {
         const cb = (typeof optOrCb === 'function' ? optOrCb : maybeCb) as (
           err: Error | null,
           res: { stdout: string; stderr: string },
@@ -4297,17 +4159,7 @@ describe('TranscodeService', () => {
   describe('generatePoster', () => {
     it('generates poster with fast intra skipping and intelligent filter graph', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         executedArgs = args
         cb(null, { stdout: '', stderr: '' })
         return {}
@@ -4341,17 +4193,7 @@ describe('TranscodeService', () => {
 
     it('omits -skip_frame nointra for MPEG-TS files (.ts / .m2ts / .mts)', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         executedArgs = args
         cb(null, { stdout: '', stderr: '' })
         return {}
@@ -4369,17 +4211,7 @@ describe('TranscodeService', () => {
 
     it('omits -skip_frame nointra for signed remote MPEG-TS URLs with query parameters', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         executedArgs = args
         cb(null, { stdout: '', stderr: '' })
         return {}
@@ -4399,17 +4231,7 @@ describe('TranscodeService', () => {
 
     it('adds reconnect options for remote input sources', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         executedArgs = args
         cb(null, { stdout: '', stderr: '' })
         return {}
@@ -4427,17 +4249,7 @@ describe('TranscodeService', () => {
 
     it('applies HDR tone mapping filter when isHdr is true', async () => {
       let executedArgs: string[] = []
-      ;(
-        child_process.execFile as unknown as {
-          mockImplementation: (
-            fn: (
-              file: string,
-              args: string[],
-              cb: (err: Error | null, res: { stdout: string; stderr: string }) => void,
-            ) => unknown,
-          ) => void
-        }
-      ).mockImplementation((_file, args, cb) => {
+      mockExec((_file, args, cb) => {
         if (args.includes('-filters')) {
           cb(null, { stdout: ' ... zscale ... \n ... tonemap ... ', stderr: '' })
           return {}
@@ -4479,12 +4291,11 @@ describe('TranscodeService', () => {
   describe('generate3dViews', () => {
     it('executes ffmpeg with 2x2 grid filter, libwebp encoder, and q=85', async () => {
       let executedArgs: string[] = []
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _cmd: string,
           args: string[],
-          cb: (err: unknown, result: { stdout: string; stderr: string }) => void,
+          cb: (err: Error | null, result: { stdout: string; stderr: string }) => void,
         ) => {
           executedArgs = args
           cb(null, { stdout: '', stderr: '' })
@@ -4524,8 +4335,7 @@ describe('TranscodeService', () => {
     it('passes abort signal to execFile when provided', async () => {
       const controller = new AbortController()
       let optionsPassed: unknown = null
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExecWithOptions(
         (_cmd: string, _args: string[], optionsOrCb: unknown, maybeCb?: unknown) => {
           const cb = (typeof optionsOrCb === 'function' ? optionsOrCb : maybeCb) as (
             err: unknown,
@@ -4623,12 +4433,11 @@ describe('TranscodeService', () => {
     it('executes transcodeHlsRendition with correct fMP4 CMAF parameters', async () => {
       let executedArgs: string[] = []
       // child_process.execFile mock signature
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ;(child_process.execFile as any).mockImplementation(
+      mockExec(
         (
           _file: string,
           args: string[],
-          cb: (err: unknown, result: { stdout: string; stderr: string }) => void,
+          cb: (err: Error | null, result: { stdout: string; stderr: string }) => void,
         ) => {
           executedArgs = args
           cb(null, { stdout: '', stderr: '' })

@@ -262,14 +262,8 @@ declare global {
     // ----------------------------------------------------------------------
     // Asset Comment Annotation
     // ----------------------------------------------------------------------
-    export type AnnotationType = 'arrow' | 'line' | 'box' | 'freehand'
-
-    export interface Annotation {
-      type: AnnotationType
-      color: string
-      points: number[][]
-    }
-
+    export type Annotation = import('@shumai/dtos').CommentAnnotation
+    export type AnnotationType = Annotation['type']
     export type AnnotationList = Annotation[]
 
     // ----------------------------------------------------------------------
@@ -461,10 +455,7 @@ declare global {
     // User Metadata Value
     // ----------------------------------------------------------------------
     // This is a generic metadata store that can hold any JSON-serializable value.
-    // We use any here because the structure of the metadata is determined by the
-    // keys used by different parts of the application.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    export type UserMetadataValue = any
+    export type UserMetadataValue = unknown
 
     // ----------------------------------------------------------------------
     // Skill Config
@@ -566,7 +557,9 @@ declare global {
       configPreRegistered?: boolean
     }
 
-    export interface McpPendingAuth {
+    export type McpPendingAuth =
+      (McpAuthorization & { discoverySnapshot?: unknown }) | { discoverySnapshot: unknown }
+    export interface McpAuthorization {
       state: string
       authorizationUrl: string
       discovery: Record<string, unknown>

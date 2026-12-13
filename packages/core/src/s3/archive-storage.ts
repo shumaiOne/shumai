@@ -16,7 +16,7 @@ import {
 import * as crypto from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
-import { Readable } from 'stream'
+
 import {
   bodyToWebReadableStream,
   isS3NotFoundError,
@@ -357,7 +357,7 @@ export class LocalArchiveStorageService implements ArchiveStorageService {
       const stats = await fs.promises.stat(filePath)
       const nodeStream = fs.createReadStream(filePath)
       return {
-        stream: Readable.toWeb(nodeStream) as unknown as ReadableStream<Uint8Array>,
+        stream: bodyToWebReadableStream(nodeStream),
         contentLength: stats.size,
         contentType: Bun.file(filePath).type || 'application/octet-stream',
       }

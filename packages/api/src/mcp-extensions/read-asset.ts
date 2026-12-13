@@ -51,7 +51,7 @@ export async function presentReadForMcp(
 ): Promise<CallToolResult> {
   const output = raw as AssetReadOutput
   const client = toClientOutput(output)
-  const structuredContent = client as unknown as Record<string, unknown>
+  const structuredContent = client
 
   if (output.status === 'pending') {
     const retry = output.retryAfterSeconds ?? 5

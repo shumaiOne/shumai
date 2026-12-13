@@ -140,8 +140,9 @@ export function ManageFieldsDialog({ projectId, open, onOpenChange }: ManageFiel
 
   // Editor State
   const [editLabel, setEditLabel] = useState('')
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [editConfig, setEditConfig] = useState<any>({})
+  const [editConfig, setEditConfig] = useState<Partial<import('@shumai/dtos').FieldInfo['config']>>(
+    {},
+  )
   const [editAutofillSource, setEditAutofillSource] = useState<AutofillSource>(AutofillSource.NONE)
   const [editDescription, setEditDescription] = useState('')
 
@@ -154,14 +155,13 @@ export function ManageFieldsDialog({ projectId, open, onOpenChange }: ManageFiel
 
   const $patchOrder = client.api.projects[':projectId'].fields.order.$patch
   const { mutate: updateFieldsOrder } = useMutation<
-    InferResponseType<typeof $patchOrder>,
+    void,
     Error,
     InferRequestType<typeof $patchOrder>
   >({
     mutationFn: async (request) => {
       const res = await $patchOrder(request)
       if (!res.ok) throw new Error(m.failed_update_fields_order())
-      return null as unknown as InferResponseType<typeof $patchOrder>
     },
   })
   const $post = client.api.projects[':projectId'].fields.$post
@@ -204,15 +204,10 @@ export function ManageFieldsDialog({ projectId, open, onOpenChange }: ManageFiel
     },
   })
   const $delete = client.api.fields[':fieldId'].$delete
-  const { mutate: deleteField } = useMutation<
-    InferResponseType<typeof $delete>,
-    Error,
-    InferRequestType<typeof $delete>
-  >({
+  const { mutate: deleteField } = useMutation<void, Error, InferRequestType<typeof $delete>>({
     mutationFn: async (request) => {
       const res = await $delete(request)
       if (!res.ok) throw new Error(m.failed_delete_field())
-      return null as unknown as InferResponseType<typeof $delete>
     },
     onSuccess: (_, variables) => {
       const newFields = fields.filter((f) => f.id !== variables.param.fieldId)

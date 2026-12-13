@@ -20,7 +20,7 @@ vi.mock('../activities/transcode', () => ({
 describe('renderPdfPagesWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
-    getAssetActivity: vi.mocked(getAssetActivity),
+    getAssetActivity: vi.mocked(getAssetActivity, { partial: true, deep: true }),
     renderPdfPagesActivity: vi.mocked(renderPdfPagesActivity),
   }
 
@@ -60,8 +60,7 @@ describe('renderPdfPagesWorkflow', () => {
       id: 'asset-pdf',
       storageKey: { key: 'doc.pdf' },
       mediaType: 'application/pdf',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any)
+    })
 
     mockActivities.renderPdfPagesActivity.mockResolvedValue([
       { key: 'pdf_pages/doc-page-1.webp', page: 1 },
