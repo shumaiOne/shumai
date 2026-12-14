@@ -190,7 +190,11 @@ Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https
 On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hardware-accelerated video encoding. To use hardware encoding on supported Intel and Apple silicon Macs, this setup runs the transcoding worker directly on macOS. The web server and PostgreSQL with pgvector stay in Docker.
 
 > [!NOTE]
-> The native transcoder also runs on Linux and Windows. On Linux with glibc, use the same `install-transcode.sh` script. On Windows, download the `shumai-transcode` ZIP for your CPU from [GitHub Releases](https://github.com/shumaiOne/shumai/releases/latest), extract it, and add the required media utilities to your `PATH` before running `shumai-transcode.exe`.
+> The native transcoder also runs on Linux and Windows. On Linux with glibc, use the same `install-transcode.sh` script. On Windows, run the following in PowerShell. The installer uses WinGet when available to install missing media tools. For RAW files without embedded previews, add LibRaw’s `dcraw_emu.exe` to `PATH`.
+>
+> ```powershell
+> powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
+> ```
 
 Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
 

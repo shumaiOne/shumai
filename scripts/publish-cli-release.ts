@@ -20,6 +20,7 @@ export function cliReleaseFiles() {
     ...cliTargetNames.map((target) => archiveName(target)),
     ...cliTargetNames.map((target) => archiveName(target, version, 'shumai-transcode')),
     'install-transcode.sh',
+    'install-transcode.ps1',
     'install.sh',
     'install.ps1',
     'checksums.txt',

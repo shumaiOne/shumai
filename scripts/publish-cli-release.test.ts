@@ -175,6 +175,18 @@ describe('CLI release publication', () => {
     },
   )
 
+  it('pins the Windows transcoder installer and verifies its digest before publication', async () => {
+    const installer = join(directory, 'install-transcode.ps1')
+    const script = await readFile(installer, 'utf8')
+    expect(script).toContain(`$Version = '${version}'`)
+    expect(manifest).toContain(`${sha256(script)}  install-transcode.ps1`)
+    await writeFile(installer, 'modified')
+    await expect(publishCliRelease('stage', context(), run)).rejects.toThrow(
+      'Local checksum mismatch: install-transcode.ps1',
+    )
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false)
+  })
+
   it('rejects mismatched remote digests and duplicate or missing checksum entries', async () => {
     draft = true
     assets[0].digest = `sha256:${'0'.repeat(64)}`

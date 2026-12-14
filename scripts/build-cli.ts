@@ -73,7 +73,7 @@ export async function assembleCliRelease(
   validateCliVersion(version)
   if (cliVersion !== version) throw new Error('Root and CLI package versions must match')
   const installers = ['install.sh', 'install.ps1']
-  if (includeWorker) installers.push('install-transcode.sh')
+  if (includeWorker) installers.push('install-transcode.sh', 'install-transcode.ps1')
   for (const name of installers) {
     const template = await readFile(join(repoRoot, 'scripts', name), 'utf8')
     await writeFile(join(outdir, name), template.replaceAll('__SHUMAI_CLI_VERSION__', version))

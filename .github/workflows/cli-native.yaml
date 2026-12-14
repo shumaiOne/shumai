@@ -43,16 +43,19 @@ jobs:
         run: bun run test:cli-release
       - name: Build native transcoder
         run: bun run build:transcode --target ${{ matrix.target }}
-      - name: Check packaged worker outside the workspace
+      - name: Check packaged Unix worker outside the workspace
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           archive=$(realpath out/cli-release/shumai-transcode-v*)
           cd "$(mktemp -d)"
-          case "$archive" in
-            *.zip) unzip "$archive" ;;
-            *) tar xzf "$archive" ;;
-          esac
+          tar xzf "$archive"
           ./shumai-transcode --check
+      - name: Test Windows transcoder installation and checksum rejection
+        if: runner.os == 'Windows'
+        run: |
+          bun run build:cli --assemble --target ${{ matrix.target }}
+          bun scripts/test-transcode-windows.ts
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
