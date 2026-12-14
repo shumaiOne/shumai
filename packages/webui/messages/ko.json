@@ -333,7 +333,7 @@
   "all_resolutions_description": "원본 품질 이하의 지원되는 모든 해상도를 생성합니다.",
   "hardware_acceleration": "하드웨어 가속",
   "hardware_acceleration_off": "사용 안 함(소프트웨어)",
-  "hardware_acceleration_off_description": "libx264 소프트웨어 인코더를 CRF(Constant Rate Factor) 방식으로 사용합니다.",
+  "hardware_acceleration_off_description": "소프트웨어 인코더(libx264 / libx265)를 CRF(Constant Rate Factor) 방식으로 사용합니다.",
   "hardware_acceleration_auto": "자동 감지",
   "hardware_acceleration_auto_description": "GPU/하드웨어 가속(NVENC, QSV, VA-API, AMF, VideoToolbox)을 자동으로 감지해 사용합니다. 호스트가 하드웨어 가속을 지원하지 않으면 비디오 트랜스코딩이 실패할 수 있습니다.",
   "ffmpeg_threads": "FFmpeg 스레드",

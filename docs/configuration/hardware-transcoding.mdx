@@ -7,7 +7,7 @@ High-resolution camera recordings, phone videos, and animation media files requi
 
 Hardware-accelerated transcoding allows you to offload video encoding to a dedicated or integrated GPU, dramatically speeding up processing and freeing host CPU cores for other services.
 
-Shumai includes a built-in usability probe that tests hardware encoders at startup, alongside automatic runtime fallback during video processing. If GPU drivers or device nodes are unavailable, or if a hardware encoder encounters hardware limits (such as resolution or dimension constraints on certain GPUs) or runtime driver errors, Shumai seamlessly falls back to software encoding (`libx264`) without failing user tasks.
+Shumai includes a built-in usability probe that tests hardware encoders at startup, alongside automatic runtime fallback during video processing. For 10-bit HEVC Main10 proxies, Shumai probes 10-bit Main10 support directly. If GPU drivers or device nodes are unavailable, if a GPU only supports 8-bit HEVC, or if a hardware encoder encounters hardware limits or runtime driver errors, Shumai seamlessly falls back to software encoding (`libx264` or `libx265`) without failing user tasks.
 
 ---
 
@@ -28,6 +28,7 @@ Shumai includes a built-in usability probe that tests hardware encoders at start
 - The instructions on this page focus on **Docker Compose**. Other container orchestrators (such as Kubernetes or Podman) require equivalent device passthrough configurations.
 - **Docker Desktop on macOS** runs inside a Linux virtual machine and does not support Apple Silicon VideoToolbox passthrough. (VideoToolbox hardware acceleration is supported when running Shumai natively via NPM or from source).
 - Hardware transcoding produces slightly different bitrate characteristics compared to software encoding. Shumai uses adaptive variable bitrate (VBR) rate control tailored to web streaming to maintain visual fidelity.
+- **10-bit HEVC Main10**: Supported on GPUs with 10-bit HEVC hardware encoding (`hevc_nvenc`, `hevc_vaapi`, `hevc_qsv`, `hevc_amf`, `hevc_videotoolbox`). Rockchip RK3588 MPP (`rkmpp`) only supports 8-bit HEVC encoding, so 10-bit HEVC Main10 jobs automatically use `libx265` on Rockchip devices.
 
 ---
 
@@ -181,9 +182,8 @@ If your environment or container manager does not support multi-file `extends`, 
 
 In the Shumai Web UI, navigate to **Team Settings** > **Transcoding Settings**.
 
-- **Auto (Recommended)**: Shumai automatically probes candidate hardware encoders in optimal order (`h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_amf` &rarr; `libx264`). If hardware acceleration is unavailable, it gracefully uses software encoding.
-- **Explicit Encoder**: You can pin the transcode pipeline to a specific encoder (e.g. `NVENC`, `Quick Sync`, `VA-API`).
-- **Off**: Forces CPU software encoding (`libx264`) for all video jobs.
+- **Auto (Recommended)**: Shumai automatically probes candidate hardware encoders in optimal order (`h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_rkmpp` &rarr; `h264_amf` &rarr; `libx264` for H.264, and `hevc_nvenc` &rarr; `hevc_vaapi` &rarr; `hevc_qsv` &rarr; `hevc_amf` &rarr; `libx265` for 10-bit HEVC Main10 on Linux; `*_videotoolbox` first on macOS). If hardware acceleration is unavailable, it gracefully uses software encoding.
+- **Off**: Forces CPU software encoding (`libx264` / `libx265`) for all video jobs.
 
 ---
 

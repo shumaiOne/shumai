@@ -61,10 +61,10 @@ When HLS is disabled, both in-browser playback and downloads of review copies us
 
 ## Hardware Acceleration
 
-Shumai supports hardware acceleration for H.264 encoding. HEVC Main10 review copies use software encoding.
+Shumai supports hardware acceleration for both H.264 and 10-bit HEVC Main10 encoding.
 
-- **Disabled (Software)**: Uses the standard CPU `libx264` software encoder with Constant Rate Factor (CRF).
-- **Auto Detect**: Automatically probes and leverages available GPU/hardware acceleration (NVIDIA NVENC, Intel QuickSync, AMD/Intel VA-API, Apple VideoToolbox, Rockchip RKMPP).
+- **Disabled (Software)**: Uses CPU software encoders (`libx264` for H.264, `libx265` for HEVC Main10) with Constant Rate Factor (CRF).
+- **Auto Detect**: Automatically probes and leverages available GPU/hardware acceleration (NVIDIA NVENC, Intel QuickSync, AMD/Intel VA-API, AMD AMF, Apple VideoToolbox, Rockchip RKMPP for H.264). If a GPU does not support 10-bit HEVC Main10 encoding, HEVC jobs automatically fall back to `libx265`.
 
 See the [Hardware Transcoding Guide](/configuration/hardware-transcoding) for Docker Compose configuration, GPU passthrough, and driver prerequisites.
 

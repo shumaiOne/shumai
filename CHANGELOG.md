@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **video**: Add hardware-accelerated encoding and GPU decoding support for 10-bit HEVC Main10 review proxies (MP4, HLS, and watermarked copies) using NVENC, VA-API, Quick Sync, AMF, and VideoToolbox, with automatic fallback to software encoding when 10-bit hardware support is unavailable.
+
 ### Fixed
 
 - **video**: Long video encodes now have six hours by default. Timed-out encodes stop, and completed review copies stay playable if a later copy fails.

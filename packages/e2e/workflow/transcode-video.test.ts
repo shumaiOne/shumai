@@ -12,6 +12,7 @@ import {
 import { initTranscodeWorkflows } from '@shumai/transcode'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { assetService } from '@shumai/core/src/asset/asset'
+import { readHdr10Metadata } from '@shumai/core/src/transcode/video-proxy'
 import { fileURLToPath } from 'url'
 import * as path from 'path'
 import * as fs from 'fs'
@@ -128,17 +129,42 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
   })
 
   it.each([
-    { source: 'sdr8', mode: 'hevc', hls: true, expected: ['h264'] },
-    { source: 'sdr10', mode: 'h264_hevc', hls: false, expected: ['h264', 'hevc'] },
-    { source: 'pq', mode: 'h264', hls: true, expected: ['h264'] },
-    { source: 'pq', mode: 'h264_hevc', hls: true, expected: ['h264', 'hevc'] },
-    { source: 'hlg', mode: 'hevc', hls: true, expected: ['hevc'] },
+    {
+      source: 'sdr8',
+      mode: 'hevc',
+      hls: true,
+      hardwareAcceleration: undefined,
+      expected: ['h264'],
+    },
+    {
+      source: 'sdr10',
+      mode: 'h264_hevc',
+      hls: false,
+      hardwareAcceleration: undefined,
+      expected: ['h264', 'hevc'],
+    },
+    { source: 'pq', mode: 'h264', hls: true, hardwareAcceleration: undefined, expected: ['h264'] },
+    {
+      source: 'pq',
+      mode: 'h264_hevc',
+      hls: true,
+      hardwareAcceleration: undefined,
+      expected: ['h264', 'hevc'],
+    },
+    { source: 'hlg', mode: 'hevc', hls: true, hardwareAcceleration: undefined, expected: ['hevc'] },
+    {
+      source: 'pq',
+      mode: 'hevc',
+      hls: true,
+      hardwareAcceleration: 'auto' as const,
+      expected: ['hevc'],
+    },
   ] as const)(
-    'encodes $source with proxy mode $mode and HLS $hls',
-    async ({ source, mode, hls, expected }) => {
+    'encodes $source with proxy mode $mode, HLS $hls, hwaccel $hardwareAcceleration',
+    async ({ source, mode, hls, hardwareAcceleration, expected }) => {
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-main10-'))
       const bucket = process.env.S3_BUCKET!
-      const key = `proxy-modes/${source}-${mode}/source.mp4`
+      const key = `proxy-modes/${source}-${mode}${hardwareAcceleration ? `-${hardwareAcceleration}` : ''}/source.mp4`
       const hdr = source === 'pq' || source === 'hlg'
       const transfer = source === 'pq' ? 'smpte2084' : source === 'hlg' ? 'bt2020-10' : 'bt709'
       const colors = [
@@ -222,7 +248,12 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
               teamId: team.id,
               payload: {
                 projectId: project.id,
-                transcode: { videoProxyMode, hlsEnabled, hlsResolutions: ['480p'] },
+                transcode: {
+                  videoProxyMode,
+                  hlsEnabled,
+                  hlsResolutions: ['480p'],
+                  ...(hardwareAcceleration && { hardwareAcceleration }),
+                },
               },
             },
           })
@@ -305,24 +336,32 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
         expect(media.videoTranscodes.map(({ codec }) => codec)).toEqual(expected)
         expect(media.videoPreview?.codec).toBe(expected[0])
 
-        for (const proxy of media.videoTranscodes) {
-          expect(proxy.key).toBeDefined()
-          const output = path.join(directory, `${proxy.codec}.mp4`)
-          await s3Service.downloadToFile(bucket, proxy.key!, output)
+        const expectedPqHdr10 = {
+          masterDisplay: 'G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+          maxCll: '1000,400',
+        }
+        const probeVideoStream = async (file: string) => {
           const { stdout } = await execFileAsync('ffprobe', [
             '-v',
             'error',
             '-select_streams',
             'v:0',
-            '-show_entries',
-            'stream=codec_name,codec_tag_string,pix_fmt,color_range,color_space,color_transfer,color_primaries',
+            '-show_streams',
             '-of',
             'json',
-            output,
+            file,
           ])
+          return JSON.parse(stdout).streams[0] as Record<string, unknown>
+        }
+
+        for (const proxy of media.videoTranscodes) {
+          expect(proxy.key).toBeDefined()
+          const output = path.join(directory, `${proxy.codec}.mp4`)
+          await s3Service.downloadToFile(bucket, proxy.key!, output)
+          const stream = await probeVideoStream(output)
           const main10 = proxy.codec === 'hevc'
           /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
-          expect(JSON.parse(stdout).streams[0]).toMatchObject({
+          expect(stream).toMatchObject({
             codec_name: proxy.codec,
             codec_tag_string: main10 ? 'hvc1' : 'avc1',
             pix_fmt: main10 ? 'yuv420p10le' : 'yuv420p',
@@ -332,7 +371,13 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             color_space: main10 && hdr ? 'bt2020nc' : 'bt709',
           })
           /* eslint-enable @typescript-eslint/naming-convention */
-          if (!main10 && hdr) expect(JSON.parse(stdout).streams[0].color_range).toBe('tv')
+          if (!main10 && hdr) expect(stream.color_range).toBe('tv')
+          if (main10 && source === 'pq') {
+            const sideData = Array.isArray(stream.side_data_list)
+              ? (stream.side_data_list as Record<string, unknown>[])
+              : []
+            expect(readHdr10Metadata(sideData)).toEqual(expectedPqHdr10)
+          }
         }
 
         if (hls) {
@@ -341,6 +386,31 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             expected[0] === 'hevc' ? 'CODECS="hvc1.' : 'CODECS="avc1.',
           )
           if (source === 'hlg') expect(defaultPlaylist).toContain('VIDEO-RANGE=HLG')
+          if (source === 'pq' && expected[0] === 'hevc') {
+            expect(defaultPlaylist).toContain('VIDEO-RANGE=PQ')
+            const hlsBaseDir = path.posix.dirname(media.hls!.key)
+            const [initObj, segObj] = await Promise.all([
+              s3Service.getObject(bucket, path.posix.join(hlsBaseDir, '480p', 'init.mp4')),
+              s3Service.getObject(bucket, path.posix.join(hlsBaseDir, '480p', 'segment_000.m4s')),
+            ])
+            const hlsMediaFile = path.join(directory, 'hls-480p.mp4')
+            fs.writeFileSync(hlsMediaFile, Buffer.concat([initObj.buffer, segObj.buffer]))
+            const hlsStream = await probeVideoStream(hlsMediaFile)
+            /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
+            expect(hlsStream).toMatchObject({
+              codec_name: 'hevc',
+              codec_tag_string: 'hvc1',
+              pix_fmt: 'yuv420p10le',
+              color_primaries: 'bt2020',
+              color_transfer: 'smpte2084',
+              color_space: 'bt2020nc',
+            })
+            /* eslint-enable @typescript-eslint/naming-convention */
+            const hlsSideData = Array.isArray(hlsStream.side_data_list)
+              ? (hlsStream.side_data_list as Record<string, unknown>[])
+              : []
+            expect(readHdr10Metadata(hlsSideData)).toEqual(expectedPqHdr10)
+          }
           if (source === 'pq' && mode === 'h264_hevc') {
             const playlist = await assetService.getHlsMasterPlaylist({
               assetId: asset.id,
