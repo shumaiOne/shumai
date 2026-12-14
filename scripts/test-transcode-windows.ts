@@ -10,7 +10,7 @@ import { archiveName, parseCliTarget, sha256 } from './build-cli'
 // Run on each native Windows runner. Exercise the released archive and installer
 // without downloading system packages or changing the runner's user PATH.
 const run = promisify(execFile)
-const release = resolve('out/cli-release')
+const release = resolve('out/transcode-release')
 const target = parseCliTarget('windows-' + process.arch)
 const archive = archiveName(target, version, 'shumai-transcode')
 const root = await mkdtemp(join(tmpdir(), 'shumai transcode '))

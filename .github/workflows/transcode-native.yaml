@@ -1,0 +1,86 @@
+name: Native transcoder
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      source_ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Transcoder (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-22.04 }
+          - { target: linux-arm64, runner: ubuntu-22.04-arm }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: windows-x64, runner: windows-2022 }
+          - { target: windows-arm64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build transcoder archive and installers
+        run: bun run build:transcode --target ${{ matrix.target }}
+      - name: Test Windows installer and checksum rejection
+        if: runner.os == 'Windows'
+        run: bun scripts/test-transcode-windows.ts
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install PostgreSQL 18 with pgvector
+        shell: bash
+        run: |
+          args=()
+          # The database is a separate process. Windows ARM64 runs its x64 build.
+          if [[ "$RUNNER_OS" == Windows ]]; then args=(--platform win_amd64); fi
+          python -m pip install --target out/pg --no-deps --only-binary=:all: --require-hashes "${args[@]}" -r scripts/native-postgres.txt
+      - name: Install Unix worker and media tools from the staged release
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          version=$(bun -p "require('./package.json').version")
+          ln -s "$PWD/out/transcode-release" "$RUNNER_TEMP/v$version"
+          export SHUMAI_TRANSCODE_RELEASE_BASE_URL="file://$RUNNER_TEMP"
+          sh out/transcode-release/install-transcode.sh --no-service --install-dir "$RUNNER_TEMP/worker"
+          echo "NATIVE_WORKER=$RUNNER_TEMP/worker/shumai-transcode" >> "$GITHUB_ENV"
+      - name: Install Windows FFmpeg and FFprobe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest -Uri https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-full_build.zip -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '467CDE100A47ED4B03A897988AEB4A296890C1E2B2D2864204657D002BC5FB90') {
+            throw 'Unexpected FFmpeg archive digest'
+          }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP 'ffmpeg-8.0.1-full_build\bin' | Out-File -Append $env:GITHUB_PATH
+      - name: Compile web server messages
+        run: bun run i18n:compile
+      - name: Upload and verify image and video with the packaged worker
+        timeout-minutes: 10
+        run: bun run test:transcode-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transcode-${{ matrix.target }}
+          path: out/transcode-release/shumai-transcode-v*
+          if-no-files-found: error
+          retention-days: 7

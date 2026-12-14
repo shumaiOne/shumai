@@ -2,7 +2,14 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { version } from '../package.json'
-import { archiveName, packCliBinary, parseCliTarget, repoRoot, sha256 } from './build-cli'
+import {
+  assembleNativeRelease,
+  archiveName,
+  packCliBinary,
+  parseCliTarget,
+  repoRoot,
+  sha256,
+} from './build-cli'
 
 // Sharp resolves its addon dynamically. Preserve the layout referenced by its
 // rpaths (Windows ships DLLs alongside the addon in the same package).
@@ -65,7 +72,7 @@ if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       target: { type: 'string', default: host },
-      out: { type: 'string', default: 'out/cli-release' },
+      out: { type: 'string', default: 'out/transcode-release' },
     },
   })
   const target = parseCliTarget(values.target)
@@ -96,6 +103,7 @@ if (import.meta.main) {
     await chmod(binary, 0o755)
     await rm(join(out, archiveName(target, version, 'shumai-transcode')), { force: true })
     packCliBinary(stage, out, target, version, 'shumai-transcode')
+    await assembleNativeRelease(out, [target], 'transcode')
   } finally {
     await rm(stage, { recursive: true, force: true })
   }

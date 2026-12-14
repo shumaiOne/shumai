@@ -34,6 +34,7 @@
     "build:transcode": "bun scripts/build-transcode.ts",
     "build:cli": "bun scripts/build-cli.ts",
     "test:cli-release": "bun scripts/test-cli-release.ts",
+    "test:transcode-release": "bun --no-env-file scripts/test-transcode-release.ts",
     "prepublishOnly": "bun run build-npm && bun run lint && bun run typecheck",
     "publish": "bun run prepublishOnly && bun run scripts/publish.ts",
     "publish:dry": "bun run prepublishOnly && bun run scripts/publish.ts --dry-run",

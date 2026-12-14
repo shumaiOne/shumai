@@ -1,4 +1,4 @@
-name: Native releases
+name: Native CLI
 
 on:
   pull_request:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   native:
-    name: CLI and transcoder (${{ matrix.target }})
+    name: CLI (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -41,26 +41,9 @@ jobs:
         run: bun run build:cli --target ${{ matrix.target }}
       - name: Test installed binary and file transfers
         run: bun run test:cli-release
-      - name: Build native transcoder
-        run: bun run build:transcode --target ${{ matrix.target }}
-      - name: Check packaged Unix worker outside the workspace
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          archive=$(realpath out/cli-release/shumai-transcode-v*)
-          cd "$(mktemp -d)"
-          tar xzf "$archive"
-          ./shumai-transcode --check
-      - name: Test Windows transcoder installation and checksum rejection
-        if: runner.os == 'Windows'
-        run: |
-          bun run build:cli --assemble --target ${{ matrix.target }}
-          bun scripts/test-transcode-windows.ts
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
-          path: |
-            out/cli-release/shumai-cli-v*
-            out/cli-release/shumai-transcode-v*
+          path: out/cli-release/shumai-cli-v*
           if-no-files-found: error
           retention-days: 7

@@ -65,23 +65,23 @@ export function packCliBinary(
   return archive
 }
 
-export async function assembleCliRelease(
+export async function assembleNativeRelease(
   outdir: string,
   targets = cliTargetNames,
-  includeWorker = false,
+  kind: 'cli' | 'transcode' | 'all' = 'cli',
 ) {
   validateCliVersion(version)
   if (cliVersion !== version) throw new Error('Root and CLI package versions must match')
-  const installers = ['install.sh', 'install.ps1']
-  if (includeWorker) installers.push('install-transcode.sh', 'install-transcode.ps1')
+  const installers = kind === 'transcode' ? [] : ['install.sh', 'install.ps1']
+  if (kind !== 'cli') installers.push('install-transcode.sh', 'install-transcode.ps1')
   for (const name of installers) {
     const template = await readFile(join(repoRoot, 'scripts', name), 'utf8')
     await writeFile(join(outdir, name), template.replaceAll('__SHUMAI_CLI_VERSION__', version))
   }
   const names = [
-    ...targets.map((target) => archiveName(target)),
+    ...(kind === 'transcode' ? [] : targets.map((target) => archiveName(target))),
     ...installers,
-    ...(includeWorker
+    ...(kind !== 'cli'
       ? targets.map((target) => archiveName(target, version, 'shumai-transcode'))
       : []),
   ].sort()
@@ -124,7 +124,7 @@ export async function buildCliRelease(outdir: string, targets = cliTargetNames) 
       packCliBinary(staging, outdir, target)
       console.log(`Built ${archive}`)
     }
-    await assembleCliRelease(outdir, targets)
+    await assembleNativeRelease(outdir, targets)
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
@@ -140,6 +140,6 @@ if (import.meta.main) {
   })
   const targets = values.target ? [parseCliTarget(values.target)] : cliTargetNames
   const outdir = resolve(values.out)
-  if (values.assemble) await assembleCliRelease(outdir, targets, true)
+  if (values.assemble) await assembleNativeRelease(outdir, targets, 'all')
   else await buildCliRelease(outdir, targets)
 }

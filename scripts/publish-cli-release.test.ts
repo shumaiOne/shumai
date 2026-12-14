@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { archiveName, assembleCliRelease, cliTargetNames, sha256 } from './build-cli'
+import { archiveName, assembleNativeRelease, cliTargetNames, sha256 } from './build-cli'
 import {
   cliReleaseFiles,
   parseChecksums,
@@ -56,7 +56,7 @@ describe('CLI release publication', () => {
       await writeFile(join(directory, archiveName(target, version, 'shumai-transcode')), target)
     for (const target of cliTargetNames)
       await writeFile(join(directory, archiveName(target)), target)
-    await assembleCliRelease(directory, cliTargetNames, true)
+    await assembleNativeRelease(directory, cliTargetNames, 'all')
     manifest = await readFile(join(directory, 'checksums.txt'), 'utf8')
     assets = await Promise.all(
       cliReleaseFiles().map(async (name) => ({
@@ -96,7 +96,7 @@ describe('CLI release publication', () => {
   it('validates published artifacts without replacing them, even when a rebuild differs', async () => {
     draft = false
     await writeFile(join(directory, archiveName('linux-x64')), 'different archive timestamp')
-    await assembleCliRelease(directory, cliTargetNames, true)
+    await assembleNativeRelease(directory, cliTargetNames, 'all')
     await publishCliRelease('stage', context(), run)
     await publishCliRelease('publish', context(), run)
     expect(
