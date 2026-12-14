@@ -74,6 +74,8 @@ export async function sleep(ms: number): Promise<void> {
 export interface StepOptions {
   name?: string
   runOnCancel?: boolean
+  timeoutMs?: number
+  retryOnTimeout?: boolean
 }
 
 /**
@@ -102,8 +104,10 @@ export function defineStep<TArgs extends unknown[], TRet>(
             intervalSeconds: process.env.NODE_ENV === 'test' ? 1 : 10,
             backoffRate: 2,
             // eslint-disable-next-line @typescript-eslint/naming-convention -- DBOS StepOptions property name
-            timeoutMS: 120 * 60 * 1000,
-            shouldRetry: (err) => !isNonRetryableError(err),
+            timeoutMS: options?.timeoutMs ?? 120 * 60 * 1000,
+            shouldRetry: (err) =>
+              !isNonRetryableError(err) &&
+              !(options?.retryOnTimeout === false && err instanceof DBOSError.DBOSStepTimeoutError),
           })
         } catch (stepErr) {
           if (runOnCancel && isDbosWorkflowCancelledError(stepErr)) {
@@ -196,8 +200,11 @@ export function runInLocalTaskContext<T>(context: LocalTaskContext, fn: () => T)
 }
 
 export function getLocalTaskAbortSignal(taskId?: string): AbortSignal | undefined {
-  if (DBOS.stepStatus?.cancelSignal) {
-    return DBOS.stepStatus.cancelSignal
+  const step = DBOS.stepStatus
+  if (step) {
+    return step.timeoutSignal
+      ? AbortSignal.any([step.cancelSignal, step.timeoutSignal])
+      : step.cancelSignal
   }
   if (taskId) {
     const controller = localTaskAbortControllers.get(taskId)

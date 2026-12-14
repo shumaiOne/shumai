@@ -1,3 +1,4 @@
+import { encodeOptions, logEncode, reusableHls } from './encoding'
 import { AssetStatus, prisma, WorkflowTaskType, WorkflowTaskStatus } from '@shumai/db'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import {
@@ -350,6 +351,7 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
 })
 
 export interface VideoActivityParams {
+  assetId?: string
   taskId?: string
   assetKey: string
   filePath: string
@@ -371,7 +373,7 @@ export interface VideoActivityParams {
   audioStreamIndex?: number
 }
 
-export const transcodeVideoActivity = defineStep(async function transcodeVideoActivity(
+const encodeVideo = async function transcodeVideoActivity(
   params: VideoActivityParams,
 ): Promise<PrismaJson.VideoTranscode> {
   const bucket = process.env.S3_BUCKET || 'shumai'
@@ -416,6 +418,8 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
       }
     }
 
+    signal?.throwIfAborted()
+    logEncode(params)
     await transcodeService.transcodeVideo({
       inputFile: params.filePath,
       outputFile,
@@ -441,10 +445,12 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
       audioStreamIndex: params.audioStreamIndex,
     })
 
+    signal?.throwIfAborted()
     const encoded = isHevc ? await transcodeService.inspectMp4Proxy(outputFile) : undefined
     const stat = fs.statSync(outputFile)
     const stream = Bun.file(outputFile).stream()
     await ensureAssetNotPurging(params.assetKey)
+    signal?.throwIfAborted()
     await s3Service.putObject(bucket, key, stream, stat.size, 'video/mp4')
 
     return { ...params.videoSpec, key, ...encoded }
@@ -486,9 +492,18 @@ export const transcodeVideoActivity = defineStep(async function transcodeVideoAc
   } finally {
     if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile)
   }
+}
+
+// Preserve the original inferred step name when replaying pre-patch workflows.
+export const legacyVideoActivity = defineStep(encodeVideo, encodeOptions)
+export const transcodeVideoActivity = defineStep(encodeVideo, {
+  ...encodeOptions,
+  name: 'transcodeVideoActivity',
 })
 
 export interface HlsActivityParams {
+  assetId?: string
+  previous?: PrismaJson.HlsInfo
   taskId: string
   assetKey: string
   filePath: string
@@ -514,7 +529,7 @@ export interface HlsActivityParams {
   audioStreamIndex?: number
 }
 
-export const transcodeHlsActivity = defineStep(async function transcodeHlsActivity(
+const encodeHls = async function transcodeHlsActivity(
   params: HlsActivityParams,
 ): Promise<PrismaJson.HlsInfo> {
   const bucket = process.env.S3_BUCKET || 'shumai'
@@ -533,6 +548,10 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
     })
   }
 
+  const cached = await reusableHls(bucket, masterKey, params)
+  signal?.throwIfAborted()
+  if (cached) return cached
+  logEncode(params)
   await ensureLocalMediaFile(params.assetKey, params.filePath)
   const hlsTmpDir = path.join(path.dirname(params.filePath), `hls-${ulid()}`)
 
@@ -588,6 +607,7 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
         audioStreamIndex: params.audioStreamIndex,
       })
 
+      signal?.throwIfAborted()
       const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'init.mp4'))
       renditionSpecs.push({
         resolution: ladder,
@@ -611,6 +631,7 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
       await ensureAssetNotPurging(params.assetKey)
       const files = fs.readdirSync(ladderDir)
       for (const file of files) {
+        signal?.throwIfAborted()
         const localFilePath = path.join(ladderDir, file)
         const stat = fs.statSync(localFilePath)
         const s3Key = path.posix.join(hlsDirKey, ladder, file)
@@ -631,6 +652,7 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
     const masterContent = buildHlsMasterPlaylist(renditionSpecs)
     const masterBuffer = Buffer.from(masterContent, 'utf-8')
     await ensureAssetNotPurging(params.assetKey)
+    signal?.throwIfAborted()
     await s3Service.putObject(
       bucket,
       masterKey,
@@ -688,6 +710,13 @@ export const transcodeHlsActivity = defineStep(async function transcodeHlsActivi
       }
     }
   }
+}
+
+// Preserve the original inferred step name when replaying pre-patch workflows.
+export const legacyHlsActivity = defineStep(encodeHls, encodeOptions)
+export const transcodeHlsActivity = defineStep(encodeHls, {
+  ...encodeOptions,
+  name: 'transcodeHlsActivity',
 })
 
 export interface AudioActivityParams {

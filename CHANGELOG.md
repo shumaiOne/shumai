@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **video**: Long video encodes now have six hours by default. Timed-out encodes stop, and completed review copies stay playable if a later copy fails.
+
 ### Changed
 
 ## [0.7.4] - 2026-12-12

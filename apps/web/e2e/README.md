@@ -122,6 +122,7 @@ apps/web/e2e/
 | Create a comment on a binary file | `tests/file/binary-comment.spec.ts` |
 | Upload a txt file, wait for transcode, and create a comment with draw | `tests/file/txt-draw-comment.spec.ts` |
 | Upload an image file, wait for transcode, and create a comment with draw | `tests/file/image-draw-comment.spec.ts` |
+| Play a completed video review copy after a later encode fails | `tests/file/video-draw-comment.spec.ts` |
 | Upload a video file, wait for transcode, and create a comment with draw at a non-zero timestamp | `tests/file/video-draw-comment.spec.ts` |
 | Open a clustered video comment outside the first page, see its markup, and remember timecode sorting | `tests/file/video-draw-comment.spec.ts` |
 | Read and search saved video transcripts, switch to Traditional Chinese, resize the desktop panel, jump to a segment, pause and resume playback following through manual scrolling and sync, and check mobile and version-stack behavior | `tests/file/view-transcript.spec.ts` |

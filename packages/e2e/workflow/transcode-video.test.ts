@@ -2,7 +2,13 @@ import { assert } from 'vitest'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus, AssetType } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
-import { workflowService, TaskQueueTranscode } from '@shumai/workflow-core'
+import {
+  DBOS,
+  defineStep,
+  getLocalTaskAbortSignal,
+  workflowService,
+  TaskQueueTranscode,
+} from '@shumai/workflow-core'
 import { initTranscodeWorkflows } from '@shumai/transcode'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { assetService } from '@shumai/core/src/asset/asset'
@@ -14,6 +20,36 @@ import { execFile } from 'child_process'
 import { promisify } from 'util'
 
 const execFileAsync = promisify(execFile)
+
+// Use a real child and DBOS timer with a short deadline. The input is paced so
+// even a fast encoder cannot finish before the deadline.
+const children: ReturnType<typeof execFile>[] = []
+const timedEncode = defineStep(
+  async () => {
+    const operation = execFileAsync(
+      'ffmpeg',
+      [
+        '-loglevel',
+        'error',
+        '-re',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=s=64x64:r=10:d=10',
+        '-f',
+        'null',
+        '-',
+      ],
+      { signal: getLocalTaskAbortSignal(), killSignal: 'SIGKILL' },
+    )
+    children.push(operation.child)
+    await operation
+  },
+  { name: 'timedEncode', timeoutMs: 500, retryOnTimeout: false },
+)
+const timeoutWorkflow = DBOS.registerWorkflow(async () => timedEncode(), {
+  name: 'testVideoTimeout',
+})
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url))
 const fixturesDir = path.resolve(currentDir, '../fixtures')
@@ -76,6 +112,18 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
       await s3Service.deletePrefix('shumai-e2e-test-bucket-transcode', '')
     } catch (err) {
       console.error('Failed to clean up E2E storage folder:', err)
+    }
+  })
+
+  it('terminates FFmpeg on the first DBOS timeout without retrying', async () => {
+    try {
+      await expect(timeoutWorkflow()).rejects.toThrow(/timed out/)
+      expect(children).toHaveLength(1)
+      await expect.poll(() => children[0].signalCode).toBe('SIGKILL')
+    } finally {
+      for (const child of children.splice(0)) {
+        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+      }
     }
   })
 
@@ -164,20 +212,88 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             storageKeyId: storageKey.id,
           },
         })
-        const task = await prisma.workflowTask.create({
-          data: {
-            type: 'transcode_video',
-            status: 'pending',
-            assetId: asset.id,
-            projectId: project.id,
-            teamId: team.id,
-            payload: {
+        const createTask = () =>
+          prisma.workflowTask.create({
+            data: {
+              type: 'transcode_video',
+              status: 'pending',
+              assetId: asset.id,
               projectId: project.id,
-              transcode: { videoProxyMode: mode, hlsEnabled: hls, hlsResolutions: ['480p'] },
+              teamId: team.id,
+              payload: {
+                projectId: project.id,
+                transcode: { videoProxyMode: mode, hlsEnabled: hls, hlsResolutions: ['480p'] },
+              },
             },
-          },
-        })
-        expect((await workflowService.executeWait(task, 45000)).status).toBe('completed')
+          })
+        let completedKey: string | undefined
+        let completedTag: string | undefined
+        if (source === 'sdr10') {
+          // A corrupt HEVC object forces a real ffprobe failure after H.264 succeeds.
+          const broken = key.replace('source.mp4', 'source-480p-hevc.mp4')
+          await s3Service.putObject(bucket, broken, Buffer.from('bad'), 3, 'video/mp4')
+          const first = await createTask()
+          await expect(workflowService.executeWait(first, 45000)).rejects.toThrow(
+            /ffprobe|transcoding failed/i,
+          )
+          const failed = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
+          expect(failed.status).toBe('failed')
+          expect(failed.media?.videoTranscodes.map((item) => item.codec)).toEqual(['h264'])
+          completedKey = failed.media?.videoTranscodes[0].key
+          assert(completedKey)
+          completedTag = (await s3Service.headObject(bucket, completedKey)).eTag
+          const info = await s3Service.getObject(
+            bucket,
+            path.posix.join(path.posix.dirname(key), 'info.json'),
+          )
+          expect(JSON.parse(info.buffer.toString()).videoTranscodes).toEqual(
+            failed.media?.videoTranscodes,
+          )
+          await s3Service.deleteObject(bucket, broken)
+
+          // Replay from the failed encode with the original workflow ID and checkpoints.
+          await expect
+            .poll(async () => (await DBOS.getWorkflowStatus(first.id))?.status)
+            .toBe('ERROR')
+          const steps = await DBOS.listWorkflowSteps(first.id)
+          const encode = steps?.find((step) => step.name === 'transcodeVideoActivity' && step.error)
+          assert(encode)
+          const saved = steps?.findLast(
+            (step) =>
+              step.name === 'updateAssetMediaActivity' && step.functionID < encode.functionID,
+          )
+          assert(saved?.completedAtEpochMs)
+          const replay = await DBOS.rewindWorkflow(first.id, {
+            startStep: encode.functionID,
+            queueName: TaskQueueTranscode,
+          })
+          await replay.getResult()
+          const replayed = await DBOS.listWorkflowSteps(first.id)
+          expect(
+            replayed?.find((step) => step.functionID === saved.functionID)?.completedAtEpochMs,
+          ).toBe(saved.completedAtEpochMs)
+          const recovered = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
+          expect(recovered.media?.videoTranscodes.map((item) => item.codec)).toEqual(expected)
+          expect(recovered.status).toBe('processed')
+        }
+        expect((await workflowService.executeWait(await createTask(), 45000)).status).toBe(
+          'completed',
+        )
+        if (completedKey)
+          expect((await s3Service.headObject(bucket, completedKey)).eTag).toBe(completedTag)
+        if (source === 'sdr8') {
+          const segment = path.posix.join(path.posix.dirname(key), 'hls/480p/segment_000.m4s')
+          const tag = (await s3Service.headObject(bucket, segment)).eTag
+          expect((await workflowService.executeWait(await createTask(), 45000)).status).toBe(
+            'completed',
+          )
+          expect((await s3Service.headObject(bucket, segment)).eTag).toBe(tag)
+          await s3Service.deleteObject(bucket, segment)
+          expect((await workflowService.executeWait(await createTask(), 45000)).status).toBe(
+            'completed',
+          )
+          expect((await s3Service.headObject(bucket, segment)).size).toBeGreaterThan(0)
+        }
         const media = (await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })).media!
         expect(media.videoTranscodes.map(({ codec }) => codec)).toEqual(expected)
         expect(media.videoPreview?.codec).toBe(expected[0])

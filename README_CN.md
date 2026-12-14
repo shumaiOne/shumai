@@ -181,6 +181,8 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
 
 默认情况下，Docker Compose 部署会按顺序逐个处理视频转码任务。这是出于系统设计考虑，因为视频转码属于计算密集型任务，容易耗尽可用的 CPU 或 GPU 资源。
 
+每个 MP4 副本和每种编码格式的 HLS 任务（包含所有分辨率）的默认时限均为 6 小时。如需更长时间，请在应用和各个转码工作进程的环境中设置 `TRANSCODE_TIMEOUT_HOURS` 并重启。例如，`TRANSCODE_TIMEOUT_HOURS=12` 表示 12 小时。转码超时后会停止，不会自动重试。已完成的副本仍可播放。
+
 但在批量上传（例如一次性上传 100+ 个视频）或处理需要耗费数小时的大型原始视频素材时，长时间的转码任务可能会阻塞后续文件的处理。此时，你可以通过增加额外的机器来横向扩展转码吞吐量。每台机器依然按顺序执行任务，但增加 worker 实例能够显著提升整体的并行处理能力。
 
 Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云镜像源）：

@@ -2633,7 +2633,7 @@ describe('TranscodeService', () => {
       expect(child_process.execFile).toHaveBeenCalledWith(
         'ffmpeg',
         expect.any(Array),
-        { signal: controller.signal },
+        { signal: controller.signal, killSignal: 'SIGKILL' },
         expect.any(Function),
       )
     })

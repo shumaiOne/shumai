@@ -1560,7 +1560,7 @@ export class TranscodeService {
 
     if (!options.stallWatchPath) {
       if (options.signal) {
-        await execFileAsync('ffmpeg', ffmpegArgs, { signal: options.signal })
+        await execFileAsync('ffmpeg', ffmpegArgs, { signal: options.signal, killSignal: 'SIGKILL' })
       } else {
         await execFileAsync('ffmpeg', ffmpegArgs)
       }

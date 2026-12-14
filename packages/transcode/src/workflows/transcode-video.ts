@@ -1,10 +1,12 @@
 import type { WorkflowTask } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
-import { updateAssetStatusActivity } from '@shumai/workflow-core'
+import { DBOS, updateAssetStatusActivity } from '@shumai/workflow-core'
 import { getHdrProxyRange, getVideoProxyCodecs } from '@shumai/core/src/transcode/video-proxy'
 import {
   downloadMediaToTmpActivity,
   getMediaInfoActivity,
+  legacyVideoActivity,
+  legacyHlsActivity,
   transcodeVideoActivity,
   transcodeHlsActivity,
   transcodeAudioActivity,
@@ -52,6 +54,32 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
     }
 
     const isVideo = mediaInfo.proxyType === 'video'
+    // Keep the original step order and names for jobs already checkpointed before this change.
+    const incremental =
+      isVideo && (!DBOS.isInWorkflow() || (await DBOS.patch('incremental-video-proxies')))
+    const previous = incremental && asset.media?.original?.key === key ? asset.media : undefined
+
+    // A fresh retry rebuilds the final manifest. Until it finishes, retain previously
+    // playable copies for this same source, replacing each by its storage key.
+    const saveProgress = async () => {
+      const current = new Set(mediaInfo.videoTranscodes.map((item) => item.key))
+      const remaining =
+        previous?.videoTranscodes.filter((item) => item.key && !current.has(item.key)) ?? []
+      const progress = {
+        ...mediaInfo,
+        videoTranscodes: [...mediaInfo.videoTranscodes, ...remaining],
+      }
+      if (previous?.videoPreview?.key && !progress.videoPreview?.key)
+        progress.videoPreview = previous.videoPreview
+      if (previous?.isHls && previous.hls && !progress.isHls) {
+        progress.isHls = true
+        progress.hls = previous.hls
+      }
+      if (previous?.hevcHls && progress.hls?.codec !== 'hevc' && !progress.hevcHls) {
+        progress.hevcHls = previous.hevcHls
+      }
+      await updateAssetMediaActivity({ assetId: asset.id, mediaInfo: progress })
+    }
 
     if (spec.poster && isVideo) {
       const lastSlashIndex = key.lastIndexOf('/')
@@ -69,10 +97,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         streamIndex: mediaInfo.metadata?.videoStreamIndex,
       })
       mediaInfo.poster = posterResult.poster
-      await updateAssetMediaActivity({
-        assetId: asset.id,
-        mediaInfo,
-      })
+      await saveProgress()
     }
 
     const download = await downloadMediaToTmpActivity({
@@ -112,19 +137,19 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         mediaInfo.poster = spriteResult.poster
       }
 
-      await updateAssetMediaActivity({
-        assetId: asset.id,
-        mediaInfo,
-      })
+      await saveProgress()
     }
 
     const metadata = mediaInfo.metadata
 
     if (isVideo && metadata) {
+      const encodeHls = incremental ? transcodeHlsActivity : legacyHlsActivity
+      const encodeVideo = incremental ? transcodeVideoActivity : legacyVideoActivity
       const codecs = getVideoProxyCodecs(spec.videoProxyMode, metadata)
       const hdrRange = getHdrProxyRange(metadata.hdrType)
       const sourceOptions = {
         taskId: task.id,
+        assetId: asset.id,
         assetKey: key,
         filePath,
         duration: metadata.duration,
@@ -168,7 +193,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
             videoRange: codec === 'hevc' ? (hdrRange ?? 'sdr') : toneMapToSdr ? 'sdr' : undefined,
             masteringDisplay: codec === 'hevc' && Boolean(metadata.hdr10Metadata?.masterDisplay),
           }
-          const videoTranscode = await transcodeVideoActivity({
+          const videoTranscode = await encodeVideo({
             ...sourceOptions,
             videoSpec,
             toneMapToSdr,
@@ -178,6 +203,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           } else {
             mediaInfo.videoTranscodes.push(videoTranscode)
           }
+          if (incremental) await saveProgress()
         }
       }
 
@@ -190,7 +216,10 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         if (hlsLadders.length > 0) {
           for (const codec of codecs) {
             const toneMapToSdr = codec === 'h264' && Boolean(hdrRange)
-            const hlsResult = await transcodeHlsActivity({
+            const hlsResult = await encodeHls({
+              previous: [previous?.hls, previous?.hevcHls].find(
+                (item) => item && (item.codec ?? 'h264') === codec,
+              ),
               ...sourceOptions,
               ladders: hlsLadders,
               originalWidth: metadata.originalWidth,
@@ -204,8 +233,9 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
             } else {
               mediaInfo.hls = hlsResult
             }
+            mediaInfo.isHls = true
+            if (incremental) await saveProgress()
           }
-          mediaInfo.isHls = true
         }
       }
     }
