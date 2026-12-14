@@ -265,11 +265,11 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
 在 Docker 中运行 Web 服务和带 pgvector 的 PostgreSQL，在 Mac 上运行转码程序，使用 Apple VideoToolbox 硬件加速。支持 Intel 和 Apple 芯片。请先安装 Docker Compose 和 Homebrew。安装脚本会通过 Homebrew 补齐 FFmpeg、ImageMagick、Poppler、LibRaw 和 ExifTool。
 
-首次部署时使用新目录。如需阿里云镜像，请将下载地址中的文件名替换为 [docker-compose-aliyun.macos.yaml](docker-compose/local/docker-compose-aliyun.macos.yaml)。
+首次部署时使用新目录。
 
 ```sh
 mkdir shumai && cd shumai
-curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.macos.yaml -o docker-compose.yaml
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.macos.yaml -o docker-compose.yaml
 (
   set -eC
   umask 077

@@ -235,7 +235,7 @@ To set up Shumai locally for development:
 
 Run the web server and PostgreSQL with pgvector in Docker. A local worker uses Apple VideoToolbox on supported Intel and Apple silicon Macs. Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
 
-Start in a new directory. For Aliyun images, substitute [docker-compose-aliyun.macos.yaml](docker-compose/local/docker-compose-aliyun.macos.yaml) in the download URL.
+Start in a new directory.
 
 ```sh
 mkdir shumai && cd shumai
