@@ -88,9 +88,13 @@ describe('transcodeVideoWorkflow', () => {
     })
   })
 
-  it.each([false, true])(
-    'keeps H.264 playable on HEVC failure (fresh retry: %s)',
-    async (retry) => {
+  it.each([
+    { failure: 'HEVC', retry: false },
+    { failure: 'HEVC', retry: true },
+    { failure: 'HLS', retry: true },
+  ])(
+    'keeps H.264 playable on $failure failure (fresh retry: $retry)',
+    async ({ retry, failure }) => {
       const key = 'files/a/source.mp4'
       const avc = {
         key: 'files/a/source-1080p.mp4',
@@ -103,6 +107,9 @@ describe('transcodeVideoWorkflow', () => {
         proxyType: 'video',
         original: { key, filesizeInBytes: 0, codec: '' },
         videoTranscodes: [avc],
+        isHls: true,
+        hls: { key: 'files/a/hls/master.m3u8', resolutions: [avc] },
+        hevcHls: { key: 'files/a/hls/hevc/master.m3u8', codec: 'hevc', resolutions: [] },
       })
       mockActivities.getAssetActivity.mockResolvedValue({
         id: 'a',
@@ -120,6 +127,8 @@ describe('transcodeVideoWorkflow', () => {
         if (videoSpec.codec === 'hevc') throw new Error('HEVC timeout')
         return videoSpec.resolution === '180p' ? { ...videoSpec, key: 'preview.mp4' } : avc
       })
+      if (failure === 'HLS')
+        mockActivities.transcodeHlsActivity.mockRejectedValueOnce(new Error('HLS timeout'))
       const writes: PrismaJson.MediaInfo[] = []
       mockActivities.updateAssetMediaActivity.mockImplementation(async ({ mediaInfo }) => {
         writes.push(structuredClone(mediaInfo))
@@ -131,7 +140,14 @@ describe('transcodeVideoWorkflow', () => {
         status: 'pending',
         sessionId: null,
         output: null,
-        payload: { projectId: 'p', transcode: { poster: true, videoProxyMode: 'h264_hevc' } },
+        payload: {
+          projectId: 'p',
+          transcode: {
+            poster: true,
+            hlsEnabled: true,
+            videoProxyMode: failure === 'HLS' ? 'h264' : 'h264_hevc',
+          },
+        },
         createdAt: new Date(),
         updatedAt: new Date(),
         heartbeat: null,
@@ -142,11 +158,16 @@ describe('transcodeVideoWorkflow', () => {
         inputTokens: 0,
         outputTokens: 0,
       }
-      await expect(transcodeVideoWorkflow(task)).rejects.toThrow('HEVC timeout')
+      await expect(transcodeVideoWorkflow(task)).rejects.toThrow(failure + ' timeout')
       mockActivities.updateAssetMediaActivity.mockReset()
       expect(writes.at(-1)?.videoTranscodes).toEqual([avc])
       expect(writes.at(-1)?.videoPreview?.key).toBe('preview.mp4')
       expect(writes[0].videoTranscodes).toEqual(retry ? [avc] : [])
+      for (const write of writes) {
+        expect(write.isHls).toBeFalsy()
+        expect(write.hls).toBeUndefined()
+        expect(write.hevcHls).toBeUndefined()
+      }
       expect(mockActivities.updateAssetStatusActivity).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'failed' }),
       )

@@ -1,12 +1,10 @@
 import type { WorkflowTask } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
-import { DBOS, updateAssetStatusActivity } from '@shumai/workflow-core'
+import { updateAssetStatusActivity } from '@shumai/workflow-core'
 import { getHdrProxyRange, getVideoProxyCodecs } from '@shumai/core/src/transcode/video-proxy'
 import {
   downloadMediaToTmpActivity,
   getMediaInfoActivity,
-  legacyVideoActivity,
-  legacyHlsActivity,
   transcodeVideoActivity,
   transcodeHlsActivity,
   transcodeAudioActivity,
@@ -54,13 +52,10 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
     }
 
     const isVideo = mediaInfo.proxyType === 'video'
-    // Keep the original step order and names for jobs already checkpointed before this change.
-    const incremental =
-      isVideo && (!DBOS.isInWorkflow() || (await DBOS.patch('incremental-video-proxies')))
-    const previous = incremental && asset.media?.original?.key === key ? asset.media : undefined
+    const previous = isVideo && asset.media?.original?.key === key ? asset.media : undefined
 
-    // A fresh retry rebuilds the final manifest. Until it finishes, retain previously
-    // playable copies for this same source, replacing each by its storage key.
+    // Retain same-source MP4 copies during retries. The player prefers HLS, so
+    // publish a playlist only after the HLS activity verifies or rebuilds it.
     const saveProgress = async () => {
       const current = new Set(mediaInfo.videoTranscodes.map((item) => item.key))
       const remaining =
@@ -71,13 +66,6 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
       }
       if (previous?.videoPreview?.key && !progress.videoPreview?.key)
         progress.videoPreview = previous.videoPreview
-      if (previous?.isHls && previous.hls && !progress.isHls) {
-        progress.isHls = true
-        progress.hls = previous.hls
-      }
-      if (previous?.hevcHls && progress.hls?.codec !== 'hevc' && !progress.hevcHls) {
-        progress.hevcHls = previous.hevcHls
-      }
       await updateAssetMediaActivity({ assetId: asset.id, mediaInfo: progress })
     }
 
@@ -143,8 +131,6 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
     const metadata = mediaInfo.metadata
 
     if (isVideo && metadata) {
-      const encodeHls = incremental ? transcodeHlsActivity : legacyHlsActivity
-      const encodeVideo = incremental ? transcodeVideoActivity : legacyVideoActivity
       const codecs = getVideoProxyCodecs(spec.videoProxyMode, metadata)
       const hdrRange = getHdrProxyRange(metadata.hdrType)
       const sourceOptions = {
@@ -193,7 +179,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
             videoRange: codec === 'hevc' ? (hdrRange ?? 'sdr') : toneMapToSdr ? 'sdr' : undefined,
             masteringDisplay: codec === 'hevc' && Boolean(metadata.hdr10Metadata?.masterDisplay),
           }
-          const videoTranscode = await encodeVideo({
+          const videoTranscode = await transcodeVideoActivity({
             ...sourceOptions,
             videoSpec,
             toneMapToSdr,
@@ -203,7 +189,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           } else {
             mediaInfo.videoTranscodes.push(videoTranscode)
           }
-          if (incremental) await saveProgress()
+          await saveProgress()
         }
       }
 
@@ -216,7 +202,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         if (hlsLadders.length > 0) {
           for (const codec of codecs) {
             const toneMapToSdr = codec === 'h264' && Boolean(hdrRange)
-            const hlsResult = await encodeHls({
+            const hlsResult = await transcodeHlsActivity({
               previous: [previous?.hls, previous?.hevcHls].find(
                 (item) => item && (item.codec ?? 'h264') === codec,
               ),
@@ -234,7 +220,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
               mediaInfo.hls = hlsResult
             }
             mediaInfo.isHls = true
-            if (incremental) await saveProgress()
+            await saveProgress()
           }
         }
       }

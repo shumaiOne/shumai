@@ -373,9 +373,7 @@ export interface VideoActivityParams {
   audioStreamIndex?: number
 }
 
-const encodeVideo = async function transcodeVideoActivity(
-  params: VideoActivityParams,
-): Promise<PrismaJson.VideoTranscode> {
+async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.VideoTranscode> {
   const bucket = process.env.S3_BUCKET || 'shumai'
   const stem = stemFromKey(params.assetKey)
   const res = params.videoSpec.resolution || `${params.videoSpec.height}p`
@@ -494,8 +492,6 @@ const encodeVideo = async function transcodeVideoActivity(
   }
 }
 
-// Preserve the original inferred step name when replaying pre-patch workflows.
-export const legacyVideoActivity = defineStep(encodeVideo, encodeOptions)
 export const transcodeVideoActivity = defineStep(encodeVideo, {
   ...encodeOptions,
   name: 'transcodeVideoActivity',
@@ -529,9 +525,7 @@ export interface HlsActivityParams {
   audioStreamIndex?: number
 }
 
-const encodeHls = async function transcodeHlsActivity(
-  params: HlsActivityParams,
-): Promise<PrismaJson.HlsInfo> {
+async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo> {
   const bucket = process.env.S3_BUCKET || 'shumai'
   const assetDir = path.posix.dirname(params.assetKey)
   const isHevc = params.codec === 'hevc'
@@ -712,8 +706,6 @@ const encodeHls = async function transcodeHlsActivity(
   }
 }
 
-// Preserve the original inferred step name when replaying pre-patch workflows.
-export const legacyHlsActivity = defineStep(encodeHls, encodeOptions)
 export const transcodeHlsActivity = defineStep(encodeHls, {
   ...encodeOptions,
   name: 'transcodeHlsActivity',

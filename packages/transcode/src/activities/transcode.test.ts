@@ -818,6 +818,29 @@ describe('Transcode Activities', () => {
     expect(putObjectSpy).not.toHaveBeenCalled()
   })
 
+  it('reuses an existing H.264 copy without encoding or uploading it again', async () => {
+    const key = 'files/source-720p.mp4'
+    vi.mocked(s3Service.headObject).mockResolvedValueOnce({
+      key,
+      size: 2048,
+      contentType: 'video/mp4',
+      lastModified: new Date(),
+      eTag: 'cached',
+    })
+    const videoSpec = { resolution: '720p', width: 1280, height: 720, codec: 'h264' as const }
+    const result = await transcodeVideoActivity({
+      assetKey: 'files/source.mp4',
+      filePath: '/tmp/source.mp4',
+      videoSpec,
+      duration: 10,
+      originalFps: 30,
+    })
+    expect(s3Service.headObject).toHaveBeenCalledWith(expect.any(String), key)
+    expect(result).toEqual({ ...videoSpec, key })
+    expect(transcodeService.transcodeVideo).not.toHaveBeenCalled()
+    expect(s3Service.putObject).not.toHaveBeenCalled()
+  })
+
   it('should call transcodeService.transcodeVideo', async () => {
     vi.mocked(s3Service.headObject).mockRejectedValue(new Error('Not found'))
 

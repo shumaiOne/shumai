@@ -190,6 +190,8 @@ test('plays a completed review copy after a later encode fails', async ({ file, 
   await page.goto(`/projects/${projectId}/files/${fileId}`)
   const video = page.locator('video').first()
   await expect(video).toBeVisible()
+  await page.reload()
+  await expect(video).toBeVisible()
   await video.evaluate(async (element: HTMLVideoElement) => {
     element.muted = true
     await element.play()

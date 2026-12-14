@@ -289,7 +289,6 @@ export class DbosExecutor extends EventEmitter {
         name: 'shumai',
         systemDatabaseUrl: getDbosDatabaseUrl(),
         systemDatabasePoolSize: isTest ? 5 : undefined,
-        enablePatching: true,
         applicationVersion: process.env.SHUMAI_VERSION || '1.0.0',
         // eslint-disable-next-line @typescript-eslint/naming-convention -- DBOS config property name
         executorID: this.getDefaultExecutorId(),

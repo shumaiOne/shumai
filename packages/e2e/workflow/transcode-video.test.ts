@@ -212,7 +212,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             storageKeyId: storageKey.id,
           },
         })
-        const createTask = () =>
+        const createTask = (videoProxyMode: typeof mode = mode, hlsEnabled: boolean = hls) =>
           prisma.workflowTask.create({
             data: {
               type: 'transcode_video',
@@ -222,22 +222,28 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
               teamId: team.id,
               payload: {
                 projectId: project.id,
-                transcode: { videoProxyMode: mode, hlsEnabled: hls, hlsResolutions: ['480p'] },
+                transcode: { videoProxyMode, hlsEnabled, hlsResolutions: ['480p'] },
               },
             },
           })
         let completedKey: string | undefined
         let completedTag: string | undefined
         if (source === 'sdr10') {
+          // Start with a completed HLS stream, then lose a segment before the retry.
+          await workflowService.executeWait(await createTask('h264', true), 45000)
+          const segment = path.posix.join(path.posix.dirname(key), 'hls/480p/segment_000.m4s')
+          expect(await s3Service.deleteObject(bucket, segment)).toBe(1)
           // A corrupt HEVC object forces a real ffprobe failure after H.264 succeeds.
           const broken = key.replace('source.mp4', 'source-480p-hevc.mp4')
           await s3Service.putObject(bucket, broken, Buffer.from('bad'), 3, 'video/mp4')
-          const first = await createTask()
+          const first = await createTask(mode, true)
           await expect(workflowService.executeWait(first, 45000)).rejects.toThrow(
             /ffprobe|transcoding failed/i,
           )
           const failed = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
           expect(failed.status).toBe('failed')
+          expect(failed.media?.isHls).toBeFalsy()
+          expect(failed.media?.hls).toBeUndefined()
           expect(failed.media?.videoTranscodes.map((item) => item.codec)).toEqual(['h264'])
           completedKey = failed.media?.videoTranscodes[0].key
           assert(completedKey)
@@ -246,9 +252,9 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             bucket,
             path.posix.join(path.posix.dirname(key), 'info.json'),
           )
-          expect(JSON.parse(info.buffer.toString()).videoTranscodes).toEqual(
-            failed.media?.videoTranscodes,
-          )
+          const manifest = JSON.parse(info.buffer.toString())
+          expect(manifest.videoTranscodes).toEqual(failed.media?.videoTranscodes)
+          expect(manifest.hls).toBeUndefined()
           await s3Service.deleteObject(bucket, broken)
 
           // Replay from the failed encode with the original workflow ID and checkpoints.
