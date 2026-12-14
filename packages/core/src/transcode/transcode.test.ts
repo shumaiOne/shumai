@@ -2736,7 +2736,7 @@ describe('TranscodeService', () => {
       expect(nvencScale(1920, 1080)).toBe(
         'scale_cuda=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:format=nv12',
       )
-      expect(qsvScale(1920, 1080)).toBe('scale_qsv=w=1920:h=1080:async_depth=4:mode=hq:format=nv12')
+      expect(qsvScale(1920, 1080)).toBe('scale_qsv=w=1920:h=1080:mode=hq:format=nv12')
       expect(vaapiScale(1920, 1080)).toBe(
         'scale_vaapi=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:format=nv12:mode=hq',
       )
@@ -2747,7 +2747,7 @@ describe('TranscodeService', () => {
         'scale_cuda=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:format=p010le',
       )
       expect(HW_DECODE_CONFIGS.hevc_qsv!.scaleFilter(1920, 1080)).toBe(
-        'scale_qsv=w=1920:h=1080:async_depth=4:mode=hq:format=p010le',
+        'scale_qsv=w=1920:h=1080:mode=hq:format=p010le',
       )
       expect(HW_DECODE_CONFIGS.hevc_vaapi!.scaleFilter(1920, 1080)).toBe(
         'scale_vaapi=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2:format=p010:mode=hq',
@@ -3997,6 +3997,114 @@ describe('TranscodeService', () => {
       ).rejects.toThrow('The operation was aborted')
       expect(calls()).toHaveLength(1)
     })
+
+    it.each([{ mode: 'mp4' as const }, { mode: 'hls' as const }])(
+      'keeps the probed non-default Linux render node for $mode CPU decode and GPU-decode retry with hevc_qsv',
+      async ({ mode }) => {
+        const origPlatform = process.platform
+        try {
+          Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
+          vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
+            HEVC_ENCODER_CONFIGS.hevc_qsv,
+          )
+          vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD129')
+          vi.spyOn(transcodeService, 'getVideoRotation').mockResolvedValue(0)
+
+          // 1) HDR source uses CPU decode + QSV encode directly with the probed render node.
+          mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+          if (mode === 'mp4') {
+            await transcodeService.transcodeVideo({
+              inputFile: 'hdr10.mov',
+              outputFile: path.join(tempDir, 'qsv-renderd129-hdr.mp4'),
+              width: 1280,
+              height: 720,
+              codec: 'hevc',
+              hardwareAcceleration: 'auto',
+              hdr: true,
+              sourceIsHdr: true,
+              sourceHdrType: 'pq',
+            })
+          } else {
+            await transcodeService.transcodeHlsRendition({
+              inputFile: 'hdr10.mov',
+              outputDir: path.join(tempDir, 'qsv-renderd129-hdr-hls'),
+              width: 1280,
+              height: 720,
+              codec: 'hevc',
+              hardwareAcceleration: 'auto',
+              hdr: true,
+              sourceIsHdr: true,
+              sourceHdrType: 'pq',
+            })
+          }
+
+          expect(calls()).toHaveLength(1)
+          const hdrArgs = calls()[0]
+          expect(hdrArgs).not.toContain('-hwaccel')
+          expect(hdrArgs).toEqual(
+            expect.arrayContaining([
+              '-init_hw_device',
+              'qsv=hw,child_device=/dev/dri/renderD129',
+              '-c:v',
+              'hevc_qsv',
+            ]),
+          )
+          expect(hdrArgs.indexOf('-init_hw_device')).toBeLessThan(hdrArgs.indexOf('-i'))
+
+          // 2) 10-bit SDR tries GPU decode first, then retries CPU decode on the same render node.
+          vi.mocked(child_process.execFile).mockClear()
+          mockExec((_args, callIndex, cb) => {
+            if (callIndex === 1) {
+              cb(new Error('qsv hw decode failed'), { stdout: '', stderr: '' })
+            } else {
+              cb(null, { stdout: '', stderr: '' })
+            }
+          })
+
+          if (mode === 'mp4') {
+            await transcodeService.transcodeVideo({
+              inputFile: 'sdr10.mov',
+              outputFile: path.join(tempDir, 'qsv-renderd129-retry.mp4'),
+              width: 1280,
+              height: 720,
+              codec: 'hevc',
+              hardwareAcceleration: 'auto',
+            })
+          } else {
+            await transcodeService.transcodeHlsRendition({
+              inputFile: 'sdr10.mov',
+              outputDir: path.join(tempDir, 'qsv-renderd129-retry-hls'),
+              width: 1280,
+              height: 720,
+              codec: 'hevc',
+              hardwareAcceleration: 'auto',
+            })
+          }
+
+          expect(calls()).toHaveLength(2)
+          const hwArgs = calls()[0]
+          expect(hwArgs).toEqual(
+            expect.arrayContaining(['-hwaccel', 'qsv', '-qsv_device', '/dev/dri/renderD129']),
+          )
+          expect(filterOf(hwArgs)).toContain('scale_qsv=w=1280:h=720:mode=hq:format=p010le')
+          expect(filterOf(hwArgs)).not.toContain('async_depth')
+
+          const retryArgs = calls()[1]
+          expect(retryArgs).not.toContain('-hwaccel')
+          expect(retryArgs).toEqual(
+            expect.arrayContaining([
+              '-init_hw_device',
+              'qsv=hw,child_device=/dev/dri/renderD129',
+              '-c:v',
+              'hevc_qsv',
+            ]),
+          )
+          expect(retryArgs.indexOf('-init_hw_device')).toBeLessThan(retryArgs.indexOf('-i'))
+        } finally {
+          Object.defineProperty(process, 'platform', { value: origPlatform, configurable: true })
+        }
+      },
+    )
   })
 
   describe('HDR detection, tone mapping, and transcoding', () => {

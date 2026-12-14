@@ -417,6 +417,12 @@ export function resolveHwDecodeInputArgs(
   return config.getInputArgs ? config.getInputArgs(driDevice) : config.inputArgs
 }
 
+function buildQsvDeviceInitArgs(driDevice?: string | null): string[] {
+  return process.platform === 'linux' && driDevice
+    ? ['-init_hw_device', `qsv=hw,child_device=${driDevice}`]
+    : []
+}
+
 function buildQsvHwDecodeConfig(format: 'nv12' | 'p010le'): HardwareDecodeConfig {
   const inputArgs = [
     '-hwaccel',
@@ -435,8 +441,7 @@ function buildQsvHwDecodeConfig(format: 'nv12' | 'p010le'): HardwareDecodeConfig
       ...(driDevice ? ['-qsv_device', driDevice] : []),
     ],
     outputArgs: ['-noautoscale'],
-    scaleFilter: (width, height) =>
-      `scale_qsv=w=${width}:h=${height}:async_depth=4:mode=hq:format=${format}`,
+    scaleFilter: (width, height) => `scale_qsv=w=${width}:h=${height}:mode=hq:format=${format}`,
   }
 }
 
@@ -1353,12 +1358,11 @@ export class TranscodeService {
     }
 
     try {
-      const driDevice =
-        isHevc && isQsvEncoder(encoder) && process.platform === 'linux' ? this.getDriDevice() : null
+      const qsvInitArgs = isQsvEncoder(encoder) ? buildQsvDeviceInitArgs(this.getDriDevice()) : []
       await execFileAsync('ffmpeg', [
         '-loglevel',
         'error',
-        ...(driDevice ? ['-init_hw_device', `qsv=hw,child_device=${driDevice}`] : []),
+        ...qsvInitArgs,
         '-f',
         'lavfi',
         '-i',
@@ -1612,17 +1616,20 @@ export class TranscodeService {
     >,
     options: {
       isVaapi: boolean
+      isQsv: boolean
       isHevc: boolean
       driDevice?: string
       hwDecodeConfig?: HardwareDecodeConfig
       frameRate?: number | string
     },
   ): string[] {
-    const { isVaapi, isHevc, driDevice, hwDecodeConfig, frameRate } = options
+    const { isVaapi, isQsv, isHevc, driDevice, hwDecodeConfig, frameRate } = options
     const args: string[] = []
 
     if (isVaapi && driDevice) {
       args.push('-init_hw_device', `vaapi=accel:${driDevice}`, '-filter_hw_device', 'accel')
+    } else if (isQsv && !hwDecodeConfig) {
+      args.push(...buildQsvDeviceInitArgs(driDevice))
     }
     if (hwDecodeConfig) {
       args.push(...resolveHwDecodeInputArgs(hwDecodeConfig, driDevice))
@@ -1742,6 +1749,7 @@ export class TranscodeService {
 
     const isHevc = isHevcEncoder(encoder.name)
     const isVaapi = isVaapiEncoder(encoder.name)
+    const isQsv = isQsvEncoder(encoder.name)
     const isVideoToolbox = isVideoToolboxEncoder(encoder.name)
     const isRkmpp = isRkmppEncoder(encoder.name)
     const driDevice = this.getDriDevice() ?? (isVaapi ? '/dev/dri/renderD128' : undefined)
@@ -1763,6 +1771,7 @@ export class TranscodeService {
 
     const args = this.buildVideoInputArgs(params, {
       isVaapi,
+      isQsv,
       isHevc,
       driDevice,
       hwDecodeConfig,
@@ -2039,6 +2048,7 @@ export class TranscodeService {
 
     const args = this.buildVideoInputArgs(params, {
       isVaapi,
+      isQsv,
       isHevc,
       driDevice,
       hwDecodeConfig,
