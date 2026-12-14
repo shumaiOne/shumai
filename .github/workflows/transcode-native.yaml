@@ -41,7 +41,14 @@ jobs:
         run: bun run build:transcode --target ${{ matrix.target }}
       - name: Test Windows installer and checksum rejection
         if: runner.os == 'Windows'
-        run: bun scripts/test-transcode-windows.ts
+        shell: pwsh
+        run: |
+          $env:NATIVE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'worker'
+          bun scripts/test-transcode-windows.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runtime = Join-Path $env:NATIVE_INSTALL_DIR '.shumai-transcode'
+          $runtime | Out-File -Append $env:GITHUB_PATH
+          "NATIVE_WORKER=$runtime\shumai-transcode.exe" | Out-File -Append $env:GITHUB_ENV
 
       - uses: actions/setup-python@v6
         with:
@@ -62,17 +69,12 @@ jobs:
           export SHUMAI_TRANSCODE_RELEASE_BASE_URL="file://$RUNNER_TEMP"
           sh out/transcode-release/install-transcode.sh --no-service --install-dir "$RUNNER_TEMP/worker"
           echo "NATIVE_WORKER=$RUNNER_TEMP/worker/shumai-transcode" >> "$GITHUB_ENV"
-      - name: Install Windows FFmpeg and FFprobe
-        if: runner.os == 'Windows'
-        shell: pwsh
+          echo "$RUNNER_TEMP/worker/.shumai-transcode" >> "$GITHUB_PATH"
+      - name: Verify the installed Jellyfin tools
+        shell: bash
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
-          Invoke-WebRequest -Uri https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-full_build.zip -OutFile $zip
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '467CDE100A47ED4B03A897988AEB4A296890C1E2B2D2864204657D002BC5FB90') {
-            throw 'Unexpected FFmpeg archive digest'
-          }
-          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
-          Join-Path $env:RUNNER_TEMP 'ffmpeg-8.0.1-full_build\bin' | Out-File -Append $env:GITHUB_PATH
+          ffmpeg -version | grep 'ffmpeg version 8.1.2-Jellyfin'
+          ffprobe -version | grep 'ffprobe version 8.1.2-Jellyfin'
       - name: Compile web server messages
         run: bun run i18n:compile
       - name: Upload and verify image and video with the packaged worker

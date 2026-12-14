@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { version } from '../package.json'
 import { archiveName, packCliBinary, repoRoot, sha256 } from './build-cli'
 
-describe.skipIf(process.platform === 'win32')('transcode installer', () => {
+describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 30000 }, () => {
   let home: string
   let bin: string
   let archive: string
@@ -16,20 +16,16 @@ describe.skipIf(process.platform === 'win32')('transcode installer', () => {
     await chmod(file, 0o755)
   }
   const install = (flag: string) =>
-    execFileSync(
-      '/bin/sh',
-      [join(repoRoot, 'scripts/install-transcode.sh'), '--version', version, flag],
-      {
-        cwd: home,
-        env: {
-          HOME: home,
-          PATH: bin + ':/usr/bin:/bin',
-          SHUMAI_TRANSCODE_RELEASE_BASE_URL: 'file://' + home,
-        },
-        encoding: 'utf8',
-        stdio: 'pipe',
+    execFileSync('/bin/sh', [join(home, 'installer.sh'), '--version', version, flag], {
+      cwd: home,
+      env: {
+        HOME: home,
+        PATH: bin + ':/usr/bin:/bin',
+        SHUMAI_TRANSCODE_RELEASE_BASE_URL: 'file://' + home,
       },
-    )
+      encoding: 'utf8',
+      stdio: 'pipe',
+    })
   beforeEach(async () => {
     home = await realpath(await mkdtemp(join(tmpdir(), 'transcode-install-')))
     bin = join(home, 'bin')
@@ -38,7 +34,35 @@ describe.skipIf(process.platform === 'win32')('transcode installer', () => {
     await mkdir(dir)
     await command('uname', 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac')
     await command('sysctl', 'echo 1')
-    await command('shumai-transcode', 'echo ' + version)
+    await command(
+      'shumai-transcode',
+      'if [ "$1" = --version ]; then echo ' + version + '; else ffmpeg "$@"; fi',
+    )
+    const tools = join(home, 'jellyfin')
+    await mkdir(tools)
+    for (const tool of ['ffmpeg', 'ffprobe']) {
+      await writeFile(join(tools, tool), '#!/bin/sh\necho "private $*"\n')
+    }
+    const bundle = join(home, 'jellyfin.tar.xz')
+    execFileSync('tar', ['-cJf', bundle, '-C', tools, 'ffmpeg', 'ffprobe'])
+    // Pin the fixture hash in a local installer copy. No production checksum override.
+    const sha256Fixture = sha256(await readFile(bundle))
+    const installer = await readFile(join(repoRoot, 'scripts/install-transcode.sh'), 'utf8')
+    await writeFile(
+      join(home, 'installer.sh'),
+      installer.replace(
+        /(build=macarm64; digest=)[a-f0-9]{64}/,
+        (_, prefix: string) => prefix + sha256Fixture,
+      ),
+    )
+    await command(
+      'curl',
+      `case "$6" in
+      https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/*/*_portable_macarm64-gpl.tar.xz) cp "$HOME/jellyfin.tar.xz" "$8" ;;
+      file://*) exec /usr/bin/curl "$@" ;;
+      *) exit 1 ;;
+    esac`,
+    )
     await command(
       'brew',
       'echo "$@" > "$HOME/packages"; shift; for pkg in "$@"; do cp "$HOME/bin/sysctl" "$HOME/bin/$pkg"; done',
@@ -65,6 +89,13 @@ describe.skipIf(process.platform === 'win32')('transcode installer', () => {
   it('checks dependencies and installs without launchd', async () => {
     const output = install('--no-service')
     expect(output).toContain('Installed shumai-transcode')
+    const launcher = join(home, '.local/bin/shumai-transcode')
+    expect(
+      execFileSync(launcher, ['a b'], {
+        env: { PATH: bin + ':/usr/bin:/bin' },
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe('private a b')
     expect(output).toContain('VideoToolbox H.264 hardware encoding works')
     expect(await readFile(join(home, 'packages'), 'utf8')).toContain('install exiftool')
     await expect(readFile(join(home, 'launch'))).rejects.toMatchObject({ code: 'ENOENT' })
@@ -76,6 +107,16 @@ describe.skipIf(process.platform === 'win32')('transcode installer', () => {
       'WorkingDirectory -string ' + home,
     )
     expect(await readFile(join(home, 'launch'), 'utf8')).toContain('bootstrap gui/')
+  })
+  it('preserves the working installation when the Jellyfin archive is corrupt', async () => {
+    install('--no-service')
+    await writeFile(join(home, 'jellyfin.tar.xz'), 'invalid')
+    expect(() => install('--no-service')).toThrow(/checksum does not match/)
+    expect(
+      execFileSync(join(home, '.local/bin/shumai-transcode'), ['probe'], {
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe('private probe')
   })
   it('rejects a corrupt archive before installing dependencies', async () => {
     await writeFile(archive, 'invalid')

@@ -30,8 +30,8 @@ const server = Bun.serve({
 try {
   const system = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
   const powershell = join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-  const installDir = join(root, 'installed')
-  const binary = join(installDir, 'shumai-transcode.exe')
+  const installDir = process.env.NATIVE_INSTALL_DIR || join(root, 'installed')
+  const binary = join(installDir, '.shumai-transcode', 'shumai-transcode.exe')
   // Windows treats Path and PATH as the same variable. Ensure the fixture
   // cannot accidentally invoke a real WinGet from the inherited environment.
   const env = Object.fromEntries(
@@ -52,7 +52,7 @@ try {
       ],
       {
         cwd: root,
-        timeout: 120000,
+        timeout: 240000,
         env: {
           ...env,
           PATH: root + ';' + system,
@@ -60,20 +60,25 @@ try {
         },
       },
     )
-  for (const tool of ['ffmpeg', 'ffprobe', 'magick', 'dcraw_emu', 'pdftoppm']) {
+  for (const tool of ['magick', 'dcraw_emu', 'pdftoppm']) {
     await writeFile(join(root, tool + '.cmd'), '@exit /b 0\r\n')
   }
   await writeFile(
     join(root, 'winget.cmd'),
-    '@echo %* > "%~dp0arguments.txt"\r\n@copy /Y "%~dp0ffprobe.cmd" "%~dp0exiftool.cmd" >nul\r\n',
+    '@echo %* > "%~dp0arguments.txt"\r\n@copy /Y "%~dp0magick.cmd" "%~dp0exiftool.cmd" >nul\r\n',
   )
   const result = await install()
-  assert.match(result.stdout, /Hardware encoding works with h264_nvenc/)
+  assert.match(result.stdout, /Verified Jellyfin FFmpeg and FFprobe/)
   assert.match(
     await readFile(join(root, 'arguments.txt'), 'utf8'),
     /install --id OliverBetz\.ExifTool --exact/,
   )
-  await run(binary, ['--check'], { cwd: root, timeout: 60000 })
+  const launcher = join(installDir, 'shumai-transcode.cmd')
+  await run(
+    powershell,
+    ['-NoProfile', '-Command', `& '${launcher.replaceAll("'", "''")}' --check; exit $LASTEXITCODE`],
+    { cwd: root, timeout: 60000 },
+  )
   const original = sha256(await readFile(binary))
   corrupt = true
   await assert.rejects(install(), /checksum does not match/i)

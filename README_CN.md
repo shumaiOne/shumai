@@ -221,7 +221,7 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 > powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
 > ```
 
-请先安装 Docker Compose 和 Homebrew。安装脚本会通过 Homebrew 补齐 FFmpeg、ImageMagick、Poppler、LibRaw 和 ExifTool。
+请先安装 Docker Compose 和 Homebrew。安装脚本会在六个支持的平台上为转码程序单独安装与 Docker 镜像版本一致的 Jellyfin FFmpeg 和 FFprobe，保留系统原有的 FFmpeg。在 macOS 上，脚本还会通过 Homebrew 补齐 ImageMagick、Poppler、LibRaw 和 ExifTool。
 
 首次部署时使用新目录。
 

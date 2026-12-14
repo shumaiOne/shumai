@@ -4,7 +4,6 @@ set -eu
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 missing_packages() {
-  if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then echo ffmpeg; fi
   if ! command -v magick >/dev/null && ! (command -v convert >/dev/null && command -v identify >/dev/null); then echo imagemagick; fi
   if [ "$platform" = darwin ]; then
     command -v pdftoppm >/dev/null || echo poppler
@@ -16,6 +15,26 @@ missing_packages() {
     command -v exiftool >/dev/null || echo libimage-exiftool-perl
   fi
   return 0
+}
+
+# Use Docker's Jellyfin release, independent of the host's FFmpeg version.
+install_ffmpeg() {
+  ff_version=8.1.2-5
+  case "$platform-$arch" in
+    darwin-arm64) build=macarm64; digest=b2ac80bb184e9a2f3f7c236876b2f56a5639596a95b42f41ced34fab66ad720d ;;
+    darwin-x64) build=mac64; digest=021cd321ea169722cd2e4aca35884305449666a0d231d3378af7f87d6a5626e5 ;;
+    linux-arm64) build=linuxarm64; digest=1bd4fafaf4c309cad896d3479152c31d6b7604d4be8b8526882ea16cc6d5f589 ;;
+    linux-x64) build=linux64; digest=1fd859927053c44a4f2dbf67ae8b9ba8d29fb3b8930df0dd57d91aa60589363d ;;
+    *) fail "Unsupported Jellyfin build: $platform-$arch" ;;
+  esac
+  url="https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v$ff_version/jellyfin-ffmpeg_${ff_version}_portable_${build}-gpl.tar.xz"
+  fetch_url "$url" "$temporary/ffmpeg.tar.xz"
+  verify_hash "$temporary/ffmpeg.tar.xz" "$digest"
+  tar -xJf "$temporary/ffmpeg.tar.xz" -C "$temporary" ffmpeg ffprobe
+  chmod 755 "$temporary/ffmpeg" "$temporary/ffprobe"
+  "$temporary/ffmpeg" -version >/dev/null
+  "$temporary/ffprobe" -version >/dev/null
+  echo "Verified Jellyfin FFmpeg and FFprobe $ff_version ($build)"
 }
 
 dependencies() {
@@ -40,7 +59,7 @@ dependencies() {
     [ -z "$remaining" ] || fail "Still missing utilities from: $remaining"
   fi
   if [ "$platform" = darwin ]; then
-    if ffmpeg -nostdin -v error -f lavfi -i color=size=1280x720:duration=1 -c:v h264_videotoolbox -allow_sw 0 -f null - 2>/dev/null; then
+    if "$temporary/ffmpeg" -nostdin -v error -f lavfi -i color=size=1280x720:duration=1 -c:v h264_videotoolbox -allow_sw 0 -f null - 2>/dev/null; then
       echo 'VideoToolbox H.264 hardware encoding works. Select Auto Detect in Shumai.'
     else
       echo 'Warning: VideoToolbox H.264 test failed. Check FFmpeg and hardware availability.' >&2
@@ -144,27 +163,46 @@ main() {
   trap 'exit 1' HUP INT TERM
   archive="shumai-transcode-v$version-$platform-$arch.tar.gz"
   base="${SHUMAI_TRANSCODE_RELEASE_BASE_URL:-https://github.com/shumaiOne/shumai/releases/download}/v$version"
-  download() {
-    if [ "$downloader" = curl ]; then curl -fsSL --retry 2 --connect-timeout 10 "$base/$1" -o "$2"
-    else wget -q "$base/$1" -O "$2"; fi
+  fetch_url() {
+    if [ "$downloader" = curl ]; then curl -fsSL --retry 2 --connect-timeout 10 "$1" -o "$2"
+    else wget -q "$1" -O "$2"; fi
   }
-  download checksums.txt "$temporary/checksums.txt"
+  verify_hash() {
+    if [ "$hasher" = sha256sum ]; then actual=$(sha256sum "$1")
+    else actual=$(shasum -a 256 "$1"); fi
+    [ "${actual%% *}" = "$2" ] || fail 'Download checksum does not match; existing installation preserved'
+  }
+  fetch_url "$base/checksums.txt" "$temporary/checksums.txt"
   expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$temporary/checksums.txt")
   [ "${#expected}" -eq 64 ] || fail "Missing or ambiguous checksum for $archive"
   case "$expected" in *[!0-9a-f]*) fail 'Invalid SHA-256 checksum' ;; esac
-  download "$archive" "$temporary/$archive"
-  if [ "$hasher" = sha256sum ]; then actual=$(sha256sum "$temporary/$archive")
-  else actual=$(shasum -a 256 "$temporary/$archive"); fi
-  [ "${actual%% *}" = "$expected" ] || fail 'Download checksum does not match; existing installation preserved'
+  fetch_url "$base/$archive" "$temporary/$archive"
+  verify_hash "$temporary/$archive" "$expected"
 
   tar -xzf "$temporary/$archive" -C "$temporary" shumai-transcode
   [ -f "$temporary/shumai-transcode" ] && [ ! -L "$temporary/shumai-transcode" ] || fail 'Archive does not contain the worker executable'
   chmod 755 "$temporary/shumai-transcode"
   [ "$(cd "$temporary" && ./shumai-transcode --version)" = "$version" ] || fail 'Downloaded worker version does not match'
+  install_ffmpeg
   dependencies
-  mkdir -p "$install_dir"
+  runtime="$install_dir/.shumai-transcode"
+  [ ! -L "$runtime" ] || fail "Refusing to install into a symlink: $runtime"
+  mkdir -p "$runtime"
+  for tool in ffmpeg ffprobe shumai-transcode; do
+    staged=$(mktemp "$runtime/.new.XXXXXX")
+    cp "$temporary/$tool" "$staged"
+    chmod 755 "$staged"
+    mv -f "$staged" "$runtime/$tool"
+  done
+  # Scope PATH to the worker, including when started by launchd.
   staged=$(mktemp "$install_dir/.shumai-transcode.XXXXXX")
-  cp "$temporary/shumai-transcode" "$staged"
+  cat > "$staged" <<'LAUNCHER'
+#!/bin/sh
+set -eu
+runtime=$(CDPATH= cd -- "$(dirname "$0")/.shumai-transcode" && pwd)
+export PATH="$runtime:$PATH"
+exec "$runtime/shumai-transcode" "$@"
+LAUNCHER
   chmod 755 "$staged"
   printf 'shumai-transcode\n' > "$marker"
   mv -f "$staged" "$destination"

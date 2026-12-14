@@ -6,7 +6,6 @@ param(
 
 function Initialize-ShumaiMediaTools {
     $packages = [ordered]@{
-        'Gyan.FFmpeg' = @('ffmpeg', 'ffprobe')
         'ImageMagick.Q16-HDRI' = @('magick')
         'oschwartz10612.Poppler' = @('pdftoppm')
         'OliverBetz.ExifTool' = @('exiftool')
@@ -34,12 +33,8 @@ function Initialize-ShumaiMediaTools {
     if (!(Get-Command dcraw_emu -CommandType Application -ErrorAction SilentlyContinue)) {
         Write-Warning 'For RAW files without embedded previews, install LibRaw and add dcraw_emu.exe to PATH.'
     }
-    if (!(Get-Command ffmpeg -CommandType Application -ErrorAction SilentlyContinue) -or
-        !(Get-Command ffprobe -CommandType Application -ErrorAction SilentlyContinue)) {
-        throw 'FFmpeg and FFprobe are required. Install them and rerun this installer.'
-    }
     foreach ($encoder in @('h264_nvenc', 'h264_qsv', 'h264_amf')) {
-        & ffmpeg -nostdin -loglevel quiet -f lavfi -i color=size=1280x720:duration=1 -c:v $encoder -f null -
+        & (Join-Path $temporary 'ffmpeg.exe') -nostdin -loglevel quiet -f lavfi -i color=size=1280x720:duration=1 -c:v $encoder -f null -
         if ($LASTEXITCODE -eq 0) {
             Write-Output "Hardware encoding works with $encoder. Select Auto Detect in Shumai."
             return
@@ -68,7 +63,14 @@ switch ($architecture) {
     'x64' { $arch = 'x64' }
     default { throw "Unsupported CPU architecture: $architecture" }
 }
-$destination = Join-Path $InstallDir 'shumai-transcode.exe'
+$runtime = Join-Path $InstallDir '.shumai-transcode'
+$destination = Join-Path $InstallDir 'shumai-transcode.cmd'
+if (Test-Path -LiteralPath (Join-Path $InstallDir 'shumai-transcode.exe')) {
+    throw 'An existing shumai-transcode.exe would shadow the launcher. Move it first or choose -InstallDir.'
+}
+if ((Test-Path -LiteralPath $runtime) -and ((Get-Item -LiteralPath $runtime -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Refusing to install into a linked runtime directory'
+}
 $marker = Join-Path $InstallDir '.shumai-transcode-install'
 if (Test-Path -LiteralPath $destination) {
     if ((Get-Item -LiteralPath $destination).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing to replace a linked installation' }
@@ -92,16 +94,17 @@ try {
     if ($matchesChecksum.Count -ne 1) { throw "Missing or ambiguous checksum for $archive" }
     $archivePath = Join-Path $temporary $archive
     Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $archivePath
-    # Use framework APIs so installation does not depend on module discovery
-    # inherited from a parent PowerShell session of a different version.
-    $hasher = [Security.Cryptography.SHA256]::Create()
-    try {
-        $stream = [IO.File]::OpenRead($archivePath)
-        try { $actual = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
-        finally { $stream.Dispose() }
+    function Test-ShumaiDownload([string]$File, [string]$Digest) {
+        $hasher = [Security.Cryptography.SHA256]::Create()
+        try {
+            $stream = [IO.File]::OpenRead($File)
+            try { $actual = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+            finally { $stream.Dispose() }
+        }
+        finally { $hasher.Dispose() }
+        if ($actual -cne $Digest) { throw 'Download checksum does not match; existing installation preserved' }
     }
-    finally { $hasher.Dispose() }
-    if ($actual -cne $matchesChecksum[0].Substring(0, 64)) { throw 'Download checksum does not match; existing installation preserved' }
+    Test-ShumaiDownload $archivePath ($matchesChecksum[0].Substring(0, 64))
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($archivePath, $temporary)
     $executable = Join-Path $temporary 'shumai-transcode.exe'
@@ -109,10 +112,39 @@ try {
     Push-Location -LiteralPath $temporary
     try { $binaryVersion = & $executable --version } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0 -or "$binaryVersion".Trim() -ne $Version) { throw 'Downloaded transcoder version does not match' }
+    $ffVersion = '8.1.2-5'
+    if ($arch -eq 'arm64') {
+        $build = 'winarm64'
+        $digest = 'aebd5b2c3d2839160722051525134f91e8a30cae89779e6e0ed8a485b34dbdc7'
+    } else {
+        $build = 'win64'
+        $digest = '4bb79f3d1e4092404eafe3fb3b0101e196f8eb00355201f60314e5ba21447b82'
+    }
+    $zip = Join-Path $temporary 'jellyfin.zip'
+    $url = "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v$ffVersion/jellyfin-ffmpeg_${ffVersion}_portable_${build}-clang-gpl.zip"
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $zip
+    Test-ShumaiDownload $zip $digest
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $temporary)
+    foreach ($tool in @('ffmpeg.exe','ffprobe.exe')) {
+        & (Join-Path $temporary $tool) -version | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Cannot run $tool" }
+    }
+    Write-Output "Verified Jellyfin FFmpeg and FFprobe $ffVersion ($build)"
     Initialize-ShumaiMediaTools
-    $null = New-Item -ItemType Directory -Path $InstallDir -Force
+    $null = New-Item -ItemType Directory -Path $runtime -Force
+    foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe', 'shumai-transcode.exe')) {
+        Copy-Item -LiteralPath (Join-Path $temporary $tool) -Destination $runtime -Force
+    }
     $staged = Join-Path $InstallDir ([IO.Path]::GetRandomFileName())
-    Copy-Item -LiteralPath $executable -Destination $staged
+    # Keep Jellyfin off the user's global PATH. Only the worker inherits it.
+    $launcher = @'
+@echo off
+setlocal
+set "PATH=%~dp0.shumai-transcode;%PATH%"
+"%~dp0.shumai-transcode\shumai-transcode.exe" %*
+exit /b %errorlevel%
+'@
+    Set-Content -LiteralPath $staged -Value $launcher -Encoding ASCII
     Set-Content -LiteralPath $marker -Value 'shumai-transcode' -Encoding ASCII
     # PowerShell 5.1 converts $null to an empty string for string parameters.
     if (Test-Path -LiteralPath $destination) { [IO.File]::Replace($staged, $destination, [NullString]::Value) }

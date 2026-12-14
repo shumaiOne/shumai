@@ -196,7 +196,7 @@ On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hard
 > powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
 > ```
 
-Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
+Install Docker Compose and Homebrew first. The installer downloads a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release on all six platforms. It leaves your system FFmpeg unchanged. On macOS, Homebrew supplies missing ImageMagick, Poppler, LibRaw and ExifTool utilities.
 
 Start in a new directory.
 
