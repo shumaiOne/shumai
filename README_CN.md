@@ -263,7 +263,9 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
 ### 方案三：Docker 搭配 macOS 原生转码
 
-在 Docker 中运行 Web 服务和带 pgvector 的 PostgreSQL，在 Mac 上运行转码程序，使用 Apple VideoToolbox 硬件加速。支持 Intel 和 Apple 芯片。请先安装 Docker Compose 和 Homebrew。安装脚本会通过 Homebrew 补齐 FFmpeg、ImageMagick、Poppler、LibRaw 和 ExifTool。
+在 macOS 上，Shumai 的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。因此，本方案直接在 macOS 上运行转码程序，以便在支持硬件编码的 Intel 和 Apple 芯片机型上使用这一功能。Web 服务和带 pgvector 的 PostgreSQL 仍在 Docker 中运行。
+
+请先安装 Docker Compose 和 Homebrew。安装脚本会通过 Homebrew 补齐 FFmpeg、ImageMagick、Poppler、LibRaw 和 ExifTool。
 
 首次部署时使用新目录。
 

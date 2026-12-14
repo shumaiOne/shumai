@@ -233,7 +233,9 @@ To set up Shumai locally for development:
 
 ### Option 3: Docker with native macOS transcoding
 
-Run the web server and PostgreSQL with pgvector in Docker. A local worker uses Apple VideoToolbox on supported Intel and Apple silicon Macs. Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
+On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hardware-accelerated video encoding. To use hardware encoding on supported Intel and Apple silicon Macs, this setup runs the transcoding worker directly on macOS. The web server and PostgreSQL with pgvector stay in Docker.
+
+Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
 
 Start in a new directory.
 
