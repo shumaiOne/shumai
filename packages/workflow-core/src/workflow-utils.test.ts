@@ -13,6 +13,50 @@ import {
 } from './workflow-utils'
 
 describe('workflow-utils defineStep and DBOS steps', () => {
+  it.each(['timeout', 'cancel'])('propagates DBOS %s to the running process', (event) => {
+    const timeout = new AbortController()
+    const cancel = new AbortController()
+    const status = vi.spyOn(DBOS, 'stepStatus', 'get').mockReturnValue({
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- DBOS field
+      stepID: 1,
+      timeoutSignal: timeout.signal,
+      cancelSignal: cancel.signal,
+    })
+    try {
+      const signal = getLocalTaskAbortSignal()
+      expect(signal?.aborted).toBe(false)
+      const controller = event === 'timeout' ? timeout : cancel
+      controller.abort()
+      expect(signal?.aborted).toBe(true)
+      expect(signal?.reason).toBe(controller.signal.reason)
+    } finally {
+      status.mockRestore()
+    }
+  })
+
+  it('limits encode timeouts to one attempt but retries transient failures', async () => {
+    const within = vi.spyOn(DBOS, 'isWithinWorkflow').mockReturnValue(true)
+    const run = vi.spyOn(DBOS, 'runStep').mockResolvedValue(undefined)
+    try {
+      await defineStep(async () => {}, { timeoutMs: 21600000, retryOnTimeout: false })()
+      const config = run.mock.calls[0][1]
+      expect(config?.timeoutMS).toBe(21600000)
+      expect(
+        await config?.shouldRetry?.(new DBOSError.DBOSStepTimeoutError('encode', 21600000)),
+      ).toBe(false)
+      expect(await config?.shouldRetry?.(new Error('unavailable'))).toBe(true)
+      await defineStep(async () => {})()
+      const defaults = run.mock.calls[1][1]
+      expect(defaults?.timeoutMS).toBe(7200000)
+      expect(
+        await defaults?.shouldRetry?.(new DBOSError.DBOSStepTimeoutError('other', 7200000)),
+      ).toBe(true)
+    } finally {
+      run.mockRestore()
+      within.mockRestore()
+    }
+  })
+
   it('should preserve function name by default or use custom name', () => {
     async function sampleActivity(arg: string) {
       return `result-${arg}`

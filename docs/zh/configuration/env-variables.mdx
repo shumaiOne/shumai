@@ -86,14 +86,15 @@ Shumai 支持配置可选的**归档存储**（冷存储）层级（`local` NAS/
 
 用于配置 DBOS Transact 队列的后台 Worker 执行、并发限制及 Worker 实例标识。
 
-| 变量                    | 说明                                                                                                                                      | 示例 / 默认值     |
-| :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
-| `SHUMAI_WORKERS`        | Web 服务器监听的任务队列。可选值：`all`（默认，监听全部队列）、`none`（仅作为 API/UI 服务）、`agent`（或 `ai`）、`transcode`、`archive`。 | `all`（默认）     |
-| `CONCURRENCY_TRANSCODE` | Worker 执行媒体转码任务的最大并发数。                                                                                                     | `1`（默认）       |
-| `CONCURRENCY_ARCHIVE`   | Worker 执行归档与解冻任务的最大并发数。                                                                                                   | `5`（默认）       |
-| `CONCURRENCY_AGENT`     | Worker 执行 AI 任务的最大并发数。在运行本地 `embedding-server` 时建议设为 `1`。                                                           | `5`（默认）       |
-| `SHUMAI_WORKER_ID`      | 多节点部署中 Worker 副本的可选显式实例 ID（未设置时根据主机名和进程 ID 自动派生）。                                                       | `worker-1`        |
-| `POD_NAME`              | Kubernetes Pod 名称，用于在 StatefulSet 重启时保持稳定的各 Pod Worker 身份标识。                                                          | `transcode-pod-0` |
+| 变量                      | 说明                                                                                                                                      | 示例 / 默认值     |
+| :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
+| `SHUMAI_WORKERS`          | Web 服务器监听的任务队列。可选值：`all`（默认，监听全部队列）、`none`（仅作为 API/UI 服务）、`agent`（或 `ai`）、`transcode`、`archive`。 | `all`（默认）     |
+| `CONCURRENCY_TRANSCODE`   | Worker 执行媒体转码任务的最大并发数。                                                                                                     | `1`（默认）       |
+| `TRANSCODE_TIMEOUT_HOURS` | 视频转码时限（小时），支持小数。每个 MP4 视频副本单独计时，同一编码格式的所有 HLS 分辨率共用一个时限。                                    | `6`（默认）       |
+| `CONCURRENCY_ARCHIVE`     | Worker 执行归档与解冻任务的最大并发数。                                                                                                   | `5`（默认）       |
+| `CONCURRENCY_AGENT`       | Worker 执行 AI 任务的最大并发数。在运行本地 `embedding-server` 时建议设为 `1`。                                                           | `5`（默认）       |
+| `SHUMAI_WORKER_ID`        | 多节点部署中 Worker 副本的可选显式实例 ID（未设置时根据主机名和进程 ID 自动派生）。                                                       | `worker-1`        |
+| `POD_NAME`                | Kubernetes Pod 名称，用于在 StatefulSet 重启时保持稳定的各 Pod Worker 身份标识。                                                          | `transcode-pod-0` |
 
 ---
 

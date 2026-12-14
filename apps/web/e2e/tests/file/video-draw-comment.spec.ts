@@ -173,3 +173,31 @@ test('open a clustered comment outside the first page and remember timecode sort
   await expect(page.getByRole('button', { name: /Sort by Timecode/ })).toBeVisible()
   await expect(firstComment).toHaveAttribute('data-comment-id', start.id)
 })
+
+test('plays a completed review copy after a later encode fails', async ({ file, prisma }) => {
+  const { page, projectId, fileId } = file
+  await expect
+    .poll(async () => (await prisma.asset.findUniqueOrThrow({ where: { id: fileId } })).status, {
+      timeout: 60_000,
+    })
+    .toBe('processed')
+  const { media } = await prisma.asset.findUniqueOrThrow({ where: { id: fileId } })
+  if (!media?.videoTranscodes.length) throw new Error('Expected a playable proxy')
+  await prisma.asset.update({
+    where: { id: fileId },
+    data: { status: 'failed', media: { ...media, error: 'HEVC encode timed out' } },
+  })
+  await page.goto(`/projects/${projectId}/files/${fileId}`)
+  const video = page.locator('video').first()
+  await expect(video).toBeVisible()
+  await page.reload()
+  await expect(video).toBeVisible()
+  await video.evaluate(async (element: HTMLVideoElement) => {
+    element.muted = true
+    await element.play()
+  })
+  await expect
+    .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
+    .toBeGreaterThan(0)
+  await expect(page.getByTestId('video-viewer-failed-state')).toHaveCount(0)
+})

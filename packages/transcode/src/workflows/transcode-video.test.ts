@@ -1,3 +1,4 @@
+import { mediaFixture } from '@shumai/db/test'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { transcodeVideoWorkflow } from './transcode-video'
 import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType, AssetStatus } from '@shumai/db'
@@ -86,6 +87,92 @@ describe('transcodeVideoWorkflow', () => {
       poster: { key: 'files/asset-1/poster.webp' },
     })
   })
+
+  it.each([
+    { failure: 'HEVC', retry: false },
+    { failure: 'HEVC', retry: true },
+    { failure: 'HLS', retry: true },
+  ])(
+    'keeps H.264 playable on $failure failure (fresh retry: $retry)',
+    async ({ retry, failure }) => {
+      const key = 'files/a/source.mp4'
+      const avc = {
+        key: 'files/a/source-1080p.mp4',
+        resolution: '1080p',
+        width: 1920,
+        height: 1080,
+        codec: 'h264' as const,
+      }
+      const previous = mediaFixture({
+        proxyType: 'video',
+        original: { key, filesizeInBytes: 0, codec: '' },
+        videoTranscodes: [avc],
+        isHls: true,
+        hls: { key: 'files/a/hls/master.m3u8', resolutions: [avc] },
+        hevcHls: { key: 'files/a/hls/hevc/master.m3u8', codec: 'hevc', resolutions: [] },
+      })
+      mockActivities.getAssetActivity.mockResolvedValue({
+        id: 'a',
+        mediaType: 'video/mp4',
+        storageKey: { key },
+        media: retry ? previous : null,
+      })
+      mockActivities.getMediaInfoActivity.mockResolvedValue(
+        mediaFixture({
+          proxyType: 'video',
+          metadata: { originalWidth: 1920, originalHeight: 1080, videoBitDepth: 10 },
+        }),
+      )
+      mockActivities.transcodeVideoActivity.mockImplementation(async ({ videoSpec }) => {
+        if (videoSpec.codec === 'hevc') throw new Error('HEVC timeout')
+        return videoSpec.resolution === '180p' ? { ...videoSpec, key: 'preview.mp4' } : avc
+      })
+      if (failure === 'HLS')
+        mockActivities.transcodeHlsActivity.mockRejectedValueOnce(new Error('HLS timeout'))
+      const writes: PrismaJson.MediaInfo[] = []
+      mockActivities.updateAssetMediaActivity.mockImplementation(async ({ mediaInfo }) => {
+        writes.push(structuredClone(mediaInfo))
+      })
+      const task: WorkflowTask = {
+        id: 't',
+        assetId: 'a',
+        type: 'transcode_video',
+        status: 'pending',
+        sessionId: null,
+        output: null,
+        payload: {
+          projectId: 'p',
+          transcode: {
+            poster: true,
+            hlsEnabled: true,
+            videoProxyMode: failure === 'HLS' ? 'h264' : 'h264_hevc',
+          },
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        heartbeat: null,
+        teamId: 'team',
+        projectId: 'p',
+        uid: 'uid',
+        model: null,
+        inputTokens: 0,
+        outputTokens: 0,
+      }
+      await expect(transcodeVideoWorkflow(task)).rejects.toThrow(failure + ' timeout')
+      mockActivities.updateAssetMediaActivity.mockReset()
+      expect(writes.at(-1)?.videoTranscodes).toEqual([avc])
+      expect(writes.at(-1)?.videoPreview?.key).toBe('preview.mp4')
+      expect(writes[0].videoTranscodes).toEqual(retry ? [avc] : [])
+      for (const write of writes) {
+        expect(write.isHls).toBeFalsy()
+        expect(write.hls).toBeUndefined()
+        expect(write.hevcHls).toBeUndefined()
+      }
+      expect(mockActivities.updateAssetStatusActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'failed' }),
+      )
+    },
+  )
 
   it('should process video transcode successfully', async () => {
     const task: WorkflowTask = {

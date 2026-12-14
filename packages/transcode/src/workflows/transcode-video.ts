@@ -52,6 +52,22 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
     }
 
     const isVideo = mediaInfo.proxyType === 'video'
+    const previous = isVideo && asset.media?.original?.key === key ? asset.media : undefined
+
+    // Retain same-source MP4 copies during retries. The player prefers HLS, so
+    // publish a playlist only after the HLS activity verifies or rebuilds it.
+    const saveProgress = async () => {
+      const current = new Set(mediaInfo.videoTranscodes.map((item) => item.key))
+      const remaining =
+        previous?.videoTranscodes.filter((item) => item.key && !current.has(item.key)) ?? []
+      const progress = {
+        ...mediaInfo,
+        videoTranscodes: [...mediaInfo.videoTranscodes, ...remaining],
+      }
+      if (previous?.videoPreview?.key && !progress.videoPreview?.key)
+        progress.videoPreview = previous.videoPreview
+      await updateAssetMediaActivity({ assetId: asset.id, mediaInfo: progress })
+    }
 
     if (spec.poster && isVideo) {
       const lastSlashIndex = key.lastIndexOf('/')
@@ -69,10 +85,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         streamIndex: mediaInfo.metadata?.videoStreamIndex,
       })
       mediaInfo.poster = posterResult.poster
-      await updateAssetMediaActivity({
-        assetId: asset.id,
-        mediaInfo,
-      })
+      await saveProgress()
     }
 
     const download = await downloadMediaToTmpActivity({
@@ -112,10 +125,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         mediaInfo.poster = spriteResult.poster
       }
 
-      await updateAssetMediaActivity({
-        assetId: asset.id,
-        mediaInfo,
-      })
+      await saveProgress()
     }
 
     const metadata = mediaInfo.metadata
@@ -125,6 +135,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
       const hdrRange = getHdrProxyRange(metadata.hdrType)
       const sourceOptions = {
         taskId: task.id,
+        assetId: asset.id,
         assetKey: key,
         filePath,
         duration: metadata.duration,
@@ -178,6 +189,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           } else {
             mediaInfo.videoTranscodes.push(videoTranscode)
           }
+          await saveProgress()
         }
       }
 
@@ -191,6 +203,9 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           for (const codec of codecs) {
             const toneMapToSdr = codec === 'h264' && Boolean(hdrRange)
             const hlsResult = await transcodeHlsActivity({
+              previous: [previous?.hls, previous?.hevcHls].find(
+                (item) => item && (item.codec ?? 'h264') === codec,
+              ),
               ...sourceOptions,
               ladders: hlsLadders,
               originalWidth: metadata.originalWidth,
@@ -204,8 +219,9 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
             } else {
               mediaInfo.hls = hlsResult
             }
+            mediaInfo.isHls = true
+            await saveProgress()
           }
-          mediaInfo.isHls = true
         }
       }
     }

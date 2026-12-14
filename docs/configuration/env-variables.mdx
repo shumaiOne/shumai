@@ -86,14 +86,15 @@ Shumai supports configuring an optional **Archive Storage** tier (`local` NAS/di
 
 Configures background worker execution, concurrency limits, and worker identity for DBOS Transact queues.
 
-| Variable                | Description                                                                                                                       | Example / Default |
-| :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
-| `SHUMAI_WORKERS`        | Queues listened to by the web server. Options: `all` (default), `none` (API/UI only), `agent` (or `ai`), `transcode`, `archive`.  | `all` (default)   |
-| `CONCURRENCY_TRANSCODE` | Maximum concurrent media transcoding tasks executed by workers.                                                                   | `1` (default)     |
-| `CONCURRENCY_ARCHIVE`   | Maximum concurrent archive and restore tasks executed by workers.                                                                 | `5` (default)     |
-| `CONCURRENCY_AGENT`     | Maximum concurrent AI tasks executed by workers. Set to `1` when running local `embedding-server`.                                | `5` (default)     |
-| `SHUMAI_WORKER_ID`      | Optional explicit instance ID for worker replicas in multi-node deployments (auto-derived from hostname and process ID if unset). | `worker-1`        |
-| `POD_NAME`              | Kubernetes pod name, used to provide stable per-pod worker identity across StatefulSet restarts.                                  | `transcode-pod-0` |
+| Variable                  | Description                                                                                                                       | Example / Default |
+| :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------- | :---------------- |
+| `SHUMAI_WORKERS`          | Queues listened to by the web server. Options: `all` (default), `none` (API/UI only), `agent` (or `ai`), `transcode`, `archive`.  | `all` (default)   |
+| `CONCURRENCY_TRANSCODE`   | Maximum concurrent media transcoding tasks executed by workers.                                                                   | `1` (default)     |
+| `TRANSCODE_TIMEOUT_HOURS` | Time limit in hours for each MP4 video copy and each HLS codec across all its resolutions. Fractional hours are supported.        | `6` (default)     |
+| `CONCURRENCY_ARCHIVE`     | Maximum concurrent archive and restore tasks executed by workers.                                                                 | `5` (default)     |
+| `CONCURRENCY_AGENT`       | Maximum concurrent AI tasks executed by workers. Set to `1` when running local `embedding-server`.                                | `5` (default)     |
+| `SHUMAI_WORKER_ID`        | Optional explicit instance ID for worker replicas in multi-node deployments (auto-derived from hostname and process ID if unset). | `worker-1`        |
+| `POD_NAME`                | Kubernetes pod name, used to provide stable per-pod worker identity across StatefulSet restarts.                                  | `transcode-pod-0` |
 
 ---
 
