@@ -157,8 +157,6 @@ Docker Compose is the fastest way to get Shumai running. You do not need to clon
 
 By default, the Docker Compose deployment transcodes videos one-by-one. This is by design, as video transcoding is compute-intensive and can saturate available CPU or GPU resources.
 
-Each MP4 copy and each HLS codec (all resolutions combined) has a six-hour time limit. For longer jobs, set `TRANSCODE_TIMEOUT_HOURS` in the environment of the app and each transcode worker, then restart them. For example, use `TRANSCODE_TIMEOUT_HOURS=12` for twelve hours. A timed-out encode stops without an automatic retry. Completed copies remain playable.
-
 However, when uploading large batches (e.g., 100+ videos at once) or massive raw camera files that take hours to process and block subsequent uploads, you can scale transcoding throughput across additional machines. Each machine still processes tasks sequentially, but adding more worker instances increases overall parallel capacity.
 
 Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https://hub.docker.com/r/shumaione/shumai-transcode) Docker image:

@@ -240,6 +240,10 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
           await expect(workflowService.executeWait(first, 45000)).rejects.toThrow(
             /ffprobe|transcoding failed/i,
           )
+          // The task fails before the workflow finishes updating the asset.
+          await expect
+            .poll(async () => (await DBOS.getWorkflowStatus(first.id))?.status)
+            .toBe('ERROR')
           const failed = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
           expect(failed.status).toBe('failed')
           expect(failed.media?.isHls).toBeFalsy()
@@ -258,9 +262,6 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
           await s3Service.deleteObject(bucket, broken)
 
           // Replay from the failed encode with the original workflow ID and checkpoints.
-          await expect
-            .poll(async () => (await DBOS.getWorkflowStatus(first.id))?.status)
-            .toBe('ERROR')
           const steps = await DBOS.listWorkflowSteps(first.id)
           const encode = steps?.find((step) => step.name === 'transcodeVideoActivity' && step.error)
           assert(encode)
