@@ -92,14 +92,14 @@ jobs:
       - name: Build NPM packages
         run: bun run build-npm
 
-      - name: Download tested CLI archives
+      - name: Download tested CLI and transcoder archives
         uses: actions/download-artifact@v4
         with:
           pattern: cli-*
           path: out/cli-release
           merge-multiple: true
 
-      - name: Assemble CLI release assets
+      - name: Assemble native release assets
         run: bun run build:cli --assemble
 
       - name: Generate release notes
@@ -122,7 +122,7 @@ jobs:
             fi
           } > /tmp/release-notes.md
 
-      - name: Stage draft GitHub Release and CLI assets
+      - name: Stage draft GitHub Release and native assets
         if: ${{ !inputs.validate_only }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

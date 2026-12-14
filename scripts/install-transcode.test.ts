@@ -1,0 +1,85 @@
+import { execFileSync } from 'node:child_process'
+import { chmod, mkdir, mkdtemp, realpath, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { version } from '../package.json'
+import { archiveName, packCliBinary, repoRoot, sha256 } from './build-cli'
+
+describe.skipIf(process.platform === 'win32')('transcode installer', () => {
+  let home: string
+  let bin: string
+  let archive: string
+  const command = async (name: string, body: string) => {
+    const file = join(bin, name)
+    await writeFile(file, '#!/bin/sh\n' + body + '\n')
+    await chmod(file, 0o755)
+  }
+  const install = (flag: string) =>
+    execFileSync(
+      '/bin/sh',
+      [join(repoRoot, 'scripts/install-transcode.sh'), '--version', version, flag],
+      {
+        cwd: home,
+        env: {
+          HOME: home,
+          PATH: bin + ':/usr/bin:/bin',
+          SHUMAI_TRANSCODE_RELEASE_BASE_URL: 'file://' + home,
+        },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      },
+    )
+  beforeEach(async () => {
+    home = await realpath(await mkdtemp(join(tmpdir(), 'transcode-install-')))
+    bin = join(home, 'bin')
+    await mkdir(bin)
+    const dir = join(home, 'v' + version)
+    await mkdir(dir)
+    await command('uname', 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac')
+    await command('sysctl', 'echo 1')
+    await command('shumai-transcode', 'echo ' + version)
+    await command(
+      'brew',
+      'echo "$@" > "$HOME/packages"; shift; for pkg in "$@"; do cp "$HOME/bin/sysctl" "$HOME/bin/$pkg"; done',
+    )
+    for (const tool of ['ffmpeg', 'ffprobe', 'magick', 'dcraw_emu', 'pdftoppm'])
+      await command(tool, 'exit 0')
+    await command('launchctl', 'echo "$@" >> "$HOME/launch"; exit 0')
+    await command(
+      'plutil',
+      'echo "$@" >> "$HOME/plist"; if [ "$1" = -create ]; then touch "$3"; fi',
+    )
+    archive = packCliBinary(bin, dir, 'darwin-arm64', version, 'shumai-transcode')
+    await writeFile(
+      join(dir, 'checksums.txt'),
+      sha256(await readFile(archive)) +
+        '  ' +
+        archiveName('darwin-arm64', version, 'shumai-transcode') +
+        '\n',
+    )
+  })
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true })
+  })
+  it('checks dependencies and installs without launchd', async () => {
+    const output = install('--no-service')
+    expect(output).toContain('Installed shumai-transcode')
+    expect(output).toContain('VideoToolbox H.264 hardware encoding works')
+    expect(await readFile(join(home, 'packages'), 'utf8')).toContain('install exiftool')
+    await expect(readFile(join(home, 'launch'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+  it('uses the deployment directory and registers a per-user service', async () => {
+    await writeFile(join(home, '.env'), 'DATABASE_URL=postgres://localhost/example')
+    install('--service')
+    expect(await readFile(join(home, 'plist'), 'utf8')).toContain(
+      'WorkingDirectory -string ' + home,
+    )
+    expect(await readFile(join(home, 'launch'), 'utf8')).toContain('bootstrap gui/')
+  })
+  it('rejects a corrupt archive before installing dependencies', async () => {
+    await writeFile(archive, 'invalid')
+    expect(() => install('--no-service')).toThrow(/checksum does not match/)
+    await expect(readFile(join(home, 'packages'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})

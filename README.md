@@ -231,6 +231,37 @@ To set up Shumai locally for development:
 > [!NOTE]
 > Looking to install Shumai globally via NPM or your package manager? See our [NPM Installation Guide](https://docs.shumai.one/getting-started/quickstart).
 
+### Option 3: Docker with native macOS transcoding
+
+Run the web server and PostgreSQL with pgvector in Docker. A local worker uses Apple VideoToolbox on supported Intel and Apple silicon Macs. Install Docker Compose and Homebrew first. The installer uses Homebrew for missing FFmpeg, ImageMagick, Poppler, LibRaw and ExifTool utilities.
+
+Start in a new directory. For Aliyun images, substitute [docker-compose-aliyun.macos.yaml](docker-compose/local/docker-compose-aliyun.macos.yaml) in the download URL.
+
+```sh
+mkdir shumai && cd shumai
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.macos.yaml -o docker-compose.yaml
+(
+  set -eC
+  umask 077
+  password=$(openssl rand -hex 24)
+  secret=$(openssl rand -hex 32)
+  cat > .env <<EOF
+POSTGRES_PASSWORD=$password
+DATABASE_URL=postgres://shumai:$password@127.0.0.1:5433/shumai_db?sslmode=disable
+BETTER_AUTH_SECRET=$secret
+EOF
+)
+mkdir -p data
+docker compose up -d
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | sh
+```
+
+Keep the generated `.env` private and reuse it on upgrades. Only localhost can reach PostgreSQL on port 5433. Run the installer from this directory so the worker shares `./data` with Docker.
+
+- **Background service** — Press Enter at the prompt to start now and on login. To skip the prompt, replace the final `| sh` with `| sh -s -- --service` or `| sh -s -- --no-service`. Without a service, run `~/.local/bin/shumai-transcode` here in a separate terminal. Jobs wait while the worker is offline.
+- **Verify acceleration** — Open [Shumai](http://localhost:3000), choose **Team Settings → Transcode Settings → Hardware Acceleration → Auto Detect**, and upload a video. Look for `h264_videotoolbox` or `hevc_videotoolbox` in the terminal or `~/Library/Logs/one.shumai.transcode.log`. Unsupported encodes fall back to software.
+- **Stop the service** — Run `launchctl bootout gui/$(id -u)/one.shumai.transcode`. To disable login startup too, remove `~/Library/LaunchAgents/one.shumai.transcode.plist`. Stop the containers with `docker compose down`.
+
 ---
 
 ## Command Line Interface (CLI)

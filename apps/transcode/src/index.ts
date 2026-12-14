@@ -1,9 +1,15 @@
+import { version } from '../package.json'
 import { loadEnvConfig } from '@shumai/core/src/env-loader'
 loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production')
 
 import { initTranscodeWorkflows } from '@shumai/transcode'
 import { TaskQueueTranscode, workflowService } from '@shumai/workflow-core'
 import { handleDaemonCommands } from '@shumai/core/src/utils/daemon'
+
+if (process.argv.includes('--version')) {
+  console.log(version)
+  process.exit(0)
+}
 
 if (process.argv.includes('--check')) {
   console.log('✅ Transcode worker evaluated successfully!')

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **transcode**: Download a standalone transcoder for macOS, Linux or Windows. Mac users can now run the web server in Docker and use Apple VideoToolbox for video encoding on the host.
+
 - **video**: Add hardware-accelerated encoding and GPU decoding support for 10-bit HEVC Main10 review proxies (MP4, HLS, and watermarked copies) using NVENC, VA-API, Quick Sync, AMF, and VideoToolbox, with automatic fallback to software encoding when 10-bit hardware support is unavailable.
 
 ### Fixed

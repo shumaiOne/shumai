@@ -18,6 +18,8 @@ interface Release {
 export function cliReleaseFiles() {
   return [
     ...cliTargetNames.map((target) => archiveName(target)),
+    ...cliTargetNames.map((target) => archiveName(target, version, 'shumai-transcode')),
+    'install-transcode.sh',
     'install.sh',
     'install.ps1',
     'checksums.txt',
