@@ -7,7 +7,7 @@ description: 利用 GPU 硬件加速显著提升视频转码速度并降低 CPU 
 
 硬件加速转码支持将视频编码负载分流至独立显卡或集成 GPU，大幅缩短处理耗时，并为其他系统服务释放宿主机的 CPU 核心资源。
 
-Shumai 内置可用性探测机制，在系统启动时自动测试硬件编码器，并在视频处理期间提供运行时自动回退保障。若 GPU 驱动或设备节点不可用，亦或硬件编码器达到硬件物理限制（例如某些 GPU 对特定分辨率或长宽比例的限制）乃至发生驱动运行时错误，Shumai 均能无缝回退至 CPU 软件编码（`libx264`），确保用户任务不会中断失败。
+Shumai 内置可用性探测机制，在系统启动时自动测试硬件编码器，并在视频处理期间提供运行时自动回退保障。对于 10 位 HEVC Main10 代理，Shumai 会直接探测 10 位 Main10 硬件编码能力。若 GPU 驱动或设备节点不可用、GPU 仅支持 8 位 HEVC 编码，或硬件编码器触发硬件限制乃至驱动运行时错误，Shumai 均能无缝回退至 CPU 软件编码（`libx264` 或 `libx265`），确保用户任务不会中断失败。
 
 ---
 
@@ -28,6 +28,7 @@ Shumai 内置可用性探测机制，在系统启动时自动测试硬件编码�
 - 本文说明以 **Docker Compose** 为准。若使用其他容器编排工具（如 Kubernetes 或 Podman），需配置等效的设备透传参数。
 - **macOS 上的 Docker Desktop** 运行在 Linux 虚拟机内，不支持 Apple Silicon 的 VideoToolbox 设备透传。（直接通过 NPM 或源码在本地原生运行 Shumai 时支持 VideoToolbox 硬件加速）。
 - 硬件加速转码生成的视频码率特征与软件编码略有差异。Shumai 采用针对 Web 流媒体优化的自适应可变码率（VBR）速率控制策略，以确保画面保真度。
+- **10 位 HEVC Main10**：在支持 10 位 HEVC 硬件编码的 GPU 上可用（`hevc_nvenc`、`hevc_vaapi`、`hevc_qsv`、`hevc_amf`、`hevc_videotoolbox`）。瑞芯微 RK3588 MPP（`rkmpp`）仅支持 8 位 HEVC 编码，因此 Rockchip 设备上的 10 位 HEVC Main10 任务会自动使用 `libx265`。
 
 ---
 
@@ -181,9 +182,8 @@ docker compose up -d
 
 在 Shumai Web 端，前往 **团队设置** > **转码设置**。
 
-- **自动（推荐）**：Shumai 按最优优先级顺序自动探测候选硬件编码器（`h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_amf` &rarr; `libx264`）。若硬件加速不可用，则平滑降级至软件编码。
-- **指定编码器**：可将转码流水线显式锁定到指定编码器（如 `NVENC`、`Quick Sync`、`VA-API`）。
-- **关闭**：对所有视频任务强制使用 CPU 软件编码（`libx264`）。
+- **自动（推荐）**：Shumai 按最优优先级顺序自动探测候选硬件编码器（Linux 上 H.264 为 `h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_rkmpp` &rarr; `h264_amf` &rarr; `libx264`，10 位 HEVC Main10 为 `hevc_nvenc` &rarr; `hevc_vaapi` &rarr; `hevc_qsv` &rarr; `hevc_amf` &rarr; `libx265`；macOS 优先使用 `*_videotoolbox`）。若硬件加速不可用，则平滑降级至软件编码。
+- **关闭**：对所有视频任务强制使用 CPU 软件编码（`libx264` / `libx265`）。
 
 ---
 

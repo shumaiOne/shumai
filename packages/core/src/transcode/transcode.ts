@@ -242,11 +242,6 @@ export interface EncoderConfig {
   presetArgs: string[]
 }
 
-const main10Encoder: EncoderConfig = {
-  name: 'libx265',
-  presetArgs: ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1'],
-}
-
 function main10OutputArgs(params: TranscodeVideoParams | TranscodeHlsRenditionParams): string[] {
   const { maxrate, bufsize } = calculateMaxBitrate(
     params.height,
@@ -264,8 +259,6 @@ function main10OutputArgs(params: TranscodeVideoParams | TranscodeHlsRenditionPa
     bitrate ? `${bitrate * 2}k` : bufsize,
     '-pix_fmt',
     'yuv420p10le',
-    '-tag:v',
-    'hvc1',
   ]
   if (params.sourceHdrType === 'hlg') {
     args.push('-x265-params', 'atc-sei=18')
@@ -321,6 +314,85 @@ export const H264_ENCODER_CONFIGS: Record<string, EncoderConfig> = {
   },
 }
 
+export const HEVC_ENCODER_CONFIGS: Record<string, EncoderConfig> = {
+  hevc_nvenc: {
+    name: 'hevc_nvenc',
+    presetArgs: [
+      '-preset',
+      'p4',
+      '-profile:v',
+      'main10',
+      '-rc:v',
+      'vbr',
+      '-cq:v',
+      '26',
+      '-b:v',
+      '0',
+    ],
+  },
+  hevc_qsv: {
+    name: 'hevc_qsv',
+    presetArgs: ['-preset', 'fast', '-profile:v', 'main10', '-global_quality', '26'],
+  },
+  hevc_vaapi: {
+    name: 'hevc_vaapi',
+    presetArgs: ['-compression_level', '4', '-profile:v', 'main10'],
+  },
+  hevc_amf: {
+    name: 'hevc_amf',
+    presetArgs: [
+      '-quality',
+      'balanced',
+      '-profile:v',
+      'main10',
+      '-rc',
+      'qvbr',
+      '-qvbr_quality_level',
+      '26',
+    ],
+  },
+  hevc_videotoolbox: {
+    name: 'hevc_videotoolbox',
+    presetArgs: ['-profile:v', 'main10'],
+  },
+  libx265: {
+    name: 'libx265',
+    presetArgs: ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1'],
+  },
+}
+
+function isHevcEncoder(encoderName: string): boolean {
+  return encoderName === 'libx265' || encoderName.startsWith('hevc_')
+}
+
+function isSoftwareEncoder(encoderName: string): boolean {
+  return encoderName === 'libx264' || encoderName === 'libx265'
+}
+
+function isVaapiEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_vaapi')
+}
+
+function isNvencEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_nvenc')
+}
+
+function isQsvEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_qsv')
+}
+
+function isVideoToolboxEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_videotoolbox')
+}
+
+function isRkmppEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_rkmpp')
+}
+
+function isAmfEncoder(encoderName: string): boolean {
+  return encoderName.endsWith('_amf')
+}
+
 /**
  * How an encoder can also decode and scale on its own device, so frames stay in
  * GPU memory instead of being decoded and scaled on the CPU and uploaded.
@@ -345,6 +417,29 @@ export function resolveHwDecodeInputArgs(
   return config.getInputArgs ? config.getInputArgs(driDevice) : config.inputArgs
 }
 
+function buildQsvHwDecodeConfig(format: 'nv12' | 'p010le'): HardwareDecodeConfig {
+  const inputArgs = [
+    '-hwaccel',
+    'qsv',
+    '-hwaccel_output_format',
+    'qsv',
+    '-async_depth',
+    '4',
+    '-threads',
+    '1',
+  ]
+  return {
+    inputArgs,
+    getInputArgs: (driDevice?: string) => [
+      ...inputArgs,
+      ...(driDevice ? ['-qsv_device', driDevice] : []),
+    ],
+    outputArgs: ['-noautoscale'],
+    scaleFilter: (width, height) =>
+      `scale_qsv=w=${width}:h=${height}:async_depth=4:mode=hq:format=${format}`,
+  }
+}
+
 export const HW_DECODE_CONFIGS: Partial<Record<string, HardwareDecodeConfig>> = {
   h264_nvenc: {
     inputArgs: ['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda', '-threads', '1'],
@@ -352,32 +447,7 @@ export const HW_DECODE_CONFIGS: Partial<Record<string, HardwareDecodeConfig>> = 
     scaleFilter: (width, height) =>
       `scale_cuda=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2:format=nv12`,
   },
-  h264_qsv: {
-    inputArgs: [
-      '-hwaccel',
-      'qsv',
-      '-hwaccel_output_format',
-      'qsv',
-      '-async_depth',
-      '4',
-      '-threads',
-      '1',
-    ],
-    getInputArgs: (driDevice?: string) => [
-      '-hwaccel',
-      'qsv',
-      '-hwaccel_output_format',
-      'qsv',
-      '-async_depth',
-      '4',
-      '-threads',
-      '1',
-      ...(driDevice ? ['-qsv_device', driDevice] : []),
-    ],
-    outputArgs: ['-noautoscale'],
-    scaleFilter: (width, height) =>
-      `scale_qsv=w=${width}:h=${height}:async_depth=4:mode=hq:format=nv12`,
-  },
+  h264_qsv: buildQsvHwDecodeConfig('nv12'),
   h264_vaapi: {
     inputArgs: ['-hwaccel', 'vaapi', '-hwaccel_device', 'accel', '-hwaccel_output_format', 'vaapi'],
     // If the decoder reinitializes mid-stream with a different coded size
@@ -395,11 +465,37 @@ export const HW_DECODE_CONFIGS: Partial<Record<string, HardwareDecodeConfig>> = 
     scaleFilter: (width, height) =>
       `scale_rkrga=w=${width}:h=${height}:format=nv12:afbc=1:async_depth=4`,
   },
+  hevc_nvenc: {
+    inputArgs: ['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda', '-threads', '1'],
+    outputArgs: ['-noautoscale'],
+    scaleFilter: (width, height) =>
+      `scale_cuda=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2:format=p010le`,
+  },
+  hevc_qsv: buildQsvHwDecodeConfig('p010le'),
+  hevc_vaapi: {
+    inputArgs: ['-hwaccel', 'vaapi', '-hwaccel_device', 'accel', '-hwaccel_output_format', 'vaapi'],
+    outputArgs: ['-noautoscale'],
+    scaleFilter: (width, height) =>
+      `scale_vaapi=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2:format=p010:mode=hq`,
+  },
 }
 
 export function getPlatformEncoderCandidates(
   platform: NodeJS.Platform = process.platform,
+  codec: VideoProxyCodec = 'h264',
 ): string[] {
+  if (codec === 'hevc') {
+    switch (platform) {
+      case 'darwin':
+        return ['hevc_videotoolbox', 'hevc_nvenc', 'hevc_qsv', 'hevc_amf']
+      case 'win32':
+        return ['hevc_nvenc', 'hevc_qsv', 'hevc_amf']
+      case 'linux':
+      default:
+        // Rockchip RK3588 MPP hardware HEVC encoder is 8-bit only, so hevc_rkmpp is omitted from 10-bit Main10 candidates.
+        return ['hevc_nvenc', 'hevc_vaapi', 'hevc_qsv', 'hevc_amf']
+    }
+  }
   switch (platform) {
     case 'darwin':
       return ['h264_videotoolbox', 'h264_nvenc', 'h264_qsv', 'h264_amf']
@@ -1216,7 +1312,9 @@ export class TranscodeService {
       return cached
     }
 
-    if (encoder === 'h264_vaapi') {
+    const isHevc = isHevcEncoder(encoder)
+
+    if (isVaapiEncoder(encoder)) {
       const vaapiDevice = this.getVaapiDevice()
       if (!vaapiDevice) {
         this.usableEncodersCache.set(encoder, false)
@@ -1235,11 +1333,12 @@ export class TranscodeService {
           '-i',
           'color=c=black:s=256x256:d=0.04',
           '-vf',
-          'format=nv12,hwupload',
+          isHevc ? 'format=p010,hwupload' : 'format=nv12,hwupload',
           '-frames:v',
           '1',
           '-c:v',
-          'h264_vaapi',
+          encoder,
+          ...(isHevc ? ['-profile:v', 'main10'] : []),
           '-f',
           'null',
           '-',
@@ -1254,17 +1353,22 @@ export class TranscodeService {
     }
 
     try {
+      const driDevice =
+        isHevc && isQsvEncoder(encoder) && process.platform === 'linux' ? this.getDriDevice() : null
       await execFileAsync('ffmpeg', [
         '-loglevel',
         'error',
+        ...(driDevice ? ['-init_hw_device', `qsv=hw,child_device=${driDevice}`] : []),
         '-f',
         'lavfi',
         '-i',
         'color=c=black:s=256x256:d=0.04',
         '-frames:v',
         '1',
+        ...(isHevc ? ['-pix_fmt', 'p010le'] : []),
         '-c:v',
         encoder,
+        ...(isHevc ? ['-profile:v', 'main10'] : []),
         '-f',
         'null',
         '-',
@@ -1278,27 +1382,45 @@ export class TranscodeService {
     }
   }
 
-  async selectH264Encoder(
+  async selectVideoEncoder(
+    codec: VideoProxyCodec = 'h264',
     hardwareAcceleration?: 'off' | 'auto',
     platform: NodeJS.Platform = process.platform,
   ): Promise<EncoderConfig> {
+    const configs = codec === 'hevc' ? HEVC_ENCODER_CONFIGS : H264_ENCODER_CONFIGS
+    const softwareEncoder = codec === 'hevc' ? configs.libx265 : configs.libx264
+
     if (hardwareAcceleration !== 'auto') {
-      return H264_ENCODER_CONFIGS.libx264
+      return softwareEncoder
     }
 
     const available = await this.getAvailableEncoders()
-    const candidates = getPlatformEncoderCandidates(platform)
+    const candidates = getPlatformEncoderCandidates(platform, codec)
     for (const enc of candidates) {
-      if (available.has(enc) && H264_ENCODER_CONFIGS[enc]) {
+      if (available.has(enc) && configs[enc]) {
         const usable = await this.isEncoderUsable(enc)
         if (!usable) {
           continue
         }
-        return H264_ENCODER_CONFIGS[enc]
+        return configs[enc]
       }
     }
 
-    return H264_ENCODER_CONFIGS.libx264
+    return softwareEncoder
+  }
+
+  async selectH264Encoder(
+    hardwareAcceleration?: 'off' | 'auto',
+    platform: NodeJS.Platform = process.platform,
+  ): Promise<EncoderConfig> {
+    return this.selectVideoEncoder('h264', hardwareAcceleration, platform)
+  }
+
+  async selectHevcEncoder(
+    hardwareAcceleration?: 'off' | 'auto',
+    platform: NodeJS.Platform = process.platform,
+  ): Promise<EncoderConfig> {
+    return this.selectVideoEncoder('hevc', hardwareAcceleration, platform)
   }
 
   private isAbortError(err: unknown, signal?: AbortSignal): boolean {
@@ -1313,10 +1435,11 @@ export class TranscodeService {
   }
 
   async transcodeVideo(params: TranscodeVideoParams): Promise<void> {
-    if (params.codec === 'hevc') {
-      return this.executeFfmpegVideoTranscode(params, main10Encoder)
-    }
-    const encoder = await this.selectH264Encoder(params.hardwareAcceleration)
+    const isHevc = params.codec === 'hevc'
+    const encoder = isHevc
+      ? await this.selectHevcEncoder(params.hardwareAcceleration)
+      : await this.selectH264Encoder(params.hardwareAcceleration)
+    const softwareFallback = isHevc ? HEVC_ENCODER_CONFIGS.libx265 : H264_ENCODER_CONFIGS.libx264
 
     if (await this.canUseHwDecode(params, encoder)) {
       try {
@@ -1343,7 +1466,7 @@ export class TranscodeService {
       }
     }
 
-    if (encoder.name !== 'libx264') {
+    if (!isSoftwareEncoder(encoder.name)) {
       try {
         await this.executeFfmpegVideoTranscode(params, encoder)
         return
@@ -1361,12 +1484,12 @@ export class TranscodeService {
             width: params.width,
             height: params.height,
           },
-          'Hardware video transcoding failed; falling back to software transcode (libx264)',
+          `Hardware video transcoding failed; falling back to software transcode (${softwareFallback.name})`,
         )
 
         this.removeFileIfExists(params.outputFile)
 
-        await this.executeFfmpegVideoTranscode(params, H264_ENCODER_CONFIGS.libx264)
+        await this.executeFfmpegVideoTranscode(params, softwareFallback)
         return
       }
     }
@@ -1409,10 +1532,10 @@ export class TranscodeService {
     if (isSourceHdr) {
       return false
     }
-    if (encoder.name === 'h264_vaapi' && !this.getDriDevice()) {
+    if (isVaapiEncoder(encoder.name) && !this.getDriDevice()) {
       return false
     }
-    if (encoder.name === 'h264_qsv' && process.platform === 'linux' && !this.getDriDevice()) {
+    if (isQsvEncoder(encoder.name) && process.platform === 'linux' && !this.getDriDevice()) {
       return false
     }
     const rotation =
@@ -1489,12 +1612,13 @@ export class TranscodeService {
     >,
     options: {
       isVaapi: boolean
+      isHevc: boolean
       driDevice?: string
       hwDecodeConfig?: HardwareDecodeConfig
       frameRate?: number | string
     },
   ): string[] {
-    const { isVaapi, driDevice, hwDecodeConfig, frameRate } = options
+    const { isVaapi, isHevc, driDevice, hwDecodeConfig, frameRate } = options
     const args: string[] = []
 
     if (isVaapi && driDevice) {
@@ -1535,7 +1659,9 @@ export class TranscodeService {
       filterComplex += `,fps=${frameRate}`
     }
     if (isVaapi && !hwDecodeConfig) {
-      filterComplex += ',format=nv12,hwupload=extra_hw_frames=64'
+      filterComplex += isHevc
+        ? ',format=p010,hwupload=extra_hw_frames=64'
+        : ',format=nv12,hwupload=extra_hw_frames=64'
     }
     filterComplex += '[vout]'
 
@@ -1614,7 +1740,10 @@ export class TranscodeService {
       params.sourceHdrType === 'dovi_p5'
     const isHdrOutput = Boolean(params.hdr)
 
-    const isVaapi = encoder.name === 'h264_vaapi'
+    const isHevc = isHevcEncoder(encoder.name)
+    const isVaapi = isVaapiEncoder(encoder.name)
+    const isVideoToolbox = isVideoToolboxEncoder(encoder.name)
+    const isRkmpp = isRkmppEncoder(encoder.name)
     const driDevice = this.getDriDevice() ?? (isVaapi ? '/dev/dri/renderD128' : undefined)
     const hwDecodeConfig = options.hwDecode ? HW_DECODE_CONFIGS[encoder.name] : undefined
     const hwDecode = Boolean(hwDecodeConfig)
@@ -1634,6 +1763,7 @@ export class TranscodeService {
 
     const args = this.buildVideoInputArgs(params, {
       isVaapi,
+      isHevc,
       driDevice,
       hwDecodeConfig,
       frameRate: params.frameRate,
@@ -1676,7 +1806,7 @@ export class TranscodeService {
 
     if (encoder.name === 'libx265') {
       args.push(...main10OutputArgs(params))
-    } else if (encoder.name === 'h264_videotoolbox') {
+    } else if (isVideoToolbox) {
       if (params.videoBitrate) {
         args.push('-b:v', params.videoBitrate)
       } else {
@@ -1714,7 +1844,7 @@ export class TranscodeService {
         '-minrate',
         `${minKbps}k`,
       )
-    } else if (encoder.name === 'h264_rkmpp') {
+    } else if (isRkmpp) {
       if (params.videoBitrate) {
         args.push('-b:v', params.videoBitrate)
       } else {
@@ -1741,7 +1871,11 @@ export class TranscodeService {
     }
 
     if (encoder.name !== 'libx265' && !hwDecode && !isVaapi) {
-      args.push('-pix_fmt', 'yuv420p')
+      args.push('-pix_fmt', isHevc ? 'p010le' : 'yuv420p')
+    }
+
+    if (isHevc) {
+      args.push('-tag:v', 'hvc1')
     }
 
     if (params.toneMapToSdr) {
@@ -1772,10 +1906,11 @@ export class TranscodeService {
   }
 
   async transcodeHlsRendition(params: TranscodeHlsRenditionParams): Promise<void> {
-    if (params.codec === 'hevc') {
-      return this.executeFfmpegHlsTranscode(params, main10Encoder)
-    }
-    const encoder = await this.selectH264Encoder(params.hardwareAcceleration)
+    const isHevc = params.codec === 'hevc'
+    const encoder = isHevc
+      ? await this.selectHevcEncoder(params.hardwareAcceleration)
+      : await this.selectH264Encoder(params.hardwareAcceleration)
+    const softwareFallback = isHevc ? HEVC_ENCODER_CONFIGS.libx265 : H264_ENCODER_CONFIGS.libx264
 
     if (await this.canUseHwDecode(params, encoder)) {
       try {
@@ -1802,7 +1937,7 @@ export class TranscodeService {
       }
     }
 
-    if (encoder.name !== 'libx264') {
+    if (!isSoftwareEncoder(encoder.name)) {
       try {
         await this.executeFfmpegHlsTranscode(params, encoder)
         return
@@ -1820,12 +1955,12 @@ export class TranscodeService {
             width: params.width,
             height: params.height,
           },
-          'Hardware HLS transcoding failed; falling back to software transcode (libx264)',
+          `Hardware HLS transcoding failed; falling back to software transcode (${softwareFallback.name})`,
         )
 
         this.removeDirIfExists(params.outputDir)
 
-        await this.executeFfmpegHlsTranscode(params, H264_ENCODER_CONFIGS.libx264)
+        await this.executeFfmpegHlsTranscode(params, softwareFallback)
         return
       }
     }
@@ -1857,7 +1992,13 @@ export class TranscodeService {
       params.sourceHdrType === 'dovi_p5'
     const isHdrOutput = Boolean(params.hdr)
 
-    const isVaapi = encoder.name === 'h264_vaapi'
+    const isHevc = isHevcEncoder(encoder.name)
+    const isVaapi = isVaapiEncoder(encoder.name)
+    const isQsv = isQsvEncoder(encoder.name)
+    const isNvenc = isNvencEncoder(encoder.name)
+    const isVideoToolbox = isVideoToolboxEncoder(encoder.name)
+    const isRkmpp = isRkmppEncoder(encoder.name)
+    const isAmf = isAmfEncoder(encoder.name)
     const driDevice = this.getDriDevice() ?? (isVaapi ? '/dev/dri/renderD128' : undefined)
     const hwDecodeConfig = options.hwDecode ? HW_DECODE_CONFIGS[encoder.name] : undefined
     const hwDecode = Boolean(hwDecodeConfig)
@@ -1898,6 +2039,7 @@ export class TranscodeService {
 
     const args = this.buildVideoInputArgs(params, {
       isVaapi,
+      isHevc,
       driDevice,
       hwDecodeConfig,
       frameRate: calculatedFps,
@@ -1915,7 +2057,7 @@ export class TranscodeService {
 
     if (encoder.name === 'libx265') {
       args.push(...main10OutputArgs(params))
-    } else if (encoder.name === 'h264_videotoolbox') {
+    } else if (isVideoToolbox) {
       if (params.videoBitrate) {
         args.push('-b:v', params.videoBitrate)
       } else {
@@ -1952,8 +2094,9 @@ export class TranscodeService {
         `${minKbps}k`,
         '-maxrate',
         `${maxKbps}k`,
+        ...(isHevc ? ['-idr_interval', '0'] : []),
       )
-    } else if (encoder.name === 'h264_qsv') {
+    } else if (isQsv) {
       let maxKbps: number
       if (params.videoBitrate) {
         maxKbps = parseBitrateKbps(params.videoBitrate)
@@ -1968,7 +2111,7 @@ export class TranscodeService {
       }
       const targetKbps = Math.max(25, Math.ceil(maxKbps / 1.45))
       args.push('-b:v', `${targetKbps}k`, '-maxrate', `${maxKbps}k`, '-idr_interval', '0')
-    } else if (encoder.name === 'h264_nvenc') {
+    } else if (isNvenc) {
       let maxrateStr: string
       let bufsizeStr: string
       if (params.videoBitrate) {
@@ -2001,7 +2144,7 @@ export class TranscodeService {
         '-forced-idr',
         '1',
       )
-    } else if (encoder.name === 'h264_rkmpp') {
+    } else if (isRkmpp) {
       let maxKbps: number
       if (params.videoBitrate) {
         maxKbps = parseBitrateKbps(params.videoBitrate)
@@ -2015,6 +2158,24 @@ export class TranscodeService {
         maxKbps = parseInt(maxrate, 10)
       }
       args.push('-b:v', `${maxKbps}k`)
+    } else if (isAmf) {
+      let maxrateStr: string
+      let bufsizeStr: string
+      if (params.videoBitrate) {
+        const kbps = parseBitrateKbps(params.videoBitrate)
+        maxrateStr = `${kbps}k`
+        bufsizeStr = `${kbps * 2}k`
+      } else {
+        const res = calculateMaxBitrate(
+          params.height,
+          params.width,
+          params.sourceVideoBitrate,
+          calculatedFps,
+        )
+        maxrateStr = res.maxrate
+        bufsizeStr = res.bufsize
+      }
+      args.push('-maxrate', maxrateStr, '-bufsize', bufsizeStr)
     } else {
       let maxrateStr: string
       let bufsizeStr: string
@@ -2036,7 +2197,11 @@ export class TranscodeService {
     }
 
     if (encoder.name !== 'libx265' && !hwDecode && !isVaapi) {
-      args.push('-pix_fmt', 'yuv420p')
+      args.push('-pix_fmt', isHevc ? 'p010le' : 'yuv420p')
+    }
+
+    if (isHevc) {
+      args.push('-tag:v', 'hvc1')
     }
 
     if (params.toneMapToSdr) {

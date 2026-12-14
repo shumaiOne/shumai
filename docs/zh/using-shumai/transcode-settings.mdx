@@ -58,10 +58,10 @@ Main10 保留 10 位色彩精度，有助于减少渐变画面中的色带。它
 
 ## 硬件加速
 
-Shumai 支持对 H.264 编码使用硬件加速。HEVC Main10 审阅副本使用软件编码。
+Shumai 支持对 H.264 以及 10 位 HEVC Main10 编码使用硬件加速。
 
-- **禁用（软件编码）**：使用标准 CPU `libx264` 软编器并配合恒定速率因子（CRF）。
-- **自动检测**：自动探测并启用可用的 GPU / 硬件加速能力（NVIDIA NVENC、Intel QuickSync、AMD/Intel VA-API、Apple VideoToolbox、Rockchip RKMPP）。
+- **禁用（软件编码）**：使用 CPU 软件编码器（H.264 使用 `libx264`，HEVC Main10 使用 `libx265`）并配合恒定速率因子（CRF）。
+- **自动检测**：自动探测并启用可用的 GPU / 硬件加速能力（NVIDIA NVENC、Intel QuickSync、AMD/Intel VA-API、AMD AMF、Apple VideoToolbox，以及用于 H.264 的 Rockchip RKMPP）。若 GPU 不支持 10 位 HEVC Main10 编码，HEVC 任务会自动回退至 `libx265`。
 
 详见 [硬件加速转码指南](/zh/configuration/hardware-transcoding)，获取 Docker Compose 配置、GPU 透传及驱动前置要求说明。
 

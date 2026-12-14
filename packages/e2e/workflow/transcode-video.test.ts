@@ -128,17 +128,42 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
   })
 
   it.each([
-    { source: 'sdr8', mode: 'hevc', hls: true, expected: ['h264'] },
-    { source: 'sdr10', mode: 'h264_hevc', hls: false, expected: ['h264', 'hevc'] },
-    { source: 'pq', mode: 'h264', hls: true, expected: ['h264'] },
-    { source: 'pq', mode: 'h264_hevc', hls: true, expected: ['h264', 'hevc'] },
-    { source: 'hlg', mode: 'hevc', hls: true, expected: ['hevc'] },
+    {
+      source: 'sdr8',
+      mode: 'hevc',
+      hls: true,
+      hardwareAcceleration: undefined,
+      expected: ['h264'],
+    },
+    {
+      source: 'sdr10',
+      mode: 'h264_hevc',
+      hls: false,
+      hardwareAcceleration: undefined,
+      expected: ['h264', 'hevc'],
+    },
+    { source: 'pq', mode: 'h264', hls: true, hardwareAcceleration: undefined, expected: ['h264'] },
+    {
+      source: 'pq',
+      mode: 'h264_hevc',
+      hls: true,
+      hardwareAcceleration: undefined,
+      expected: ['h264', 'hevc'],
+    },
+    { source: 'hlg', mode: 'hevc', hls: true, hardwareAcceleration: undefined, expected: ['hevc'] },
+    {
+      source: 'pq',
+      mode: 'hevc',
+      hls: true,
+      hardwareAcceleration: 'auto' as const,
+      expected: ['hevc'],
+    },
   ] as const)(
-    'encodes $source with proxy mode $mode and HLS $hls',
-    async ({ source, mode, hls, expected }) => {
+    'encodes $source with proxy mode $mode, HLS $hls, hwaccel $hardwareAcceleration',
+    async ({ source, mode, hls, hardwareAcceleration, expected }) => {
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-main10-'))
       const bucket = process.env.S3_BUCKET!
-      const key = `proxy-modes/${source}-${mode}/source.mp4`
+      const key = `proxy-modes/${source}-${mode}${hardwareAcceleration ? `-${hardwareAcceleration}` : ''}/source.mp4`
       const hdr = source === 'pq' || source === 'hlg'
       const transfer = source === 'pq' ? 'smpte2084' : source === 'hlg' ? 'bt2020-10' : 'bt709'
       const colors = [
@@ -222,7 +247,12 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
               teamId: team.id,
               payload: {
                 projectId: project.id,
-                transcode: { videoProxyMode, hlsEnabled, hlsResolutions: ['480p'] },
+                transcode: {
+                  videoProxyMode,
+                  hlsEnabled,
+                  hlsResolutions: ['480p'],
+                  ...(hardwareAcceleration && { hardwareAcceleration }),
+                },
               },
             },
           })
@@ -341,6 +371,8 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
             expected[0] === 'hevc' ? 'CODECS="hvc1.' : 'CODECS="avc1.',
           )
           if (source === 'hlg') expect(defaultPlaylist).toContain('VIDEO-RANGE=HLG')
+          if (source === 'pq' && expected[0] === 'hevc')
+            expect(defaultPlaylist).toContain('VIDEO-RANGE=PQ')
           if (source === 'pq' && mode === 'h264_hevc') {
             const playlist = await assetService.getHlsMasterPlaylist({
               assetId: asset.id,
