@@ -185,44 +185,65 @@ Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https
 
    There is no downtime or impact on the main Shumai application.
 
-### Option 2: Docker with native macOS transcoding
+### Option 2: Docker with native transcoding
 
-On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hardware-accelerated video encoding. To use hardware encoding on Apple silicon Macs, this setup runs the transcoding worker directly on macOS. The web server and PostgreSQL with pgvector stay in Docker.
+Run the Shumai web server and PostgreSQL with pgvector in Docker, and run the transcoder directly on your host. This setup is designed primarily for Apple silicon Macs because Linux containers on macOS cannot use Apple VideoToolbox for hardware encoding. It also works on Linux and Windows.
 
-> [!NOTE]
-> The native transcoder also runs on Linux and Windows. On Linux with glibc, use the same `install-transcode.sh` script. On Windows, run the following in PowerShell. The installer uses WinGet when available to install missing media tools. For RAW files without embedded previews, add LibRaw’s `dcraw_emu.exe` to `PATH`.
->
-> ```powershell
-> powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
-> ```
+#### 1. Start the Shumai web server and pgvector
 
-Install Docker Compose and Homebrew first. The installer downloads a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release on all supported platforms. It leaves your system FFmpeg unchanged. On macOS, Homebrew supplies missing ImageMagick, Poppler, LibRaw and ExifTool utilities.
-
-Start in a new directory.
+Install Docker Compose, then create a deployment directory, download the Compose file and start the services. In Windows PowerShell, use `curl.exe` in place of `curl`.
 
 ```sh
-mkdir shumai && cd shumai
-curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.macos.yaml -o docker-compose.yaml
-mkdir -p data
+mkdir shumai
+cd shumai
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.native.yaml -o docker-compose.yaml
 docker compose up -d
+```
+
+Open [Shumai](http://localhost:3000). PostgreSQL listens on localhost port 5433. The default credentials are public and intended for local testing. Before sharing this deployment, change the database password and authentication secret in both the Compose file and the worker commands.
+
+> [!IMPORTANT]
+> With local storage (the default), install and start the transcoder in the directory containing `docker-compose.yaml`. Docker creates `./data` automatically. The worker needs read and write access to that same directory. With S3-compatible storage, you can start the worker from any directory as long as both services use the same bucket.
+
+#### 2. Install the native transcoder
+
+The installers provide a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release and leave your system FFmpeg unchanged.
+
+**macOS and Linux**
+
+On macOS, install Homebrew first so the script can install missing ImageMagick, Poppler, LibRaw and ExifTool utilities. Linux requires glibc. The script uses `apt-get` when available to install missing tools.
+
+```sh
 curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
   DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
   BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
   sh
 ```
 
-Install and start the worker here so it shares `./data` with Docker. PostgreSQL listens on localhost port 5433. The default credentials are public and intended for local testing. Before sharing this deployment, change the database password and authentication secret in both the Compose file and the worker commands.
+**Windows**
 
-**Choose how to run the worker** — Press Enter on any platform to select **3**. Keep the terminal open and press Ctrl+C to stop. Configure the database and storage in your deployment directory before starting the worker.
+Run these commands in PowerShell. The installer uses WinGet when available to install missing media tools. For RAW files without embedded previews, add the folder containing LibRaw’s `dcraw_emu.exe` to `PATH`.
+
+```powershell
+$env:DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable'
+$env:BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw='
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
+```
+
+#### 3. Choose how to run the transcoder
+
+Press Enter on any platform to select **3**. Keep the terminal open.
 
 | Option | Behavior |
 | --- | --- |
 | 1 (macOS only) | Start in the background now, at login and after crashes |
-| 2 | Run in the background without automatic restarts. Use `shumai-transcode logs` and `shumai-transcode stop` to manage it |
+| 2 | Run in the background without automatic restarts |
 | 3 (default) | Run in the foreground and show logs |
 | 4 | Install only |
 
-To skip the prompt, replace the final `sh` with `sh -s -- --foreground`, or use `--daemon`, `--install-only` or `--service` (macOS only). The PowerShell script accepts `-Mode Foreground`, `-Mode Daemon` or `-Mode InstallOnly`. After an install-only setup, start the worker from this directory with the following command.
+To skip the prompt, replace the final `sh` in the shell command with `sh -s -- --foreground`, or use `--daemon`, `--install-only` or `--service` (macOS only). When running the downloaded PowerShell script directly, pass `-Mode Foreground`, `-Mode Daemon` or `-Mode InstallOnly`.
+
+If you chose **4**, start the worker manually from the deployment directory. On macOS and Linux, run the following command.
 
 ```sh
 DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
@@ -230,8 +251,19 @@ DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode
   ~/.local/bin/shumai-transcode
 ```
 
-- **Verify acceleration** — Open [Shumai](http://localhost:3000), choose **Team Settings → Transcode Settings → Hardware Acceleration → Auto Detect**, and upload a video. Look for `h264_videotoolbox` or `hevc_videotoolbox` in the terminal or `~/Library/Logs/one.shumai.transcode.log`. Unsupported encodes fall back to software.
-- **Stop the service** — Run `launchctl bootout gui/$(id -u)/one.shumai.transcode`. To disable login startup too, remove `~/Library/LaunchAgents/one.shumai.transcode.plist`. Stop the containers with `docker compose down`.
+On Windows, run `& "$env:LOCALAPPDATA\Shumai\bin\shumai-transcode.cmd"` in the PowerShell session where you set the two environment variables above.
+
+#### 4. Verify hardware acceleration
+
+Open **Team Settings → Transcode Settings → Hardware Acceleration**, select **Auto Detect**, and upload a video. Check the encoder name in the worker logs. On a Mac, `h264_videotoolbox` or `hevc_videotoolbox` indicates hardware encoding. Unsupported encodes fall back to software.
+
+#### 5. Stop the transcoder
+
+- **Foreground** — Press Ctrl+C.
+- **Background daemon** — Use `shumai-transcode logs` to view logs and `shumai-transcode stop` to stop the worker.
+- **macOS login service** — Logs are in `~/Library/Logs/one.shumai.transcode.log`. Run `launchctl bootout gui/$(id -u)/one.shumai.transcode` to stop the service. To disable login startup, remove `~/Library/LaunchAgents/one.shumai.transcode.plist`.
+
+To stop the web server and database too, run `docker compose down` in the deployment directory.
 
 ### Option 3: Run from Source (Development)
 
