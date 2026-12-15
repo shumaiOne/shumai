@@ -22,6 +22,7 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
       env: {
         ...env,
         HOME: home,
+        WORKER_ARGS_FILE: join(home, 'worker-args'),
         PATH: bin + ':/usr/bin:/bin',
         SHUMAI_TRANSCODE_RELEASE_BASE_URL: 'file://' + home,
       },
@@ -38,7 +39,9 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
     await command('sysctl', 'echo 1')
     await command(
       'shumai-transcode',
-      'if [ "$1" = --version ]; then echo ' + version + '; else ffmpeg "$@"; fi',
+      'if [ "$1" = --version ]; then echo ' +
+        version +
+        '; else if [ -n "$WORKER_ARGS_FILE" ]; then echo "$@" > "$WORKER_ARGS_FILE"; fi; ffmpeg "$@"; fi',
     )
     const tools = join(home, 'jellyfin')
     await mkdir(tools)
@@ -131,6 +134,40 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
     await writeFile(archive, 'replaced')
     expect(() => install('--no-service')).toThrow(/checksum does not match/)
   })
+  it.each([
+    ['--daemon', 'private -d'],
+    ['--foreground', 'private'],
+    ['--install-only', 'Installed only.'],
+  ])('selects %s without registering a login service', async (flag, expected) => {
+    const output = install(flag)
+    expect(output).toContain(expected)
+    const args = readFile(join(home, 'worker-args'), 'utf8')
+    if (flag === '--install-only') await expect(args).rejects.toMatchObject({ code: 'ENOENT' })
+    else expect((await args).trim()).toBe(flag === '--daemon' ? '-d' : '')
+    await expect(readFile(join(home, 'launch'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it.each([
+    ['darwin', '', 'foreground'],
+    ['darwin', '1', 'service'],
+    ['linux', '1\n2', 'daemon'],
+    ['linux', '4', 'install'],
+  ])('selects the interactive mode on %s for %j', async (platform, answer, expected) => {
+    const script = await readFile(join(home, 'installer.sh'), 'utf8')
+    // Route the controlling terminal to the test's stdin and stderr.
+    const menu = script
+      .slice(script.indexOf('choose_mode()'), script.indexOf('service_setup()'))
+      .replaceAll('</dev/tty', '<&0')
+      .replaceAll('>/dev/tty', '>&2')
+    const result = execFileSync('/bin/sh', ['-c', menu + '\nchoose_mode; echo "$mode"'], {
+      input: answer + '\n',
+      env: { platform },
+      stdio: 'pipe',
+      encoding: 'utf8',
+    })
+    expect(result.trim()).toBe(expected)
+  })
+
   it('checks dependencies and installs without launchd', async () => {
     const output = install('--no-service')
     expect(output).toContain('Installed shumai-transcode')

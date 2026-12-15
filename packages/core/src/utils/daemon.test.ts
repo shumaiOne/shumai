@@ -112,11 +112,28 @@ describe('handleDaemonCommands', () => {
     await expect(handleDaemonCommands(appName, runFn)).rejects.toThrow('process.exit')
 
     expect(runFn).not.toHaveBeenCalled()
-    expect(spawn).toHaveBeenCalled()
+    expect(spawn).toHaveBeenCalledWith(
+      'node',
+      ['script.js'],
+      expect.objectContaining({ detached: true }),
+    )
     expect(existsSync(pidFile)).toBe(true)
     expect(readFileSync(pidFile, 'utf8').trim()).toBe('99999')
     expect(mockExit).toHaveBeenCalledWith(0)
   })
+
+  it.each(['/$bunfs/root/shumai-transcode', 'B:\\~BUN\\root\\shumai-transcode.exe'])(
+    'relaunches the compiled executable without passing its virtual entrypoint %s',
+    async (entry) => {
+      process.argv = ['bun', entry, '-d', '--idle-timeout=5']
+      await expect(handleDaemonCommands(appName, vi.fn())).rejects.toThrow('process.exit')
+      expect(spawn).toHaveBeenCalledWith(
+        process.execPath,
+        ['--idle-timeout=5'],
+        expect.objectContaining({ detached: true }),
+      )
+    },
+  )
 
   it('restarts the process if restart command is passed', async () => {
     process.argv = ['node', 'script.js', 'restart']

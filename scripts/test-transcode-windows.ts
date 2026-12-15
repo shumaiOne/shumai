@@ -49,6 +49,8 @@ try {
         '-InstallDir',
         installDir,
         '-NoModifyPath',
+        '-Mode',
+        'InstallOnly',
       ],
       {
         cwd: root,
@@ -68,6 +70,7 @@ try {
     '@echo %* > "%~dp0arguments.txt"\r\n@copy /Y "%~dp0magick.cmd" "%~dp0exiftool.cmd" >nul\r\n',
   )
   const result = await install()
+  assert.match(result.stdout, /Installed only/)
   assert.match(result.stdout, /Verified Jellyfin FFmpeg and FFprobe/)
   assert.match(
     await readFile(join(root, 'arguments.txt'), 'utf8'),

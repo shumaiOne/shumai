@@ -213,7 +213,16 @@ curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-
 
 Install and start the worker here so it shares `./data` with Docker. PostgreSQL listens on localhost port 5433. The default credentials are public and intended for local testing. Before sharing this deployment, change the database password and authentication secret in both the Compose file and the worker commands.
 
-**Background service** — Press Enter at the prompt to start now and on login. To skip the prompt, replace the final `sh` with `sh -s -- --service` or `sh -s -- --no-service`. Without a service, run the following command in another terminal from this directory. Jobs wait while the worker is offline.
+**Choose how to run the worker** — Press Enter on any platform to select **3**. Keep the terminal open and press Ctrl+C to stop. Configure the database and storage in your deployment directory before starting the worker.
+
+| Option | Behavior |
+| --- | --- |
+| 1 (macOS only) | Start in the background now, at login and after crashes |
+| 2 | Run in the background without automatic restarts. Use `shumai-transcode logs` and `shumai-transcode stop` to manage it |
+| 3 (default) | Run in the foreground and show logs |
+| 4 | Install only |
+
+To skip the prompt, replace the final `sh` with `sh -s -- --foreground`, or use `--daemon`, `--install-only` or `--service` (macOS only). The PowerShell script accepts `-Mode Foreground`, `-Mode Daemon` or `-Mode InstallOnly`. After an install-only setup, start the worker from this directory with the following command.
 
 ```sh
 DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \

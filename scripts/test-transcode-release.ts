@@ -214,6 +214,25 @@ try {
   ]) {
     execFileSync(process.execPath, args, { env, stdio: 'inherit', cwd: repoRoot })
   }
+  // Check that the compiled worker can detach, reach DBOS and drain on its own.
+  // Keep daemon PID and log files separate from the user's running worker.
+  const daemonEnv = { ...env, HOME: dir, USERPROFILE: dir, NODE_ENV: 'production' }
+  const daemonLog = join(dir, '.shumai/logs/shumai-transcode.log')
+  const daemonPid = join(dir, '.shumai/pids/shumai-transcode.pid')
+  execFileSync(binary, ['-d', '--idle-timeout=1000'], {
+    cwd: dir,
+    env: daemonEnv,
+    stdio: 'inherit',
+    timeout: 30000,
+  })
+  const deadline = Date.now() + 30000
+  while (true) {
+    const log = await readFile(daemonLog, 'utf8').catch(() => '')
+    if (log.includes('Inactive for 1s') && !(await Bun.file(daemonPid).exists())) break
+    assert.ok(Date.now() < deadline, 'Daemon failed to start and drain: ' + log.slice(-1500))
+    await Bun.sleep(200)
+  }
+  console.log('PASS', target, 'background daemon startup and idle shutdown')
   // The server owns agent/archive queues only. All transcode jobs must be
   // processed by the extracted worker, with no workspace node_modules nearby.
   const opts = { cwd: dir, stdout: 'inherit', stderr: 'inherit' } as const

@@ -1,7 +1,9 @@
 param(
     [string]$Version = '__SHUMAI_CLI_VERSION__',
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Shumai\bin'),
-    [switch]$NoModifyPath
+    [switch]$NoModifyPath,
+    [ValidateSet('Ask', 'Daemon', 'Foreground', 'InstallOnly')]
+    [string]$Mode = 'Ask'
 )
 
 function Initialize-ShumaiMediaTools {
@@ -177,3 +179,25 @@ finally {
     if ($staged -and (Test-Path -LiteralPath $staged)) { Remove-Item -LiteralPath $staged -Force }
     if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force }
 }
+
+if ($Mode -eq 'Ask' -and [Console]::IsInputRedirected) { $Mode = 'InstallOnly' }
+while ($Mode -eq 'Ask') {
+    Write-Host 'How would you like to run shumai-transcode?'
+    Write-Host '  2. Background daemon (no automatic startup)'
+    Write-Host '  3. Foreground (default, Ctrl+C to stop)'
+    Write-Host '  4. Install only'
+    $choice = Read-Host 'Select [2/3/4] (default: 3)'
+    switch ($choice) {
+        '2' { $Mode = 'Daemon' }
+        '3' { $Mode = 'Foreground' }
+        ''  { $Mode = 'Foreground' }
+        '4' { $Mode = 'InstallOnly' }
+        default { Write-Host 'Choose one of the listed numbers.' }
+    }
+}
+switch ($Mode) {
+    'Daemon' { & $destination -d }
+    'Foreground' { & $destination }
+    'InstallOnly' { Write-Output "Installed only. Run $destination from your deployment directory to start." }
+}
+if ($Mode -ne 'InstallOnly' -and $LASTEXITCODE -ne 0) { throw "Worker exited with code $LASTEXITCODE" }

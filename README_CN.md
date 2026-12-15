@@ -238,7 +238,16 @@ curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-
 
 请在此目录安装和启动转码程序，让它和 Docker 共享 `./data`。数据库的 5433 端口仅限本机访问。默认密码和密钥已公开，仅供本地测试。对外开放服务前，请同时修改 Compose 文件和转码程序命令中的数据库密码与认证密钥。
 
-**后台服务** — 提示时按回车可立即启动并在登录时自动运行。将最后的 `sh` 改为 `sh -s -- --service` 或 `sh -s -- --no-service` 可跳过询问。若不安装后台服务，请在此目录打开另一个终端运行以下命令。转码程序离线时任务会排队等待。
+**选择运行方式** — 在三个系统上按回车都会选择 **3**，在前台启动转码程序。请保持终端开启，按 Ctrl+C 可停止。启动前请在部署目录配置好数据库连接和存储。
+
+| 选项 | 行为 |
+| --- | --- |
+| 1（仅限 macOS） | 立即在后台运行，登录时自动启动，崩溃后自动重启 |
+| 2 | 在后台运行，不自动重启。使用 `shumai-transcode logs` 查看日志，使用 `shumai-transcode stop` 停止 |
+| 3（默认） | 在前台运行并显示日志 |
+| 4 | 仅安装，不启动 |
+
+跳过提示时，将最后的 `sh` 改为 `sh -s -- --foreground`，或使用 `--daemon`、`--install-only`、`--service`（仅限 macOS）。PowerShell 脚本支持 `-Mode Foreground`、`-Mode Daemon` 和 `-Mode InstallOnly`。仅安装后，可在此目录运行以下命令启动转码程序。
 
 ```sh
 DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \

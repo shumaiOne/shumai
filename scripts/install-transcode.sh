@@ -66,18 +66,35 @@ dependencies() {
   fi
 }
 
+choose_mode() {
+  # The installer itself may be piped into sh, so read the terminal directly.
+  mode=install
+  ( : </dev/tty ) 2>/dev/null || return 0
+  while :; do
+    {
+      echo 'How would you like to run shumai-transcode?'
+      options=2/3/4
+      if [ "$platform" = darwin ]; then
+        echo '  1. macOS service (start now, at login and after crashes)'
+        options=1/2/3/4
+      fi
+      echo '  2. Background daemon (no automatic startup)'
+      echo '  3. Foreground (default, Ctrl+C to stop)'
+      echo '  4. Install only'
+      printf 'Select [%s] (default: 3): ' "$options"
+    } >/dev/tty
+    read -r answer </dev/tty || return 0
+    case "$answer" in
+      1) if [ "$platform" = darwin ]; then mode=service; return; fi ;;
+      2) mode=daemon; return ;;
+      3|'') mode=foreground; return ;;
+      4) return ;;
+    esac
+    echo 'Choose one of the listed numbers.' >/dev/tty
+  done
+}
+
 service_setup() {
-  [ "$platform" = darwin ] || return 0
-  [ "$service" != no ] || return 0
-  if [ "$service" = ask ]; then
-    if ( : </dev/tty ) 2>/dev/null; then
-      printf 'Start at login and restart after crashes in %s? [Y/n] ' "$PWD" >/dev/tty
-      read -r answer </dev/tty || return 0
-      case "$answer" in ''|y|Y|yes|YES) ;; *) return 0 ;; esac
-    else
-      return 0
-    fi
-  fi
   if [ -z "${DATABASE_URL:-}" ]; then
     [ -f .env ] && grep -q '^DATABASE_URL=.' .env || fail 'Set DATABASE_URL for the login service'
   fi
@@ -114,19 +131,21 @@ service_setup() {
 }
 
 main() {
-  service=ask
+  mode=ask
   version='__SHUMAI_CLI_VERSION__'
   install_dir="${HOME:?HOME must be set}/.local/bin"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --service) service=yes; shift ;;
-      --no-service) service=no; shift ;;
+      --service) mode=service; shift ;;
+      --daemon) mode=daemon; shift ;;
+      --foreground) mode=foreground; shift ;;
+      --install-only|--no-service) mode=install; shift ;;
       --version|--install-dir)
         [ "$#" -ge 2 ] && [ -n "$2" ] || fail "$1 requires a value"
         case "$1" in --version) version=${2#v} ;; --install-dir) install_dir=$2 ;; esac
         shift 2 ;;
       --help|-h)
-        printf 'Usage: install-transcode.sh [--service|--no-service] [--version X.Y.Z] [--install-dir DIRECTORY]\n'
+        printf 'Usage: install-transcode.sh [--service|--daemon|--foreground|--install-only|--no-service] [--version X.Y.Z] [--install-dir DIRECTORY]\n'
         return ;;
       *) fail "Unknown option: $1" ;;
     esac
@@ -141,7 +160,7 @@ main() {
       if ldd --version 2>&1 | grep -qi musl; then fail 'Linux musl/Alpine is not supported; use the npm package instead'; fi ;;
     *) fail 'Supported systems are macOS and Linux with glibc' ;;
   esac
-  if [ "$service" = yes ] && [ "$platform" != darwin ]; then fail '--service requires macOS'; fi
+  if [ "$mode" = service ] && [ "$platform" != darwin ]; then fail '--service requires macOS'; fi
   machine=$(uname -m)
   if [ "$platform" = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then machine=arm64; fi
   case "$machine" in
@@ -229,7 +248,6 @@ LAUNCHER
   mv -f "$staged" "$destination"
   staged=''
   printf 'Installed shumai-transcode %s to %s\n' "$version" "$destination"
-  service_setup
   case ":${PATH:-}:" in
     *":$install_dir:"*) ;;
     *)
@@ -245,6 +263,16 @@ LAUNCHER
   if [ -n "$resolved" ] && [ "$resolved" != "$destination" ]; then
     printf 'Your PATH currently selects another installation: %s\n' "$resolved"
   fi
+  if [ "$mode" = ask ]; then choose_mode; fi
+  case "$mode" in
+    service) service_setup ;;
+    daemon) "$destination" -d ;;
+    foreground)
+      rm -rf "$temporary"
+      trap - 0 HUP INT TERM
+      exec "$destination" ;;
+    install) echo "Installed only. Run $destination from your deployment directory to start." ;;
+  esac
 }
 
 main "$@"
