@@ -104,31 +104,35 @@ jobs:
           merge-multiple: true
           path: out/transcode-release
       - run: bun scripts/build-transcode-installers.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
+        id: shell
         with:
-          name: native-transcode-installers
-          path: out/transcode-installers/
+          path: out/transcode-installers/install-transcode.sh
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        id: powershell
+        with:
+          path: out/transcode-installers/install-transcode.ps1
+          archive: false
           if-no-files-found: error
           retention-days: 7
       - name: Show test installation commands
         run: |
-          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ### Test the native transcoder
-          Use an authenticated GitHub CLI from your deployment directory. These scripts fetch this run's worker and verify its checksum. Artifacts expire after seven days.
+          Download the script for your platform into your deployment directory. Sign in with GitHub CLI before running it. Each installer fetches this run's worker and verifies its checksum. Artifacts expire after seven days.
 
-          ~~~
-          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n native-transcode-installers -D installers-$GITHUB_RUN_ID
-          ~~~
-
-          Apple silicon or Linux
+          **Apple silicon or Linux** · [Download install-transcode.sh](${{ steps.shell.outputs.artifact-url }})
 
           ~~~sh
-          sh installers-$GITHUB_RUN_ID/install-transcode.sh
+          sh ./install-transcode.sh
           ~~~
 
-          Windows
+          **Windows** · [Download install-transcode.ps1](${{ steps.powershell.outputs.artifact-url }})
 
           ~~~powershell
-          powershell -NoProfile -ExecutionPolicy Bypass -File installers-$GITHUB_RUN_ID/install-transcode.ps1
+          powershell -NoProfile -ExecutionPolicy Bypass -File ./install-transcode.ps1
           ~~~
           EOF
