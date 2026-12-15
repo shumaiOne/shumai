@@ -1,3 +1,4 @@
+import { runFfmpeg } from '@shumai/ffmpeg'
 import { assetService } from '@shumai/core/src/asset/asset'
 import { logger } from '@shumai/core/src/logger'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -223,12 +224,14 @@ export class CommentFrameService {
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_FRAME_TIMEOUT_MS
     this.execFileFn =
       options?.execFileFn ??
-      ((file, args, opts) =>
-        execFileAsync(file, args, {
+      ((file, args, opts) => {
+        const options = {
           signal: opts?.signal,
           timeout: opts?.timeout,
           maxBuffer: 10 * 1024 * 1024,
-        }))
+        }
+        return file === 'ffmpeg' ? runFfmpeg(args, options) : execFileAsync(file, args, options)
+      })
   }
 
   async extractFrame(params: ExtractCommentFrameParams): Promise<ExtractCommentFrameResult> {
