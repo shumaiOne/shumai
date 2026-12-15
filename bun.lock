@@ -154,6 +154,7 @@
         "@shumai/core": "workspace:*",
         "@shumai/db": "workspace:*",
         "@shumai/dtos": "workspace:*",
+        "@shumai/ffmpeg": "workspace:*",
         "@shumai/operations": "workspace:*",
         "@shumai/workflow-core": "workspace:*",
         "adm-zip": "0.6.0",
@@ -222,6 +223,7 @@
         "@modelcontextprotocol/client": "2.0.0",
         "@shumai/db": "workspace:*",
         "@shumai/dtos": "workspace:*",
+        "@shumai/ffmpeg": "workspace:*",
         "@shumai/operations": "workspace:*",
         "@sinclair/typebox": "0.34.52",
         "adm-zip": "0.6.0",
@@ -293,6 +295,10 @@
         "sharp": "0.35.4",
       },
     },
+    "packages/ffmpeg": {
+      "name": "@shumai/ffmpeg",
+      "version": "0.7.4",
+    },
     "packages/operations": {
       "name": "@shumai/operations",
       "version": "0.7.4",
@@ -311,6 +317,7 @@
         "@shumai/core": "workspace:*",
         "@shumai/db": "workspace:*",
         "@shumai/dtos": "workspace:*",
+        "@shumai/ffmpeg": "workspace:*",
         "@shumai/workflow-core": "workspace:*",
         "ulid": "3.0.2",
       },
@@ -1124,6 +1131,8 @@
     "@shumai/dtos": ["@shumai/dtos@workspace:packages/dtos"],
 
     "@shumai/e2e": ["@shumai/e2e@workspace:packages/e2e"],
+
+    "@shumai/ffmpeg": ["@shumai/ffmpeg@workspace:packages/ffmpeg"],
 
     "@shumai/operations": ["@shumai/operations@workspace:packages/operations"],
 

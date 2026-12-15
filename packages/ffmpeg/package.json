@@ -1,0 +1,9 @@
+{
+  "name": "@shumai/ffmpeg",
+  "version": "0.7.4",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {}
+}
