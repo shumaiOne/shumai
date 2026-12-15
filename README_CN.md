@@ -310,7 +310,7 @@ DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode
      -e POSTGRES_PASSWORD=shumai_password \
      -e POSTGRES_DB=shumai_db \
      -p 5432:5432 \
-     -d docker.m.daocloud.io/pgvector/pgvector:pg18
+     -d docker.m.daocloud.io/pgvector/pgvector:1.0.0-pg18-bookworm
    ```
 
 3. 在项目根目录下创建一个 `.env` 文件，填入以下基础配置：

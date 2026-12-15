@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg18
+    image: pgvector/pgvector:1.0.0-pg18-bookworm
     container_name: shumai_postgres
     environment:
       POSTGRES_USER: shumai

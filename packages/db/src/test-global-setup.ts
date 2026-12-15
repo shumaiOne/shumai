@@ -8,7 +8,7 @@ let dbContainer: import('@testcontainers/postgresql').StartedPostgreSqlContainer
 
 export async function globalTestSetup() {
   console.log('Starting Testcontainers for global setup...')
-  dbContainer = await new PostgreSqlContainer('pgvector/pgvector:pg18').start()
+  dbContainer = await new PostgreSqlContainer('pgvector/pgvector:1.0.0-pg18-bookworm').start()
 
   const databaseUrl = dbContainer.getConnectionUri()
   console.log('Database started at:', databaseUrl)

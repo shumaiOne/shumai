@@ -149,7 +149,7 @@ kubectl apply -k eks/
 
 This applies:
 - [`eks/storageclass.yaml`](./storageclass.yaml): Configures `gp3` as the default StorageClass using `ebs.csi.aws.com` with `WaitForFirstConsumer` binding and dynamic EBS volume expansion.
-- PostgreSQL (`pgvector:pg18`) with durable EBS storage.
+- PostgreSQL (`pgvector/pgvector:1.0.0-pg18-bookworm`) with durable EBS storage.
 - Garage S3 object store with automatic bucket and CORS initialization (`garage-init` job).
 - Shumai API & Web server.
 - KEDA `ScaledJob` for transcode worker auto-scaling.

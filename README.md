@@ -284,7 +284,7 @@ To set up Shumai locally for development:
      -e POSTGRES_PASSWORD=shumai_password \
      -e POSTGRES_DB=shumai_db \
      -p 5432:5432 \
-     -d pgvector/pgvector:pg18
+     -d pgvector/pgvector:1.0.0-pg18-bookworm
    ```
 3. Create a `.env` file at the root of the workspace:
    ```env
