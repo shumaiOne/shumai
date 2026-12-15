@@ -185,7 +185,7 @@ Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https
 
    There is no downtime or impact on the main Shumai application.
 
-### Option 2: Docker with native transcoding
+### Option 2: Docker Compose with native transcoding
 
 Run the Shumai web server and PostgreSQL with pgvector in Docker, and run the transcoder directly on your host. This setup is designed primarily for Apple silicon Macs because Linux containers on macOS cannot use Apple VideoToolbox for hardware encoding. It also works on Linux and Windows.
 
@@ -202,10 +202,10 @@ docker compose up -d
 
 Open [Shumai](http://localhost:3000). PostgreSQL listens on localhost port 5433. The default credentials are public and intended for local testing. Before sharing this deployment, change the database password and authentication secret in both the Compose file and the worker commands.
 
+#### 2. Install the native transcoder
+
 > [!IMPORTANT]
 > With local storage (the default), install and start the transcoder in the directory containing `docker-compose.yaml`. Docker creates `./data` automatically. The worker needs read and write access to that same directory. With S3-compatible storage, you can start the worker from any directory as long as both services use the same bucket.
-
-#### 2. Install the native transcoder
 
 The installers provide a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release and leave your system FFmpeg unchanged.
 
@@ -219,6 +219,8 @@ curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-
   BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
   sh
 ```
+
+Before running the command, adjust the environment variables to match your `docker-compose.yaml`. Set `BETTER_AUTH_SECRET` to the same value as the web server. In `DATABASE_URL`, use the PostgreSQL username, password and database name from Compose. The worker runs on the host, so use the published PostgreSQL address and port (`127.0.0.1:5433` by default).
 
 **Windows**
 

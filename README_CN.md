@@ -210,7 +210,7 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
    主 Shumai 服务的运行不会受到任何影响，不需要停机。
 
-### 方案二：Docker 搭配原生转码
+### 方案二：Docker Compose 搭配原生转码
 
 在 Docker 中运行 Shumai Web 服务和带 pgvector 的 PostgreSQL，在宿主机上运行转码程序。这个方案主要面向搭载 Apple 芯片的 Mac，因为 macOS 上的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。Linux 和 Windows 也可以使用这个方案。
 
@@ -227,10 +227,10 @@ docker compose up -d
 
 打开 [Shumai](http://localhost:3000)。PostgreSQL 的 5433 端口仅限本机访问。默认密码和密钥已公开，仅供本地测试。对外开放服务前，请同时修改 Compose 文件和转码程序命令中的数据库密码与认证密钥。
 
+#### 2. 安装原生转码程序
+
 > [!IMPORTANT]
 > 使用默认的本地存储时，请在 `docker-compose.yaml` 所在目录安装和启动转码程序。Docker 会自动创建 `./data`，转码程序也需要读写这个目录。使用兼容 S3 的对象存储时没有此目录限制，请确保 Web 服务和转码程序访问同一个存储桶。
-
-#### 2. 安装原生转码程序
 
 安装脚本会为转码程序单独安装与 Docker 镜像版本一致的 Jellyfin FFmpeg 和 FFprobe，保留系统原有的 FFmpeg。
 
@@ -244,6 +244,8 @@ curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-
   BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
   sh
 ```
+
+运行命令前，请根据实际使用的 `docker-compose.yaml` 调整环境变量。`BETTER_AUTH_SECRET` 应与 Web 服务的密钥一致。`DATABASE_URL` 中的用户名、密码和数据库名应与 PostgreSQL 配置一致。转码程序在宿主机上运行，请使用映射到宿主机的地址和端口（默认为 `127.0.0.1:5433`）。
 
 **Windows**
 
