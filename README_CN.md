@@ -228,25 +228,24 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 ```sh
 mkdir shumai && cd shumai
 curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.macos.yaml -o docker-compose.yaml
-(
-  set -eC
-  umask 077
-  password=$(openssl rand -hex 24)
-  secret=$(openssl rand -hex 32)
-  cat > .env <<EOF
-POSTGRES_PASSWORD=$password
-DATABASE_URL=postgres://shumai:$password@127.0.0.1:5433/shumai_db?sslmode=disable
-BETTER_AUTH_SECRET=$secret
-EOF
-)
 mkdir -p data
 docker compose up -d
-curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | sh
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
+  DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  sh
 ```
 
-请妥善保管生成的 `.env`，升级时沿用原文件。数据库的 5433 端口仅限本机访问。请在此目录执行安装脚本，确保转码程序和 Docker 共享 `./data`。
+请在此目录安装和启动转码程序，让它和 Docker 共享 `./data`。数据库的 5433 端口仅限本机访问。默认密码和密钥已公开，仅供本地测试。对外开放服务前，请同时修改 Compose 文件和转码程序命令中的数据库密码与认证密钥。
 
-- **后台服务** — 提示时按回车可立即启动并在登录时自动运行。将最后的 `| sh` 改为 `| sh -s -- --service` 或 `| sh -s -- --no-service` 可跳过询问。若不安装后台服务，请在此目录打开另一个终端运行 `~/.local/bin/shumai-transcode`。转码程序离线时任务会排队等待。
+**后台服务** — 提示时按回车可立即启动并在登录时自动运行。将最后的 `sh` 改为 `sh -s -- --service` 或 `sh -s -- --no-service` 可跳过询问。若不安装后台服务，请在此目录打开另一个终端运行以下命令。转码程序离线时任务会排队等待。
+
+```sh
+DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  ~/.local/bin/shumai-transcode
+```
+
 - **验证硬件加速** — 打开 [Shumai](http://localhost:3000)，在「团队设置 → 转码设置」中将硬件加速设为「自动检测」，上传视频后检查终端或 `~/Library/Logs/one.shumai.transcode.log` 中是否出现 `h264_videotoolbox` 或 `hevc_videotoolbox`。不支持时会自动使用软件编码。
 - **停止服务** — 运行 `launchctl bootout gui/$(id -u)/one.shumai.transcode`。如需取消登录自启，删除 `~/Library/LaunchAgents/one.shumai.transcode.plist`。通过 `docker compose down` 停止容器。
 

@@ -78,7 +78,9 @@ service_setup() {
       return 0
     fi
   fi
-  [ -f .env ] && grep -q '^DATABASE_URL=.' .env || fail 'Create .env with DATABASE_URL in the deployment directory first'
+  if [ -z "${DATABASE_URL:-}" ]; then
+    [ -f .env ] && grep -q '^DATABASE_URL=.' .env || fail 'Set DATABASE_URL for the login service'
+  fi
   label=one.shumai.transcode
   domain="gui/$(id -u)"
   mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
@@ -92,6 +94,12 @@ service_setup() {
   plutil -insert WorkingDirectory -string "$PWD" "$file"
   plutil -insert EnvironmentVariables -dictionary "$file"
   plutil -insert EnvironmentVariables.PATH -string "$PATH" "$file"
+  if [ -n "${DATABASE_URL:-}" ]; then
+    plutil -insert EnvironmentVariables.DATABASE_URL -string "$DATABASE_URL" "$file"
+  fi
+  if [ -n "${BETTER_AUTH_SECRET:-}" ]; then
+    plutil -insert EnvironmentVariables.BETTER_AUTH_SECRET -string "$BETTER_AUTH_SECRET" "$file"
+  fi
   plutil -insert RunAtLoad -bool true "$file"
   plutil -insert KeepAlive -bool true "$file"
   plutil -insert StandardOutPath -string "$log" "$file"

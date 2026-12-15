@@ -16,10 +16,11 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
     await writeFile(file, '#!/bin/sh\n' + body + '\n')
     await chmod(file, 0o755)
   }
-  const install = (flag: string) =>
+  const install = (flag: string, env: Record<string, string> = {}) =>
     execFileSync('/bin/sh', [join(home, 'installer.sh'), '--version', version, flag], {
       cwd: home,
       env: {
+        ...env,
         HOME: home,
         PATH: bin + ':/usr/bin:/bin',
         SHUMAI_TRANSCODE_RELEASE_BASE_URL: 'file://' + home,
@@ -142,6 +143,25 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
     ).toBe('private a b')
     expect(output).toContain('VideoToolbox H.264 hardware encoding works')
     expect(await readFile(join(home, 'packages'), 'utf8')).toContain('install exiftool')
+    await expect(readFile(join(home, 'launch'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+  it('persists inline worker settings for login without an environment file', async () => {
+    const env = {
+      DATABASE_URL: 'postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable',
+      BETTER_AUTH_SECRET: 'test-secret',
+      UNRELATED: 'private',
+    }
+    install('--service', env)
+    const plist = await readFile(join(home, 'plist'), 'utf8')
+    expect(plist).toContain('EnvironmentVariables.DATABASE_URL -string ' + env.DATABASE_URL)
+    expect(plist).toContain(
+      'EnvironmentVariables.BETTER_AUTH_SECRET -string ' + env.BETTER_AUTH_SECRET,
+    )
+    expect(plist).not.toContain('UNRELATED')
+    await expect(readFile(join(home, '.env'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+  it('requires a database URL before registering a service', async () => {
+    expect(() => install('--service')).toThrow(/DATABASE_URL/)
     await expect(readFile(join(home, 'launch'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
   it('uses the deployment directory and registers a per-user service', async () => {

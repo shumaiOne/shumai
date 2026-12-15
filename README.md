@@ -203,25 +203,24 @@ Start in a new directory.
 ```sh
 mkdir shumai && cd shumai
 curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.macos.yaml -o docker-compose.yaml
-(
-  set -eC
-  umask 077
-  password=$(openssl rand -hex 24)
-  secret=$(openssl rand -hex 32)
-  cat > .env <<EOF
-POSTGRES_PASSWORD=$password
-DATABASE_URL=postgres://shumai:$password@127.0.0.1:5433/shumai_db?sslmode=disable
-BETTER_AUTH_SECRET=$secret
-EOF
-)
 mkdir -p data
 docker compose up -d
-curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | sh
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
+  DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  sh
 ```
 
-Keep the generated `.env` private and reuse it on upgrades. Only localhost can reach PostgreSQL on port 5433. Run the installer from this directory so the worker shares `./data` with Docker.
+Install and start the worker here so it shares `./data` with Docker. PostgreSQL listens on localhost port 5433. The default credentials are public and intended for local testing. Before sharing this deployment, change the database password and authentication secret in both the Compose file and the worker commands.
 
-- **Background service** — Press Enter at the prompt to start now and on login. To skip the prompt, replace the final `| sh` with `| sh -s -- --service` or `| sh -s -- --no-service`. Without a service, run `~/.local/bin/shumai-transcode` here in a separate terminal. Jobs wait while the worker is offline.
+**Background service** — Press Enter at the prompt to start now and on login. To skip the prompt, replace the final `sh` with `sh -s -- --service` or `sh -s -- --no-service`. Without a service, run the following command in another terminal from this directory. Jobs wait while the worker is offline.
+
+```sh
+DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  ~/.local/bin/shumai-transcode
+```
+
 - **Verify acceleration** — Open [Shumai](http://localhost:3000), choose **Team Settings → Transcode Settings → Hardware Acceleration → Auto Detect**, and upload a video. Look for `h264_videotoolbox` or `hevc_videotoolbox` in the terminal or `~/Library/Logs/one.shumai.transcode.log`. Unsupported encodes fall back to software.
 - **Stop the service** — Run `launchctl bootout gui/$(id -u)/one.shumai.transcode`. To disable login startup too, remove `~/Library/LaunchAgents/one.shumai.transcode.plist`. Stop the containers with `docker compose down`.
 
