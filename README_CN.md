@@ -212,7 +212,7 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
 ### 方案二：Docker 搭配 macOS 原生转码
 
-在 macOS 上，Shumai 的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。因此，本方案直接在 macOS 上运行转码程序，以便在支持硬件编码的 Intel 和 Apple 芯片机型上使用这一功能。Web 服务和带 pgvector 的 PostgreSQL 仍在 Docker 中运行。
+在 macOS 上，Shumai 的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。因此，本方案直接在 macOS 上运行转码程序，以便在搭载 Apple 芯片的 Mac 上使用这一功能。Web 服务和带 pgvector 的 PostgreSQL 仍在 Docker 中运行。
 
 > [!NOTE]
 > 原生转码程序也支持 Linux 和 Windows。使用 glibc 的 Linux 系统可直接运行同一个 `install-transcode.sh` 脚本。Windows 用户请在 PowerShell 中运行以下命令。安装脚本会在 WinGet 可用时自动安装缺少的媒体工具。如需处理不含内嵌预览的 RAW 文件，请将 LibRaw 的 `dcraw_emu.exe` 所在目录加入 `PATH`。
@@ -221,7 +221,7 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 > powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
 > ```
 
-请先安装 Docker Compose 和 Homebrew。安装脚本会在六个支持的平台上为转码程序单独安装与 Docker 镜像版本一致的 Jellyfin FFmpeg 和 FFprobe，保留系统原有的 FFmpeg。在 macOS 上，脚本还会通过 Homebrew 补齐 ImageMagick、Poppler、LibRaw 和 ExifTool。
+请先安装 Docker Compose 和 Homebrew。安装脚本会在所有支持的平台上为转码程序单独安装与 Docker 镜像版本一致的 Jellyfin FFmpeg 和 FFprobe，保留系统原有的 FFmpeg。在 macOS 上，脚本还会通过 Homebrew 补齐 ImageMagick、Poppler、LibRaw 和 ExifTool。
 
 首次部署时使用新目录。
 

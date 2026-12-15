@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { version } from '../package.json'
-import { archiveName, packCliBinary, repoRoot, sha256 } from './build-cli'
+import { archiveName, packCliBinary, repoRoot, sha256, transcodeTargetNames } from './build-cli'
+import { buildWorkflowInstallers } from './build-transcode-installers'
 
 describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 30000 }, () => {
   let home: string
@@ -85,6 +86,49 @@ describe.skipIf(process.platform === 'win32')('transcode installer', { timeout: 
   })
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
+  })
+  it('rejects Intel Macs before downloading', async () => {
+    await command('uname', 'case "$1" in -s) echo Darwin ;; -m) echo x86_64 ;; esac')
+    await command('sysctl', 'echo 0')
+    expect(() => install('--no-service')).toThrow(/requires Apple silicon/)
+  })
+  it('pins test installers to one run and rejects expired or replaced artifacts', async () => {
+    const dir = join(home, 'v' + version)
+    for (const target of transcodeTargetNames) {
+      if (target !== 'darwin-arm64')
+        await writeFile(join(dir, archiveName(target, version, 'shumai-transcode')), target)
+    }
+    await buildWorkflowInstallers(dir, home, 'owner/repo', '123')
+    const windows = await readFile(join(home, 'install-transcode.ps1'), 'utf8')
+    expect(windows).toContain("$workflowRun = '123'")
+    expect(windows).toContain("$workflowRepo = 'owner/repo'")
+    expect(windows).toContain(
+      sha256(Buffer.from('windows-arm64')) +
+        '  ' +
+        archiveName('windows-arm64', version, 'shumai-transcode'),
+    )
+    const script = await readFile(join(home, 'install-transcode.sh'), 'utf8')
+    const fixture = sha256(await readFile(join(home, 'jellyfin.tar.xz')))
+    await writeFile(
+      join(home, 'installer.sh'),
+      script.replace(
+        /(build=macarm64; digest=)[a-f0-9]{64}/,
+        (_, prefix: string) => prefix + fixture,
+      ),
+    )
+    await command('gh', 'exit 1')
+    expect(() => install('--no-service')).toThrow(/Could not download from run 123/)
+    await command(
+      'gh',
+      `echo "$@" > "$HOME/download"
+    cp "$HOME/v${version}"/*.tar.gz "$9/"`,
+    )
+    expect(install('--no-service')).toContain('Installed shumai-transcode')
+    expect(await readFile(join(home, 'download'), 'utf8')).toContain(
+      'run download 123 --repo owner/repo --name transcode-darwin-arm64 --dir ',
+    )
+    await writeFile(archive, 'replaced')
+    expect(() => install('--no-service')).toThrow(/checksum does not match/)
   })
   it('checks dependencies and installs without launchd', async () => {
     const output = install('--no-service')

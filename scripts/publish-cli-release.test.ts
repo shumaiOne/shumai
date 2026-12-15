@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { archiveName, assembleNativeRelease, cliTargetNames, sha256 } from './build-cli'
+import {
+  archiveName,
+  assembleNativeRelease,
+  cliTargetNames,
+  transcodeTargetNames,
+  sha256,
+} from './build-cli'
 import {
   cliReleaseFiles,
   parseChecksums,
@@ -52,7 +58,7 @@ describe('CLI release publication', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'shumai-publish-test-'))
-    for (const target of cliTargetNames)
+    for (const target of transcodeTargetNames)
       await writeFile(join(directory, archiveName(target, version, 'shumai-transcode')), target)
     for (const target of cliTargetNames)
       await writeFile(join(directory, archiveName(target)), target)
@@ -174,6 +180,12 @@ describe('CLI release publication', () => {
       )
     },
   )
+
+  it('publishes the Intel Mac CLI without requiring an Intel Mac transcoder', () => {
+    expect(cliReleaseFiles()).toContain(archiveName('darwin-x64'))
+    expect(cliReleaseFiles()).not.toContain(archiveName('darwin-x64', version, 'shumai-transcode'))
+    expect(transcodeTargetNames).toHaveLength(5)
+  })
 
   it('pins the Windows transcoder installer and verifies its digest before publication', async () => {
     const installer = join(directory, 'install-transcode.ps1')

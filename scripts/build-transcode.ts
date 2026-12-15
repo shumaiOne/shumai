@@ -7,6 +7,7 @@ import {
   archiveName,
   packCliBinary,
   parseCliTarget,
+  transcodeTargetNames,
   repoRoot,
   sha256,
 } from './build-cli'
@@ -76,6 +77,8 @@ if (import.meta.main) {
     },
   })
   const target = parseCliTarget(values.target)
+  if (!transcodeTargetNames.includes(target))
+    throw new Error('Unsupported transcoder target: ' + target)
   if (target !== host) throw new Error('Build on a native runner for ' + target)
   const out = resolve(values.out)
   await mkdir(out, { recursive: true })

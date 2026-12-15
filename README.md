@@ -187,7 +187,7 @@ Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https
 
 ### Option 2: Docker with native macOS transcoding
 
-On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hardware-accelerated video encoding. To use hardware encoding on supported Intel and Apple silicon Macs, this setup runs the transcoding worker directly on macOS. The web server and PostgreSQL with pgvector stay in Docker.
+On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hardware-accelerated video encoding. To use hardware encoding on Apple silicon Macs, this setup runs the transcoding worker directly on macOS. The web server and PostgreSQL with pgvector stay in Docker.
 
 > [!NOTE]
 > The native transcoder also runs on Linux and Windows. On Linux with glibc, use the same `install-transcode.sh` script. On Windows, run the following in PowerShell. The installer uses WinGet when available to install missing media tools. For RAW files without embedded previews, add LibRaw’s `dcraw_emu.exe` to `PATH`.
@@ -196,7 +196,7 @@ On macOS, Shumai’s Linux containers can’t access Apple VideoToolbox for hard
 > powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
 > ```
 
-Install Docker Compose and Homebrew first. The installer downloads a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release on all six platforms. It leaves your system FFmpeg unchanged. On macOS, Homebrew supplies missing ImageMagick, Poppler, LibRaw and ExifTool utilities.
+Install Docker Compose and Homebrew first. The installer downloads a private copy of Jellyfin FFmpeg and FFprobe matching the Docker release on all supported platforms. It leaves your system FFmpeg unchanged. On macOS, Homebrew supplies missing ImageMagick, Poppler, LibRaw and ExifTool utilities.
 
 Start in a new directory.
 

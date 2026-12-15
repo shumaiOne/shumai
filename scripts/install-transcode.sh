@@ -22,7 +22,6 @@ install_ffmpeg() {
   ff_version=8.1.2-5
   case "$platform-$arch" in
     darwin-arm64) build=macarm64; digest=b2ac80bb184e9a2f3f7c236876b2f56a5639596a95b42f41ced34fab66ad720d ;;
-    darwin-x64) build=mac64; digest=021cd321ea169722cd2e4aca35884305449666a0d231d3378af7f87d6a5626e5 ;;
     linux-arm64) build=linuxarm64; digest=1bd4fafaf4c309cad896d3479152c31d6b7604d4be8b8526882ea16cc6d5f589 ;;
     linux-x64) build=linux64; digest=1fd859927053c44a4f2dbf67ae8b9ba8d29fb3b8930df0dd57d91aa60589363d ;;
     *) fail "Unsupported Jellyfin build: $platform-$arch" ;;
@@ -143,6 +142,8 @@ main() {
     *) fail "Unsupported CPU architecture: $machine" ;;
   esac
 
+  [ "$platform-$arch" != darwin-x64 ] || fail 'The native macOS transcoder requires Apple silicon'
+
   command -v tar >/dev/null 2>&1 || fail 'tar is required'
   if command -v curl >/dev/null 2>&1; then downloader=curl
   elif command -v wget >/dev/null 2>&1; then downloader=wget
@@ -172,11 +173,23 @@ main() {
     else actual=$(shasum -a 256 "$1"); fi
     [ "${actual%% *}" = "$2" ] || fail 'Download checksum does not match; existing installation preserved'
   }
-  fetch_url "$base/checksums.txt" "$temporary/checksums.txt"
+  workflow_run=''
+  # WORKFLOW_ARTIFACTS
+  if [ -n "$workflow_run" ]; then
+    printf '%s\n' "$workflow_hashes" > "$temporary/checksums.txt"
+  else
+    fetch_url "$base/checksums.txt" "$temporary/checksums.txt"
+  fi
   expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$temporary/checksums.txt")
   [ "${#expected}" -eq 64 ] || fail "Missing or ambiguous checksum for $archive"
   case "$expected" in *[!0-9a-f]*) fail 'Invalid SHA-256 checksum' ;; esac
-  fetch_url "$base/$archive" "$temporary/$archive"
+  if [ -n "$workflow_run" ]; then
+    command -v gh >/dev/null 2>&1 || fail 'Install GitHub CLI and run gh auth login first'
+    gh run download "$workflow_run" --repo "$workflow_repo" --name "transcode-$platform-$arch" --dir "$temporary" ||
+      fail "Could not download from run $workflow_run. Check gh auth status and artifact expiration."
+  else
+    fetch_url "$base/$archive" "$temporary/$archive"
+  fi
   verify_hash "$temporary/$archive" "$expected"
 
   tar -xzf "$temporary/$archive" -C "$temporary" shumai-transcode

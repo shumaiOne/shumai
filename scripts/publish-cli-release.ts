@@ -3,7 +3,13 @@ import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { version } from '../package.json'
-import { archiveName, cliTargetNames, sha256, validateCliVersion } from './build-cli'
+import {
+  archiveName,
+  cliTargetNames,
+  transcodeTargetNames,
+  sha256,
+  validateCliVersion,
+} from './build-cli'
 
 type Runner = (command: string, args: string[]) => string
 interface ReleaseAsset {
@@ -18,7 +24,7 @@ interface Release {
 export function cliReleaseFiles() {
   return [
     ...cliTargetNames.map((target) => archiveName(target)),
-    ...cliTargetNames.map((target) => archiveName(target, version, 'shumai-transcode')),
+    ...transcodeTargetNames.map((target) => archiveName(target, version, 'shumai-transcode')),
     'install-transcode.sh',
     'install-transcode.ps1',
     'install.sh',

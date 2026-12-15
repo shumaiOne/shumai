@@ -18,6 +18,9 @@ export const cliTargets = {
 } as const
 export type CliTarget = keyof typeof cliTargets
 export const cliTargetNames = Object.keys(cliTargets) as CliTarget[]
+export const transcodeTargetNames: CliTarget[] = cliTargetNames.filter(
+  (target) => target !== 'darwin-x64',
+)
 export const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 
 export function validateCliVersion(value: string): string {
@@ -82,7 +85,9 @@ export async function assembleNativeRelease(
     ...(kind === 'transcode' ? [] : targets.map((target) => archiveName(target))),
     ...installers,
     ...(kind !== 'cli'
-      ? targets.map((target) => archiveName(target, version, 'shumai-transcode'))
+      ? targets
+          .filter((target) => transcodeTargetNames.includes(target))
+          .map((target) => archiveName(target, version, 'shumai-transcode'))
       : []),
   ].sort()
   const lines = await Promise.all(

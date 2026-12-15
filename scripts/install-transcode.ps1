@@ -88,12 +88,24 @@ try {
     $base = "$base/v$Version"
     $archive = "shumai-transcode-v$Version-windows-$arch.zip"
     $manifest = Join-Path $temporary 'checksums.txt'
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile $manifest
+    $workflowRun = ''
+    # WORKFLOW_ARTIFACTS
+    if ($workflowRun) {
+        Set-Content -LiteralPath $manifest -Value $workflowHashes -Encoding ASCII
+    } else {
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/checksums.txt" -OutFile $manifest
+    }
     $pattern = '^[a-f0-9]{64}  ' + [regex]::Escape($archive) + '$'
     $matchesChecksum = @(Get-Content -LiteralPath $manifest | Where-Object { $_ -cmatch $pattern })
     if ($matchesChecksum.Count -ne 1) { throw "Missing or ambiguous checksum for $archive" }
     $archivePath = Join-Path $temporary $archive
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $archivePath
+    if ($workflowRun) {
+        if (!(Get-Command gh -ErrorAction SilentlyContinue)) { throw 'Install GitHub CLI and run gh auth login first' }
+        & gh run download $workflowRun --repo $workflowRepo --name "transcode-windows-$arch" --dir $temporary
+        if ($LASTEXITCODE -ne 0) { throw "Could not download from run $workflowRun. Check gh auth status and artifact expiration." }
+    } else {
+        Invoke-WebRequest -UseBasicParsing -Uri "$base/$archive" -OutFile $archivePath
+    }
     function Test-ShumaiDownload([string]$File, [string]$Digest) {
         $hasher = [Security.Cryptography.SHA256]::Create()
         try {

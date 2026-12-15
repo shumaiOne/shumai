@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
   workflow_call:
     inputs:
       source_ref:
@@ -24,7 +25,6 @@ jobs:
         include:
           - { target: linux-x64, runner: ubuntu-22.04 }
           - { target: linux-arm64, runner: ubuntu-22.04-arm }
-          - { target: darwin-x64, runner: macos-15-intel }
           - { target: darwin-arm64, runner: macos-15 }
           - { target: windows-x64, runner: windows-2022 }
           - { target: windows-arm64, runner: windows-11-arm }
@@ -86,3 +86,49 @@ jobs:
           path: out/transcode-release/shumai-transcode-v*
           if-no-files-found: error
           retention-days: 7
+
+  installers:
+    name: Transcoder test installers
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: transcode-*
+          merge-multiple: true
+          path: out/transcode-release
+      - run: bun scripts/build-transcode-installers.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-transcode-installers
+          path: out/transcode-installers/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Show test installation commands
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ### Test the native transcoder
+          Use an authenticated GitHub CLI from your deployment directory. These scripts fetch this run's worker and verify its checksum. Artifacts expire after seven days.
+
+          ~~~
+          gh run download $GITHUB_RUN_ID -R $GITHUB_REPOSITORY -n native-transcode-installers -D installers-$GITHUB_RUN_ID
+          ~~~
+
+          Apple silicon or Linux
+
+          ~~~sh
+          sh installers-$GITHUB_RUN_ID/install-transcode.sh
+          ~~~
+
+          Windows
+
+          ~~~powershell
+          powershell -NoProfile -ExecutionPolicy Bypass -File installers-$GITHUB_RUN_ID/install-transcode.ps1
+          ~~~
+          EOF
