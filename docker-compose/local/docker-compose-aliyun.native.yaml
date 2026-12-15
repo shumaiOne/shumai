@@ -1,7 +1,7 @@
 # For local storage, run the native worker from this directory to share ./data.
 services:
   postgres:
-    image: docker.m.daocloud.io/pgvector/pgvector:pg18
+    image: docker.m.daocloud.io/pgvector/pgvector:1.0.0-pg18-bookworm
     environment:
       POSTGRES_USER: shumai
       POSTGRES_PASSWORD: shumai_password
