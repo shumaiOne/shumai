@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { logger } from '@shumai/core/src/logger'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import {
@@ -11,7 +9,7 @@ import {
   transcribeLocalAudio,
 } from '@shumai/core/src/transcript/local-transcription'
 import { transcriptService } from '@shumai/core/src/transcript/transcript'
-import { selectPrimaryAudioStream } from '@shumai/core/src/transcode/transcode'
+import { selectPrimaryAudioStream, runFfmpeg, runFfprobe } from '@shumai/ffmpeg'
 import { prisma } from '@shumai/db'
 import {
   chineseTranscriptLanguageSchema,
@@ -26,8 +24,6 @@ import {
   getLocalTaskAbortSignal,
 } from '@shumai/workflow-core'
 import { z } from 'zod'
-
-const execFileAsync = promisify(execFile)
 
 const audioProbeSchema = z.object({
   streams: z.array(
@@ -88,8 +84,7 @@ export const extractTranscriptAudioActivity = defineStep(
     const directory = await mkdtemp(join(tmpdir(), 'shumai-transcript-'))
     try {
       const video = await ensureLocalMediaFile(proxyKey, join(directory, 'video.mp4'))
-      const { stdout } = await execFileAsync(
-        'ffprobe',
+      const { stdout } = await runFfprobe(
         ['-v', 'error', '-select_streams', 'a', '-show_streams', '-of', 'json', video],
         { signal },
       )
@@ -103,8 +98,7 @@ export const extractTranscriptAudioActivity = defineStep(
 
       const wav = join(directory, 'audio.wav')
       // Keep the container timeline and fill any leading gap before the primary audio starts.
-      await execFileAsync(
-        'ffmpeg',
+      await runFfmpeg(
         [
           '-nostdin',
           '-v',

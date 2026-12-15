@@ -1,3 +1,4 @@
+import { runFfmpeg as executeFfmpeg } from '@shumai/ffmpeg'
 import { encodeOptions, logEncode, reusableHls } from './encoding'
 import { AssetStatus, prisma, WorkflowTaskType, WorkflowTaskStatus } from '@shumai/db'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -32,8 +33,6 @@ import {
 import * as path from 'path'
 import * as fs from 'fs'
 import * as os from 'os'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
 import { ulid } from 'ulid'
 import { logger } from '@shumai/core/src/logger'
 import {
@@ -45,8 +44,6 @@ import {
 } from '@shumai/workflow-core'
 
 export { ensureLocalMediaFile } from '@shumai/workflow-core'
-
-const execFileAsync = promisify(execFile)
 
 function getActivityCancellationSignal(taskId?: string): AbortSignal | undefined {
   return getLocalTaskAbortSignal(taskId)
@@ -1664,8 +1661,7 @@ export const transcodeVideoChunkActivity = defineStep(async function transcodeVi
     })
   }
 
-  const runFfmpeg = (args: string[]) =>
-    signal ? execFileAsync('ffmpeg', args, { signal }) : execFileAsync('ffmpeg', args)
+  const runFfmpeg = (args: string[]) => executeFfmpeg(args, signal ? { signal } : undefined)
 
   const isAbortError = (err: unknown): boolean => {
     const { code, message } = getErrorDetails(err)
