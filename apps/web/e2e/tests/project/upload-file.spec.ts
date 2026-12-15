@@ -48,3 +48,28 @@ for (const { title, extension, mimeType, buffer } of uploads) {
     }
   })
 }
+
+test('rejects oversized local uploads before creating cards', async ({ project }) => {
+  const { page, projectId } = project
+  await page.goto(`/projects/${projectId}`)
+  // Send large file metadata through the real API without allocating a large file.
+  await page.route('**/upload/tasks', (route) => {
+    const request = route.request()
+    if (request.method() !== 'POST') return route.continue()
+    const body = request.postDataJSON()
+    body.files[0].size = 93_000_000_000
+    return route.continue({ postData: JSON.stringify(body) })
+  })
+  await page.getByText('This folder is empty').click({ button: 'right' })
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('menuitem', { name: 'Upload File' }).click()
+  await (
+    await chooser
+  ).setFiles({ name: 'master.mov', mimeType: 'video/quicktime', buffer: Buffer.from('video') })
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'File too large' })
+  await expect(toast).toContainText('20 GiB')
+  await expect(toast).toContainText('master.mov (86.61 GiB)')
+  await expect(toast).toContainText('MAX_REQUEST_BODY_SIZE')
+  await page.reload()
+  await expect(page.getByText('This folder is empty')).toBeVisible()
+})

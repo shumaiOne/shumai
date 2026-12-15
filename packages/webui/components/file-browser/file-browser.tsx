@@ -11,6 +11,7 @@ import { getTranscriptVideo } from '@/ui/lib/transcript'
 import { useTranscriptionJobs } from '@/ui/hooks/use-transcription-jobs'
 import { useFieldStore } from '@/ui/stores/fields'
 import { useUploadStore } from '@/ui/stores/upload'
+import { checkUploadResponse, showUploadError } from '@/ui/lib/upload-error'
 import { uploadFilesWithUppy } from '@/ui/lib/uploader'
 import type {
   AssetInfo,
@@ -525,22 +526,20 @@ export function FileBrowser({
 
   const $createUploadTask = client.api.teams[':teamId'].upload.tasks.$post
   const { mutate: createUploadTaskMutation } = useMutation<
-    InferResponseType<typeof $createUploadTask>,
+    InferResponseType<typeof $createUploadTask, 200>,
     Error,
     InferRequestType<typeof $createUploadTask>,
     { files: FileWithId[] }
   >({
     mutationFn: async (request) => {
       const res = await $createUploadTask(request)
-      if (!res.ok) throw new Error('Failed to create upload task')
-      return (await res.json()) as InferResponseType<typeof $createUploadTask>
+      if (!res.ok) return checkUploadResponse(res)
+      return res.json()
     },
     onMutate: () => {
       return { files: [...filesToUpload] }
     },
-    onError: () => {
-      toast.error(m.failed_upload_file())
-    },
+    onError: showUploadError,
     onSuccess: async (data, variables, context) => {
       const currentFiles = context?.files || []
 
