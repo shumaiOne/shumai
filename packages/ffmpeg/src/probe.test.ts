@@ -1,0 +1,529 @@
+import { describe, it, expect } from 'vitest'
+import { respond, execFile, logger, mockExec } from './test-utils'
+import {
+  MediaProbe,
+  compareStreams,
+  selectPrimaryVideoStream,
+  selectPrimaryAudioStream,
+} from './probe'
+
+const probe = new MediaProbe(logger)
+describe('MediaProbe', () => {
+  it('should parse video info correctly from ffprobe output', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.5', bit_rate: '128000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'h264',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '30/1',
+          tags: {
+            mime_codec_string: 'avc1.4d401e',
+          },
+        },
+        {
+          codec_type: 'audio',
+          codec_name: 'aac',
+          channels: 2,
+          sample_rate: '48000',
+          bits_per_raw_sample: '16',
+          tags: {
+            mime_codec_string: 'mp4a.40.2',
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('test.mp4')
+
+    expect(info.originalWidth).toBe(1920)
+    expect(info.originalHeight).toBe(1080)
+    expect(info.duration).toBe(10.5)
+    expect(info.frameRate).toBe(30)
+    expect(info.hasAudio).toBe(true)
+    expect(info.videoCodec).toBe('Advanced Video Coding')
+    expect(info.audioCodec).toBe('MPEG-4 Audio')
+    expect(info.audioChannels).toBe(2)
+    expect(info.audioSampleRate).toBe(48000)
+    expect(info.audioBitDepth).toBe(16)
+
+    expect(execFile).toHaveBeenCalledWith('ffprobe', expect.any(Array), expect.any(Function))
+  })
+
+  it('should parse audio info correctly from ffprobe output', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '120.4', bit_rate: '256000' },
+      streams: [
+        {
+          codec_type: 'audio',
+          codec_name: 'flac',
+          channels: 6,
+          sample_rate: '44100',
+          bits_per_sample: '24',
+          tags: {
+            mime_codec_string: 'fLaC',
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getAudioInfo('test.flac')
+
+    expect(info.originalWidth).toBe(0)
+    expect(info.originalHeight).toBe(0)
+    expect(info.duration).toBe(120.4)
+    expect(info.frameRate).toBe(0)
+    expect(info.hasAudio).toBe(true)
+    expect(info.videoCodec).toBeUndefined()
+    expect(info.audioCodec).toBe('Fres Lossless Audio Codec')
+    expect(info.audioChannels).toBe(6)
+    expect(info.audioSampleRate).toBe(44100)
+    expect(info.audioBitDepth).toBe(24)
+
+    expect(execFile).toHaveBeenCalledWith('ffprobe', expect.any(Array), expect.any(Function))
+  })
+
+  it('getVideoInfo detects PQ HDR from smpte2084 color_transfer', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 3840,
+          height: 2160,
+          r_frame_rate: '24/1',
+          color_transfer: 'smpte2084',
+          color_primaries: 'bt2020',
+          color_space: 'bt2020nc',
+          bits_per_raw_sample: '10',
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('hdr-pq.mp4')
+    expect(info.isHdr).toBe(true)
+    expect(info.hdrType).toBe('pq')
+    expect(info.colorTransfer).toBe('smpte2084')
+  })
+
+  it('getVideoInfo detects HLG HDR from arib-std-b67 color_transfer', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '30/1',
+          color_transfer: 'arib-std-b67',
+          color_primaries: 'bt2020',
+          color_space: 'bt2020nc',
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('hdr-hlg.mp4')
+    expect(info.isHdr).toBe(true)
+    expect(info.hdrType).toBe('hlg')
+    expect(info.colorTransfer).toBe('arib-std-b67')
+  })
+
+  it('getVideoInfo treats 10-bit Rec.709 with BT.709 transfer as SDR', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'h264',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '24/1',
+          color_transfer: 'bt709',
+          color_primaries: 'bt709',
+          color_space: 'bt709',
+          bits_per_raw_sample: '10',
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('10bit-sdr.mp4')
+    expect(info.isHdr).toBe(false)
+    expect(info.hdrType).toBe('sdr')
+  })
+
+  it('getVideoInfo detects Dolby Vision Profile 5 via side data', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '25000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 3840,
+          height: 2160,
+          r_frame_rate: '24/1',
+          side_data_list: [
+            {
+              side_data_type: 'DOVI configuration record',
+              dv_profile: 5,
+              dv_level: 6,
+            },
+          ],
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('dovi-p5.mp4')
+    expect(info.isHdr).toBe(true)
+    expect(info.hdrType).toBe('dovi_p5')
+    expect(info.dvProfile).toBe(5)
+  })
+
+  it('getVideoInfo treats Dolby Vision Profile 8 with BT.709 transfer as SDR', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '25000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '24/1',
+          color_transfer: 'bt709',
+          color_primaries: 'bt709',
+          color_space: 'bt709',
+          side_data_list: [
+            {
+              side_data_type: 'DOVI configuration record',
+              dv_profile: 8,
+            },
+          ],
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('dovi-p8-sdr.mp4')
+    expect(info.isHdr).toBe(false)
+    expect(info.hdrType).toBe('sdr')
+    expect(info.dvProfile).toBe(8)
+  })
+
+  it('getVideoInfo swaps width and height when Display Matrix side data has rotation -90', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'hevc',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '30/1',
+          side_data_list: [
+            {
+              side_data_type: 'Display Matrix',
+              rotation: -90,
+            },
+          ],
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('vertical-display-matrix.mp4')
+    expect(info.originalWidth).toBe(1080)
+    expect(info.originalHeight).toBe(1920)
+    expect(info.rotation).toBe(-90)
+  })
+
+  it('getVideoInfo swaps width and height when tags.rotate is 90 or 270', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'h264',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '30/1',
+          tags: {
+            rotate: '90',
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('vertical-tag.mp4')
+    expect(info.originalWidth).toBe(1080)
+    expect(info.originalHeight).toBe(1920)
+    expect(info.rotation).toBe(90)
+  })
+
+  it('getVideoInfo preserves width and height when rotation is 180 degrees', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          codec_type: 'video',
+          codec_name: 'h264',
+          width: 1920,
+          height: 1080,
+          r_frame_rate: '30/1',
+          tags: {
+            rotate: '180',
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('upside-down.mp4')
+    expect(info.originalWidth).toBe(1920)
+    expect(info.originalHeight).toBe(1080)
+    expect(info.rotation).toBe(180)
+  })
+
+  it('getVideoInfo ignores attached picture streams and selects the main video stream', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '20000000' },
+      streams: [
+        {
+          index: 0,
+          codec_type: 'video',
+          codec_name: 'mjpeg',
+          width: 320,
+          height: 240,
+          avg_frame_rate: '0/0',
+          r_frame_rate: '90000/1',
+          disposition: {
+            attached_pic: 1,
+          },
+        },
+        {
+          index: 1,
+          codec_type: 'video',
+          codec_name: 'h264',
+          width: 1920,
+          height: 1080,
+          avg_frame_rate: '24/1',
+          r_frame_rate: '24/1',
+          nb_frames: '240',
+          disposition: {
+            default: 1,
+            attached_pic: 0,
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    const info = await probe.getVideoInfo('cover-art-first.mp4')
+    expect(info.originalWidth).toBe(1920)
+    expect(info.originalHeight).toBe(1080)
+    expect(info.videoStreamIndex).toBe(1)
+  })
+
+  it('getVideoInfo throws error when file only contains audio and attached picture', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const mockOutput = JSON.stringify({
+      format: { duration: '10.0', bit_rate: '320000' },
+      streams: [
+        {
+          index: 0,
+          codec_type: 'audio',
+          codec_name: 'aac',
+          channels: 2,
+          sample_rate: '44100',
+        },
+        {
+          index: 1,
+          codec_type: 'video',
+          codec_name: 'mjpeg',
+          width: 320,
+          height: 240,
+          disposition: {
+            attached_pic: 1,
+          },
+        },
+      ],
+    })
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    respond(mockOutput)
+
+    await expect(probe.getVideoInfo('audio-with-cover.mp4')).rejects.toThrow(
+      'No video stream found',
+    )
+  })
+
+  it('compareStreams prioritizes default stream then highest bitrate', () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const s1 = { index: 0, bit_rate: '5000000', disposition: { default: 0 } }
+    const s2 = { index: 1, bit_rate: '2000000', disposition: { default: 1 } }
+    const s3 = { index: 2, bit_rate: '8000000', disposition: { default: 0 } }
+    const s4 = { index: 3, disposition: {} }
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    const sorted = [s1, s2, s3, s4].sort(compareStreams)
+    expect(sorted[0].index).toBe(1) // default: 1
+    expect(sorted[1].index).toBe(2) // 8000000 bps
+    expect(sorted[2].index).toBe(0) // 5000000 bps
+    expect(sorted[3].index).toBe(3) // 0 bps
+  })
+
+  it('selectPrimaryVideoStream filters out attached picture streams', () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const streams = [
+      { index: 0, codec_type: 'video', disposition: { attached_pic: 1 }, bit_rate: '9999999' },
+      { index: 1, codec_type: 'audio', disposition: { default: 1 } },
+      { index: 2, codec_type: 'video', disposition: { default: 0 }, bit_rate: '1500000' },
+      { index: 3, codec_type: 'video', disposition: { default: 1 }, bit_rate: '1000000' },
+    ]
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    const selected = selectPrimaryVideoStream(streams)
+    expect(selected).toBeDefined()
+    expect(selected?.index).toBe(3) // default: 1 non-attached
+  })
+
+  it('selectPrimaryAudioStream picks default then highest bitrate audio stream', () => {
+    /* eslint-disable @typescript-eslint/naming-convention */
+    const streams = [
+      { index: 0, codec_type: 'video', bit_rate: '2000000' },
+      { index: 1, codec_type: 'audio', disposition: { default: 0 }, bit_rate: '320000' },
+      { index: 2, codec_type: 'audio', disposition: { default: 1 }, bit_rate: '128000' },
+    ]
+    /* eslint-enable @typescript-eslint/naming-convention */
+
+    const selected = selectPrimaryAudioStream(streams)
+    expect(selected).toBeDefined()
+    expect(selected?.index).toBe(2) // default: 1 audio
+  })
+
+  /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON fields */
+  it.each([
+    {
+      name: 'stream bitrate',
+      fields: { bit_rate: '1800000' },
+      total: '2000000',
+      expected: 1800000,
+    },
+    { name: 'BPS tag', fields: { tags: { BPS: '1500000' } }, total: '2000000', expected: 1500000 },
+    {
+      name: 'byte count divided by duration',
+      fields: { tags: { NUMBER_OF_BYTES: '1000000' } },
+      total: '2000000',
+      expected: 800000,
+    },
+    { name: 'container minus audio', fields: {}, total: '1000000', expected: 872000 },
+  ])('reads the video bitrate from $name', async ({ fields, total, expected }) => {
+    respond(
+      JSON.stringify({
+        format: { duration: '10', bit_rate: total },
+        streams: [
+          { codec_type: 'video', width: 1920, height: 1080, ...fields },
+          { codec_type: 'audio', bit_rate: '128000' },
+        ],
+      }),
+    )
+    expect((await probe.getVideoInfo('test.mp4')).videoBitRate).toBe(expected)
+  })
+
+  it('reads the codec and bitrate from an MP4 video stream', async () => {
+    respond(
+      JSON.stringify({
+        streams: [
+          {
+            codec_tag_string: 'avc1',
+            extradata: '00000000: 0164 0028  .d.(',
+            width: 1280,
+            height: 720,
+            bit_rate: '4500000',
+          },
+        ],
+      }),
+    )
+    expect(await probe.inspectMp4Proxy('review.mp4')).toEqual({
+      width: 1280,
+      height: 720,
+      codecString: 'avc1.640028',
+      bitrate: 4500000,
+    })
+  })
+  /* eslint-enable @typescript-eslint/naming-convention */
+  it('rejects missing MP4 configuration and missing audio', async () => {
+    respond('{"streams":[]}')
+    await expect(probe.inspectMp4Proxy('empty.mp4')).rejects.toThrow(
+      'Missing MP4 video codec configuration',
+    )
+    await expect(probe.getAudioInfo('empty.mp4')).rejects.toThrow('No audio stream found')
+  })
+
+  it('returns unknown rotation when the probe fails', async () => {
+    mockExec((_file, _args, done) => done(new Error('unreadable')))
+    expect(await probe.getVideoRotation('bad.mov')).toBeNull()
+  })
+})
+
+it('getVideoRotation should read the display matrix, the rotate tag, and normalize', async () => {
+  const respondWith = (json: unknown) => respond(JSON.stringify(json))
+  /* eslint-disable @typescript-eslint/naming-convention */
+  respondWith({
+    streams: [{ side_data_list: [{ side_data_type: 'Display Matrix', rotation: -90 }] }],
+  })
+  /* eslint-enable @typescript-eslint/naming-convention */
+  expect(await probe.getVideoRotation('a.mov')).toBe(270)
+
+  respondWith({ streams: [{ tags: { rotate: '180' } }] })
+  expect(await probe.getVideoRotation('b.mp4')).toBe(180)
+
+  respondWith({ streams: [{}] })
+  expect(await probe.getVideoRotation('c.mp4', 2)).toBe(0)
+  expect(execFile.mock.calls.at(-1)?.[1]).toEqual(expect.arrayContaining(['-select_streams', '2']))
+
+  respondWith({ streams: [] })
+  expect(await probe.getVideoRotation('d.mp4')).toBeNull()
+})

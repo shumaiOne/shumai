@@ -1,60 +1,22 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { execFile, logger, mockExec, temporaryDirectory, type Callback } from './test-utils'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { getPlatformEncoderCandidates, HEVC_ENCODER_CONFIGS, VideoTranscoder } from './index'
 import * as path from 'path'
-import * as child_process from 'child_process'
-import { execFile } from 'child_process'
 import * as fs from 'fs'
-import { tmpdir } from 'node:os'
 
-vi.mock('child_process', () => ({ execFile: vi.fn() }))
-const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() }
-const transcodeService = new VideoTranscoder(logger, () => 2_500_000)
+const transcoder = new VideoTranscoder(logger, () => 2_500_000)
 let tempDir: string
-beforeEach(() => {
-  tempDir = fs.mkdtempSync(path.join(tmpdir(), 'ffmpeg-test-'))
-  vi.clearAllMocks()
-})
-afterEach(() => {
-  vi.unstubAllGlobals()
-  fs.rmSync(tempDir, { recursive: true, force: true })
-})
-describe('HEVC Main10 Hardware Acceleration', () => {
-  let origHwDecode: string | undefined
 
-  type FfmpegCallback = (err: Error | null, result: { stdout: string; stderr: string }) => void
-  const calls = () => vi.mocked(child_process.execFile).mock.calls.map((c) => c[1] as string[])
+describe('HEVC Main10 Hardware Acceleration', () => {
+  const calls = () => execFile.mock.calls.map((call) => call[1])
   const filterOf = (args: string[]) => args[args.indexOf('-filter_complex') + 1]
 
-  const mockExec = (handler: (args: string[], callIndex: number, cb: FfmpegCallback) => void) => {
-    let callCount = 0
-    vi.mocked(execFile).mockImplementation(
-      (
-        _cmd: unknown,
-        args: unknown,
-        optionsOrCallback: unknown,
-        maybeCallback?: unknown,
-      ): ReturnType<typeof child_process.execFile> => {
-        callCount++
-        const cb = (typeof optionsOrCallback === 'function' ? optionsOrCallback : maybeCallback) as
-          FfmpegCallback | undefined
-        if (cb) {
-          handler(args as string[], callCount, cb)
-        }
-        return {} as ReturnType<typeof child_process.execFile>
-      },
-    )
-  }
-
+  const mockEncode = (handler: (args: string[], callIndex: number, done: Callback) => void) =>
+    mockExec((_cmd, args, done) => handler(args, execFile.mock.calls.length, done))
   beforeEach(() => {
-    transcodeService.clearEncodersCache()
-    origHwDecode = process.env.SHUMAI_HW_DECODE
-    delete process.env.SHUMAI_HW_DECODE
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-    if (origHwDecode === undefined) delete process.env.SHUMAI_HW_DECODE
-    else process.env.SHUMAI_HW_DECODE = origHwDecode
+    transcoder.clearEncodersCache()
+    tempDir = temporaryDirectory()
+    vi.stubEnv('SHUMAI_HW_DECODE', undefined)
   })
 
   it.each([
@@ -75,9 +37,9 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   })
 
   it('selectHevcEncoder returns libx265 without probing when hardwareAcceleration is off', async () => {
-    const encoder = await transcodeService.selectHevcEncoder('off')
+    const encoder = await transcoder.selectHevcEncoder('off')
     expect(encoder).toEqual(HEVC_ENCODER_CONFIGS.libx265)
-    expect(child_process.execFile).not.toHaveBeenCalled()
+    expect(execFile).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -112,8 +74,8 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       expected: 'libx265',
     },
   ])('selectHevcEncoder: $name', async ({ platform, encodersOutput, expected }) => {
-    vi.spyOn(transcodeService, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
-    mockExec((args, _n, cb) => {
+    vi.spyOn(transcoder, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
+    mockEncode((args, _n, cb) => {
       if (args[0] === '-encoders') {
         cb(null, { stdout: encodersOutput, stderr: '' })
       } else {
@@ -121,13 +83,13 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       }
     })
 
-    const encoder = await transcodeService.selectHevcEncoder('auto', platform)
+    const encoder = await transcoder.selectHevcEncoder('auto', platform)
     expect(encoder.name).toBe(expected)
   })
 
   it('selectHevcEncoder skips 8-bit-only hardware HEVC encoders that fail the 10-bit probe', async () => {
-    vi.spyOn(transcodeService, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
-    mockExec((args, _n, cb) => {
+    vi.spyOn(transcoder, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
+    mockEncode((args, _n, cb) => {
       if (args[0] === '-encoders') {
         cb(null, {
           stdout: ' V....D libx265\n V....D hevc_nvenc\n V....D hevc_vaapi\n',
@@ -140,15 +102,14 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       }
     })
 
-    const encoder = await transcodeService.selectHevcEncoder('auto', 'linux')
+    const encoder = await transcoder.selectHevcEncoder('auto', 'linux')
     expect(encoder.name).toBe('hevc_vaapi')
   })
 
   it('isEncoderUsable probes hevc_vaapi with 10-bit p010 upload and main10 profile', async () => {
-    vi.spyOn(transcodeService, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
-    mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+    vi.spyOn(transcoder, 'getVaapiDevice').mockReturnValue('/dev/dri/renderD128')
 
-    expect(await transcodeService.isEncoderUsable('hevc_vaapi')).toBe(true)
+    expect(await transcoder.isEncoderUsable('hevc_vaapi')).toBe(true)
     expect(calls()[0]).toEqual(
       expect.arrayContaining([
         '-init_hw_device',
@@ -164,17 +125,15 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   })
 
   it('isEncoderUsable returns false for hevc_vaapi when no DRI device exists', async () => {
-    vi.spyOn(transcodeService, 'getVaapiDevice').mockReturnValue(null)
-    expect(await transcodeService.isEncoderUsable('hevc_vaapi')).toBe(false)
-    expect(child_process.execFile).not.toHaveBeenCalled()
+    vi.spyOn(transcoder, 'getVaapiDevice').mockReturnValue(null)
+    expect(await transcoder.isEncoderUsable('hevc_vaapi')).toBe(false)
+    expect(execFile).not.toHaveBeenCalled()
   })
 
   it.each(['hevc_nvenc', 'hevc_videotoolbox', 'hevc_amf'])(
     'isEncoderUsable probes %s with p010le and main10 profile',
     async (encoder) => {
-      mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
-
-      expect(await transcodeService.isEncoderUsable(encoder)).toBe(true)
+      expect(await transcoder.isEncoderUsable(encoder)).toBe(true)
       expect(calls()[0]).toEqual(
         expect.arrayContaining(['-pix_fmt', 'p010le', '-c:v', encoder, '-profile:v', 'main10']),
       )
@@ -185,10 +144,9 @@ describe('HEVC Main10 Hardware Acceleration', () => {
     const origPlatform = process.platform
     try {
       Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
-      vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
-      mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+      vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
 
-      expect(await transcodeService.isEncoderUsable('hevc_qsv')).toBe(true)
+      expect(await transcoder.isEncoderUsable('hevc_qsv')).toBe(true)
       expect(calls()[0]).toEqual(
         expect.arrayContaining([
           '-init_hw_device',
@@ -299,13 +257,10 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   ])(
     'transcodeVideo encodes HDR10 PQ HEVC Main10 with $encoderKey using CPU decode + GPU encode',
     async ({ encoderKey, expectedArgs }) => {
-      vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-        HEVC_ENCODER_CONFIGS[encoderKey],
-      )
-      vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
-      mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+      vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS[encoderKey])
+      vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
 
-      await transcodeService.transcodeVideo({
+      await transcoder.transcodeVideo({
         inputFile: 'hdr10.mov',
         outputFile: path.join(tempDir, `${encoderKey}-pq.mp4`),
         width: 1280,
@@ -344,13 +299,10 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   )
 
   it('transcodeVideo uses 10-bit overlay and p010 hwupload with hevc_vaapi', async () => {
-    vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-      HEVC_ENCODER_CONFIGS.hevc_vaapi,
-    )
-    vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
-    mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+    vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS.hevc_vaapi)
+    vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
 
-    await transcodeService.transcodeVideo({
+    await transcoder.transcodeVideo({
       inputFile: 'sdr10.mov',
       outputFile: path.join(tempDir, 'wm-vaapi-hevc.mp4'),
       width: 1280,
@@ -445,13 +397,10 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   ])(
     'transcodeHlsRendition encodes HLG HEVC Main10 with $encoderKey',
     async ({ encoderKey, expectedArgs, forbiddenArgs }) => {
-      vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-        HEVC_ENCODER_CONFIGS[encoderKey],
-      )
-      vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
-      mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+      vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS[encoderKey])
+      vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
 
-      await transcodeService.transcodeHlsRendition({
+      await transcoder.transcodeHlsRendition({
         inputFile: 'hlg.mov',
         outputDir: path.join(tempDir, `hls-${encoderKey}`),
         width: 1280,
@@ -482,16 +431,14 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   )
 
   it('transcodeVideo uses 10-bit GPU decode for 10-bit SDR HEVC and falls back through SW decode to libx265', async () => {
-    vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-      HEVC_ENCODER_CONFIGS.hevc_vaapi,
-    )
-    vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
-    vi.spyOn(transcodeService, 'getVideoRotation').mockResolvedValue(0)
+    vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS.hevc_vaapi)
+    vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
+    vi.spyOn(transcoder, 'getVideoRotation').mockResolvedValue(0)
 
     const outputFile = path.join(tempDir, 'hevc-3tier-fallback.mp4')
     let existedBeforeRetry = true
     let existedBeforeSwFallback = true
-    mockExec((_args, callIndex, cb) => {
+    mockEncode((_args, callIndex, cb) => {
       if (callIndex === 1) {
         fs.writeFileSync(outputFile, 'partial-hwdec')
         cb(new Error('hw decode failed'), { stdout: '', stderr: '' })
@@ -505,7 +452,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       }
     })
 
-    await transcodeService.transcodeVideo({
+    await transcoder.transcodeVideo({
       inputFile: 'sdr10.mov',
       outputFile,
       width: 1920,
@@ -546,14 +493,12 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   })
 
   it('transcodeHlsRendition uses 10-bit GPU decode for 10-bit SDR HEVC and falls back to libx265', async () => {
-    vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-      HEVC_ENCODER_CONFIGS.hevc_nvenc,
-    )
-    vi.spyOn(transcodeService, 'getVideoRotation').mockResolvedValue(0)
+    vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS.hevc_nvenc)
+    vi.spyOn(transcoder, 'getVideoRotation').mockResolvedValue(0)
 
     const outputDir = path.join(tempDir, 'hls-hevc-3tier-fallback')
     let segmentExistedBeforeRetry = true
-    mockExec((_args, callIndex, cb) => {
+    mockEncode((_args, callIndex, cb) => {
       if (callIndex === 1) {
         fs.writeFileSync(path.join(outputDir, 'segment_000.m4s'), 'partial')
         cb(new Error('cuda decode failed'), { stdout: '', stderr: '' })
@@ -565,7 +510,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       }
     })
 
-    await transcodeService.transcodeHlsRendition({
+    await transcoder.transcodeHlsRendition({
       inputFile: 'sdr10.mov',
       outputDir,
       width: 1280,
@@ -600,12 +545,10 @@ describe('HEVC Main10 Hardware Acceleration', () => {
   })
 
   it('transcodeVideo does not fall back to libx265 when aborted', async () => {
-    vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-      HEVC_ENCODER_CONFIGS.hevc_nvenc,
-    )
-    vi.spyOn(transcodeService, 'getVideoRotation').mockResolvedValue(0)
+    vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS.hevc_nvenc)
+    vi.spyOn(transcoder, 'getVideoRotation').mockResolvedValue(0)
     const controller = new AbortController()
-    mockExec((_args, _n, cb) => {
+    mockEncode((_args, _n, cb) => {
       controller.abort()
       const err = new Error('The operation was aborted')
       err.name = 'AbortError'
@@ -613,7 +556,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
     })
 
     await expect(
-      transcodeService.transcodeVideo({
+      transcoder.transcodeVideo({
         inputFile: 'sdr10.mov',
         outputFile: path.join(tempDir, 'hevc-abort.mp4'),
         width: 1280,
@@ -632,16 +575,14 @@ describe('HEVC Main10 Hardware Acceleration', () => {
       const origPlatform = process.platform
       try {
         Object.defineProperty(process, 'platform', { value: 'linux', configurable: true })
-        vi.spyOn(transcodeService, 'selectHevcEncoder').mockResolvedValue(
-          HEVC_ENCODER_CONFIGS.hevc_qsv,
-        )
-        vi.spyOn(transcodeService, 'getDriDevice').mockReturnValue('/dev/dri/renderD129')
-        vi.spyOn(transcodeService, 'getVideoRotation').mockResolvedValue(0)
+        vi.spyOn(transcoder, 'selectHevcEncoder').mockResolvedValue(HEVC_ENCODER_CONFIGS.hevc_qsv)
+        vi.spyOn(transcoder, 'getDriDevice').mockReturnValue('/dev/dri/renderD129')
+        vi.spyOn(transcoder, 'getVideoRotation').mockResolvedValue(0)
 
         // 1) HDR source uses CPU decode + QSV encode directly with the probed render node.
-        mockExec((_args, _n, cb) => cb(null, { stdout: '', stderr: '' }))
+
         if (mode === 'mp4') {
-          await transcodeService.transcodeVideo({
+          await transcoder.transcodeVideo({
             inputFile: 'hdr10.mov',
             outputFile: path.join(tempDir, 'qsv-renderd129-hdr.mp4'),
             width: 1280,
@@ -653,7 +594,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
             sourceHdrType: 'pq',
           })
         } else {
-          await transcodeService.transcodeHlsRendition({
+          await transcoder.transcodeHlsRendition({
             inputFile: 'hdr10.mov',
             outputDir: path.join(tempDir, 'qsv-renderd129-hdr-hls'),
             width: 1280,
@@ -680,8 +621,8 @@ describe('HEVC Main10 Hardware Acceleration', () => {
         expect(hdrArgs.indexOf('-init_hw_device')).toBeLessThan(hdrArgs.indexOf('-i'))
 
         // 2) 10-bit SDR tries GPU decode first, then retries CPU decode on the same render node.
-        vi.mocked(child_process.execFile).mockClear()
-        mockExec((_args, callIndex, cb) => {
+        execFile.mockClear()
+        mockEncode((_args, callIndex, cb) => {
           if (callIndex === 1) {
             cb(new Error('qsv hw decode failed'), { stdout: '', stderr: '' })
           } else {
@@ -690,7 +631,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
         })
 
         if (mode === 'mp4') {
-          await transcodeService.transcodeVideo({
+          await transcoder.transcodeVideo({
             inputFile: 'sdr10.mov',
             outputFile: path.join(tempDir, 'qsv-renderd129-retry.mp4'),
             width: 1280,
@@ -699,7 +640,7 @@ describe('HEVC Main10 Hardware Acceleration', () => {
             hardwareAcceleration: 'auto',
           })
         } else {
-          await transcodeService.transcodeHlsRendition({
+          await transcoder.transcodeHlsRendition({
             inputFile: 'sdr10.mov',
             outputDir: path.join(tempDir, 'qsv-renderd129-retry-hls'),
             width: 1280,
