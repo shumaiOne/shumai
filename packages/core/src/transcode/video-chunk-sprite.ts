@@ -1,12 +1,10 @@
-import { execFile } from 'node:child_process'
+import { runFfmpeg } from '@shumai/ffmpeg'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import type { SpriteLayout } from '@shumai/dtos'
 import sharp from 'sharp'
 
-const execFileAsync = promisify(execFile)
 const MAX_TILE_SIDE = 240
 const MAX_COLUMNS = 5
 const MAX_SAMPLED_FRAMES = 15
@@ -55,8 +53,7 @@ export async function sampleVideoChunkSprite(
   const dir = await mkdtemp(join(tmpdir(), 'video-chunk-sprite-'))
   try {
     const fps = Math.min(1, MAX_SAMPLED_FRAMES / duration)
-    await execFileAsync(
-      'ffmpeg',
+    await runFfmpeg(
       [
         '-loglevel',
         'error',

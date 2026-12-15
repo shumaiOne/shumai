@@ -9,6 +9,7 @@
     "@shumai/core": "workspace:*",
     "@shumai/db": "workspace:*",
     "@shumai/dtos": "workspace:*",
+    "@shumai/ffmpeg": "workspace:*",
     "@shumai/workflow-core": "workspace:*",
     "ulid": "3.0.2"
   }
