@@ -1,0 +1,138 @@
+name: Native transcoder
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Transcoder (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-22.04 }
+          - { target: linux-arm64, runner: ubuntu-22.04-arm }
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: windows-x64, runner: windows-2022 }
+          - { target: windows-arm64, runner: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build transcoder archive and installers
+        run: bun run build:transcode --target ${{ matrix.target }}
+      - name: Test Windows installer and checksum rejection
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:NATIVE_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'worker'
+          bun scripts/test-transcode-windows.ts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runtime = Join-Path $env:NATIVE_INSTALL_DIR '.shumai-transcode'
+          $runtime | Out-File -Append $env:GITHUB_PATH
+          "NATIVE_WORKER=$runtime\shumai-transcode.exe" | Out-File -Append $env:GITHUB_ENV
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install PostgreSQL 18 with pgvector
+        shell: bash
+        run: |
+          args=()
+          # The database is a separate process. Windows ARM64 runs its x64 build.
+          if [[ "$RUNNER_OS" == Windows ]]; then args=(--platform win_amd64); fi
+          python -m pip install --target out/pg --no-deps --only-binary=:all: --require-hashes "${args[@]}" -r scripts/native-postgres.txt
+      - name: Install Unix worker and media tools from the staged release
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          version=$(bun -p "require('./package.json').version")
+          ln -s "$PWD/out/transcode-release" "$RUNNER_TEMP/v$version"
+          export SHUMAI_TRANSCODE_RELEASE_BASE_URL="file://$RUNNER_TEMP"
+          sh out/transcode-release/install-transcode.sh --no-service --install-dir "$RUNNER_TEMP/worker"
+          echo "NATIVE_WORKER=$RUNNER_TEMP/worker/shumai-transcode" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/worker/.shumai-transcode" >> "$GITHUB_PATH"
+      - name: Verify the installed Jellyfin tools
+        shell: bash
+        run: |
+          ffmpeg -version | grep 'ffmpeg version 8.1.2-Jellyfin'
+          ffprobe -version | grep 'ffprobe version 8.1.2-Jellyfin'
+      - name: Compile web server messages
+        run: bun run i18n:compile
+      - name: Upload and verify image and video with the packaged worker
+        timeout-minutes: 10
+        run: bun run test:transcode-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transcode-${{ matrix.target }}
+          path: out/transcode-release/shumai-transcode-v*
+          if-no-files-found: error
+          retention-days: 7
+
+  installers:
+    name: Transcoder test installers
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: transcode-*
+          merge-multiple: true
+          path: out/transcode-release
+      - run: bun scripts/build-transcode-installers.ts
+      - uses: actions/upload-artifact@v7
+        id: shell
+        with:
+          path: out/transcode-installers/install-transcode.sh
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        id: powershell
+        with:
+          path: out/transcode-installers/install-transcode.ps1
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: Show test installation commands
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### Test the native transcoder
+          Download the script for your platform into your deployment directory. Sign in with GitHub CLI before running it. Each installer fetches this run's worker and verifies its checksum. Artifacts expire after seven days.
+
+          **Apple silicon or Linux** · [Download install-transcode.sh](${{ steps.shell.outputs.artifact-url }})
+
+          ~~~sh
+          sh ./install-transcode.sh
+          ~~~
+
+          **Windows** · [Download install-transcode.ps1](${{ steps.powershell.outputs.artifact-url }})
+
+          ~~~powershell
+          powershell -NoProfile -ExecutionPolicy Bypass -File ./install-transcode.ps1
+          ~~~
+          EOF

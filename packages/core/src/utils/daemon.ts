@@ -118,9 +118,15 @@ function startDaemon(appName: string, pidFile: string, logFile: string): void {
   console.log(`Starting ${appName} in background...`)
   const logFd = openSync(logFile, 'w')
 
-  const childArgs = process.argv.slice(1).filter((arg) => arg !== '-d' && arg !== 'restart')
+  // Bun standalone binaries expose a virtual script in argv[1]. Only the
+  // executable itself exists on disk or can be relaunched without Bun installed.
+  const entry = process.argv[1]?.replaceAll('\\', '/')
+  const standalone = entry?.startsWith('/$bunfs/') || entry?.startsWith('B:/~BUN/')
+  const childArgs = process.argv
+    .slice(standalone ? 2 : 1)
+    .filter((arg) => arg !== '-d' && arg !== 'restart')
 
-  const child = spawn(process.argv[0], childArgs, {
+  const child = spawn(standalone ? process.execPath : process.argv[0], childArgs, {
     detached: true,
     stdio: ['ignore', logFd, logFd],
     env: {

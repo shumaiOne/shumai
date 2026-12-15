@@ -18,6 +18,9 @@ export const cliTargets = {
 } as const
 export type CliTarget = keyof typeof cliTargets
 export const cliTargetNames = Object.keys(cliTargets) as CliTarget[]
+export const transcodeTargetNames: CliTarget[] = cliTargetNames.filter(
+  (target) => target !== 'darwin-x64',
+)
 export const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 
 export function validateCliVersion(value: string): string {
@@ -32,9 +35,13 @@ export function parseCliTarget(value: string): CliTarget {
   return value as CliTarget
 }
 
-export function archiveName(target: CliTarget, releaseVersion = version): string {
+export function archiveName(
+  target: CliTarget,
+  releaseVersion = version,
+  app = 'shumai-cli',
+): string {
   validateCliVersion(releaseVersion)
-  return `shumai-cli-v${releaseVersion}-${target}.${target.startsWith('windows-') ? 'zip' : 'tar.gz'}`
+  return `${app}-v${releaseVersion}-${target}.${target.startsWith('windows-') ? 'zip' : 'tar.gz'}`
 }
 
 export function sha256(bytes: Uint8Array | string): string {
@@ -46,9 +53,10 @@ export function packCliBinary(
   outdir: string,
   target: CliTarget,
   releaseVersion = version,
+  app = 'shumai-cli',
 ) {
-  const executable = target.startsWith('windows-') ? 'shumai-cli.exe' : 'shumai-cli'
-  const archive = join(outdir, archiveName(target, releaseVersion))
+  const executable = target.startsWith('windows-') ? app + '.exe' : app
+  const archive = join(outdir, archiveName(target, releaseVersion, app))
   const command = target.startsWith('windows-')
     ? process.platform === 'win32'
       ? ['tar', '-a', '-cf', archive, '-C', staging, executable]
@@ -60,17 +68,27 @@ export function packCliBinary(
   return archive
 }
 
-export async function assembleCliRelease(outdir: string, targets = cliTargetNames) {
+export async function assembleNativeRelease(
+  outdir: string,
+  targets = cliTargetNames,
+  kind: 'cli' | 'transcode' | 'all' = 'cli',
+) {
   validateCliVersion(version)
   if (cliVersion !== version) throw new Error('Root and CLI package versions must match')
-  for (const name of ['install.sh', 'install.ps1']) {
+  const installers = kind === 'transcode' ? [] : ['install.sh', 'install.ps1']
+  if (kind !== 'cli') installers.push('install-transcode.sh', 'install-transcode.ps1')
+  for (const name of installers) {
     const template = await readFile(join(repoRoot, 'scripts', name), 'utf8')
     await writeFile(join(outdir, name), template.replaceAll('__SHUMAI_CLI_VERSION__', version))
   }
   const names = [
-    ...targets.map((target) => archiveName(target)),
-    'install.sh',
-    'install.ps1',
+    ...(kind === 'transcode' ? [] : targets.map((target) => archiveName(target))),
+    ...installers,
+    ...(kind !== 'cli'
+      ? targets
+          .filter((target) => transcodeTargetNames.includes(target))
+          .map((target) => archiveName(target, version, 'shumai-transcode'))
+      : []),
   ].sort()
   const lines = await Promise.all(
     names.map(async (name) => `${sha256(await readFile(join(outdir, name)))}  ${name}\n`),
@@ -111,7 +129,7 @@ export async function buildCliRelease(outdir: string, targets = cliTargetNames) 
       packCliBinary(staging, outdir, target)
       console.log(`Built ${archive}`)
     }
-    await assembleCliRelease(outdir, targets)
+    await assembleNativeRelease(outdir, targets)
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
@@ -127,6 +145,6 @@ if (import.meta.main) {
   })
   const targets = values.target ? [parseCliTarget(values.target)] : cliTargetNames
   const outdir = resolve(values.out)
-  if (values.assemble) await assembleCliRelease(outdir, targets)
+  if (values.assemble) await assembleNativeRelease(outdir, targets, 'all')
   else await buildCliRelease(outdir, targets)
 }

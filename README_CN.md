@@ -210,7 +210,89 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
    主 Shumai 服务的运行不会受到任何影响，不需要停机。
 
-### 方案二：源码编译运行（开发环境）
+### 方案二：Docker Compose 搭配原生转码
+
+在 Docker 中运行 Shumai Web 服务和带 pgvector 的 PostgreSQL，在宿主机上运行转码程序。这个方案主要面向搭载 Apple 芯片的 Mac，因为 macOS 上的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。Linux 和 Windows 也可以使用这个方案。
+
+#### 1. 启动 Shumai Web 服务和 pgvector
+
+安装 Docker Compose 后，新建部署目录，下载配置文件并启动服务。Windows 用户请在 PowerShell 中将 `curl` 换成 `curl.exe`。
+
+```sh
+mkdir shumai
+cd shumai
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.native.yaml -o docker-compose.yaml
+docker compose up -d
+```
+
+打开 [Shumai](http://localhost:3000)。PostgreSQL 的 5433 端口仅限本机访问。默认密码和密钥已公开，仅供本地测试。对外开放服务前，请同时修改 Compose 文件和转码程序命令中的数据库密码与认证密钥。
+
+#### 2. 安装原生转码程序
+
+> [!IMPORTANT]
+> 使用默认的本地存储时，请在 `docker-compose.yaml` 所在目录安装和启动转码程序。Docker 会自动创建 `./data`，转码程序也需要读写这个目录。使用兼容 S3 的对象存储时没有此目录限制，请确保 Web 服务和转码程序访问同一个存储桶。
+
+安装脚本会为转码程序单独安装与 Docker 镜像版本一致的 Jellyfin FFmpeg 和 FFprobe，保留系统原有的 FFmpeg。
+
+**macOS 和 Linux**
+
+macOS 用户请先安装 Homebrew，脚本会用它补齐 ImageMagick、Poppler、LibRaw 和 ExifTool。Linux 需要 glibc，脚本会在可用时通过 `apt-get` 安装缺少的工具。
+
+```sh
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
+  DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  sh
+```
+
+运行命令前，请根据实际使用的 `docker-compose.yaml` 调整环境变量。`BETTER_AUTH_SECRET` 应与 Web 服务的密钥一致。`DATABASE_URL` 中的用户名、密码和数据库名应与 PostgreSQL 配置一致。转码程序在宿主机上运行，请使用映射到宿主机的地址和端口（默认为 `127.0.0.1:5433`）。
+
+**Windows**
+
+在 PowerShell 中运行以下命令。安装脚本会在 WinGet 可用时自动安装缺少的媒体工具。如需处理不含内嵌预览的 RAW 文件，请将 LibRaw 的 `dcraw_emu.exe` 所在目录加入 `PATH`。
+
+```powershell
+$env:DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable'
+$env:BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw='
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
+```
+
+#### 3. 选择转码程序的运行方式
+
+在任一平台按回车即可选择 **3**。请保持终端开启。
+
+| 选项 | 行为 |
+| --- | --- |
+| 1（仅限 macOS） | 立即在后台运行，登录时自动启动，崩溃后自动重启 |
+| 2 | 在后台运行，不自动重启 |
+| 3（默认） | 在前台运行并显示日志 |
+| 4 | 仅安装，不启动 |
+
+跳过提示时，将 Shell 命令最后的 `sh` 改为 `sh -s -- --foreground`，或使用 `--daemon`、`--install-only`、`--service`（仅限 macOS）。直接运行下载的 PowerShell 脚本时，可指定 `-Mode Foreground`、`-Mode Daemon` 或 `-Mode InstallOnly`。
+
+如果选择了 **4**，请在部署目录手动启动转码程序。macOS 和 Linux 用户运行以下命令。
+
+```sh
+DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  ~/.local/bin/shumai-transcode
+```
+
+在 Windows 上，请在设置了上述两个环境变量的 PowerShell 窗口中运行 `& "$env:LOCALAPPDATA\Shumai\bin\shumai-transcode.cmd"`。
+
+#### 4. 验证硬件加速
+
+在「团队设置 → 转码设置」中将硬件加速设为「自动检测」，上传视频并查看转码日志中的编码器名称。Mac 上的 `h264_videotoolbox` 或 `hevc_videotoolbox` 表示正在使用硬件编码。不支持的编码任务会自动回退到软件编码。
+
+#### 5. 停止转码程序
+
+- **前台运行** — 按 Ctrl+C。
+- **后台运行** — 用 `shumai-transcode logs` 查看日志，用 `shumai-transcode stop` 停止。
+- **macOS 登录服务** — 日志位于 `~/Library/Logs/one.shumai.transcode.log`。运行 `launchctl bootout gui/$(id -u)/one.shumai.transcode` 停止服务。如需取消登录自启，删除 `~/Library/LaunchAgents/one.shumai.transcode.plist`。
+
+如需同时停止 Web 服务和数据库，请在部署目录运行 `docker compose down`。
+
+### 方案三：源码编译运行（开发环境）
 
 如果你希望在本地参与 Shumai 的开发，请按以下步骤配置开发环境：
 
@@ -260,8 +342,6 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
 > [!NOTE]
 > 如需通过 NPM 或包管理器全局安装运行 Shumai，请参考[官方 NPM 安装指南](https://docs.shumai.one/getting-started/quickstart)。
-
-
 
 ---
 

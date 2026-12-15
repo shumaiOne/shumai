@@ -34,10 +34,17 @@ jobs:
     with:
       source_ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
 
+  transcode:
+    uses: ./.github/workflows/transcode-native.yaml
+    permissions:
+      contents: read
+    with:
+      source_ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
+
   release:
     name: Build, Release and Publish
     runs-on: ubuntu-latest
-    needs: cli
+    needs: [cli, transcode]
     permissions:
       contents: write
       id-token: write
@@ -99,7 +106,14 @@ jobs:
           path: out/cli-release
           merge-multiple: true
 
-      - name: Assemble CLI release assets
+      - name: Download tested transcoder archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: transcode-*
+          path: out/cli-release
+          merge-multiple: true
+
+      - name: Assemble native release assets
         run: bun run build:cli --assemble
 
       - name: Generate release notes
@@ -122,7 +136,7 @@ jobs:
             fi
           } > /tmp/release-notes.md
 
-      - name: Stage draft GitHub Release and CLI assets
+      - name: Stage draft GitHub Release and native assets
         if: ${{ !inputs.validate_only }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

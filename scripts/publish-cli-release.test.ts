@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { version } from '../package.json'
-import { archiveName, assembleCliRelease, cliTargetNames, sha256 } from './build-cli'
+import {
+  archiveName,
+  assembleNativeRelease,
+  cliTargetNames,
+  transcodeTargetNames,
+  sha256,
+} from './build-cli'
 import {
   cliReleaseFiles,
   parseChecksums,
@@ -52,9 +58,11 @@ describe('CLI release publication', () => {
 
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'shumai-publish-test-'))
+    for (const target of transcodeTargetNames)
+      await writeFile(join(directory, archiveName(target, version, 'shumai-transcode')), target)
     for (const target of cliTargetNames)
       await writeFile(join(directory, archiveName(target)), target)
-    await assembleCliRelease(directory)
+    await assembleNativeRelease(directory, cliTargetNames, 'all')
     manifest = await readFile(join(directory, 'checksums.txt'), 'utf8')
     assets = await Promise.all(
       cliReleaseFiles().map(async (name) => ({
@@ -94,7 +102,7 @@ describe('CLI release publication', () => {
   it('validates published artifacts without replacing them, even when a rebuild differs', async () => {
     draft = false
     await writeFile(join(directory, archiveName('linux-x64')), 'different archive timestamp')
-    await assembleCliRelease(directory)
+    await assembleNativeRelease(directory, cliTargetNames, 'all')
     await publishCliRelease('stage', context(), run)
     await publishCliRelease('publish', context(), run)
     expect(
@@ -172,6 +180,24 @@ describe('CLI release publication', () => {
       )
     },
   )
+
+  it('publishes the Intel Mac CLI without requiring an Intel Mac transcoder', () => {
+    expect(cliReleaseFiles()).toContain(archiveName('darwin-x64'))
+    expect(cliReleaseFiles()).not.toContain(archiveName('darwin-x64', version, 'shumai-transcode'))
+    expect(transcodeTargetNames).toHaveLength(5)
+  })
+
+  it('pins the Windows transcoder installer and verifies its digest before publication', async () => {
+    const installer = join(directory, 'install-transcode.ps1')
+    const script = await readFile(installer, 'utf8')
+    expect(script).toContain(`$Version = '${version}'`)
+    expect(manifest).toContain(`${sha256(script)}  install-transcode.ps1`)
+    await writeFile(installer, 'modified')
+    await expect(publishCliRelease('stage', context(), run)).rejects.toThrow(
+      'Local checksum mismatch: install-transcode.ps1',
+    )
+    expect(calls.some((call) => call[0] === 'gh')).toBe(false)
+  })
 
   it('rejects mismatched remote digests and duplicate or missing checksum entries', async () => {
     draft = true

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { version } from '../package.json'
 import {
   archiveName,
-  assembleCliRelease,
+  assembleNativeRelease,
   cliTargetNames,
   parseCliTarget,
   repoRoot,
@@ -35,7 +35,7 @@ describe('CLI release packaging', () => {
     try {
       for (const target of cliTargetNames)
         await writeFile(join(directory, archiveName(target)), target)
-      await assembleCliRelease(directory)
+      await assembleNativeRelease(directory)
       const manifest = await readFile(join(directory, 'checksums.txt'), 'utf8')
       for (const target of cliTargetNames)
         expect(manifest).toContain(`${sha256(target)}  ${archiveName(target)}\n`)
@@ -45,9 +45,28 @@ describe('CLI release packaging', () => {
         expect(script).not.toContain('__SHUMAI_CLI_VERSION__')
       }
       await rm(join(directory, archiveName('linux-x64')))
-      await expect(assembleCliRelease(directory)).rejects.toThrow()
+      await expect(assembleNativeRelease(directory)).rejects.toThrow()
     } finally {
       await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('assembles the worker installers and archives independently of CLI artifacts', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'shumai-worker-pack-test-'))
+    try {
+      const archive = archiveName('windows-x64', version, 'shumai-transcode')
+      await writeFile(join(directory, archive), 'worker')
+      await assembleNativeRelease(directory, ['windows-x64'], 'transcode')
+      const manifest = await readFile(join(directory, 'checksums.txt'), 'utf8')
+      expect(manifest.trim().split('\n')).toHaveLength(3)
+      expect(manifest).toContain(sha256('worker') + '  ' + archive)
+      for (const installer of ['install-transcode.sh', 'install-transcode.ps1']) {
+        const script = await readFile(join(directory, installer), 'utf8')
+        expect(script).toContain(version)
+        expect(manifest).toContain(sha256(script) + '  ' + installer)
+      }
+    } finally {
+      await rm(directory, { force: true, recursive: true })
     }
   })
 
