@@ -83,7 +83,7 @@ apps/web/e2e/
 | Owner opens a folder card and a file row in new tabs from the context menu | `tests/project/open-in-new-tab.spec.ts` |
 | Owner opens the transcript action when available, searches for both Chinese scripts and English without resizing the dialog, tracks progress across a refresh, and reuses the project status across folders | `tests/project/generate-transcripts.spec.ts` |
 | Owner uploads a file or an unsupported file via the "Upload File" context menu action | `tests/project/upload-file.spec.ts` |
-| Oversized local uploads show the limit and leave the folder empty | `tests/project/upload-file.spec.ts` |
+| Oversized local uploads show a scrollable alert dialog on desktop and mobile and leave the folder empty | `tests/project/upload-file.spec.ts` |
 | Owner deletes a file, finds it in recently deleted, and restores it | `tests/project/delete-restore.spec.ts` |
 | Owner deletes a folder and still sees its contents preview and countdown in recently deleted | `tests/project/delete-restore.spec.ts` |
 | Owner deletes a version stack and restores it from recently deleted | `tests/project/delete-restore.spec.ts` |

@@ -11,7 +11,7 @@ import { getTranscriptVideo } from '@/ui/lib/transcript'
 import { useTranscriptionJobs } from '@/ui/hooks/use-transcription-jobs'
 import { useFieldStore } from '@/ui/stores/fields'
 import { useUploadStore } from '@/ui/stores/upload'
-import { checkUploadResponse, showUploadError } from '@/ui/lib/upload-error'
+import { checkUploadResponse, useUploadError } from '@/ui/lib/upload-error'
 import { uploadFilesWithUppy } from '@/ui/lib/uploader'
 import type {
   AssetInfo,
@@ -524,6 +524,7 @@ export function FileBrowser({
     return Object.assign(run, { cancel, reset })
   }, [queryClient, teamId, assetId])
 
+  const { showUploadError, uploadErrorDialog } = useUploadError()
   const $createUploadTask = client.api.teams[':teamId'].upload.tasks.$post
   const { mutate: createUploadTaskMutation } = useMutation<
     InferResponseType<typeof $createUploadTask, 200>,
@@ -1225,6 +1226,8 @@ export function FileBrowser({
           currentProjectId={projectId}
         />
       )}
+
+      {uploadErrorDialog}
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>

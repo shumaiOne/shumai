@@ -49,27 +49,46 @@ for (const { title, extension, mimeType, buffer } of uploads) {
   })
 }
 
-test('rejects oversized local uploads before creating cards', async ({ project }) => {
-  const { page, projectId } = project
-  await page.goto(`/projects/${projectId}`)
-  // Send large file metadata through the real API without allocating a large file.
-  await page.route('**/upload/tasks', (route) => {
-    const request = route.request()
-    if (request.method() !== 'POST') return route.continue()
-    const body = request.postDataJSON()
-    body.files[0].size = 93_000_000_000
-    return route.continue({ postData: JSON.stringify(body) })
+for (const layout of ['desktop', 'mobile']) {
+  test(`rejects oversized local uploads before creating cards on ${layout}`, async ({
+    project,
+  }) => {
+    const { page, projectId } = project
+    if (layout === 'mobile') await page.setViewportSize({ width: 360, height: 640 })
+    await page.goto(`/projects/${projectId}`)
+    // Send large file metadata through the real API without allocating a large file.
+    await page.route('**/upload/tasks', (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST') return route.continue()
+      const body = request.postDataJSON()
+      body.files = Array.from({ length: 30 }, (_, index) => ({
+        ...body.files[0],
+        id: String(index),
+        name: index === 0 ? 'master.mov' : `${'long'.repeat(30)}-${index}.mov`,
+        size: 93_000_000_000,
+      }))
+      return route.continue({ postData: JSON.stringify(body) })
+    })
+    if (layout === 'mobile')
+      await page.getByRole('button', { name: 'Actions', exact: true }).click()
+    else await page.getByText('This folder is empty').click({ button: 'right' })
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('menuitem', { name: 'Upload File' }).click()
+    await (
+      await chooser
+    ).setFiles({ name: 'master.mov', mimeType: 'video/quicktime', buffer: Buffer.from('video') })
+    const dialog = page.getByRole('alertdialog', { name: 'File too large' })
+    await expect(dialog).toContainText('20 GiB')
+    await expect(dialog).toContainText('MAX_REQUEST_BODY_SIZE')
+    const rows = dialog.getByRole('listitem')
+    await expect(rows.first()).toContainText('master.mov')
+    await expect(rows.first()).toContainText('86.61 GiB')
+    await rows.last().scrollIntoViewIfNeeded()
+    await expect(rows.last()).toBeInViewport()
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport()
+    await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(dialog).toBeHidden()
+    await page.reload()
+    await expect(page.getByText('This folder is empty')).toBeVisible()
   })
-  await page.getByText('This folder is empty').click({ button: 'right' })
-  const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('menuitem', { name: 'Upload File' }).click()
-  await (
-    await chooser
-  ).setFiles({ name: 'master.mov', mimeType: 'video/quicktime', buffer: Buffer.from('video') })
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'File too large' })
-  await expect(toast).toContainText('20 GiB')
-  await expect(toast).toContainText('master.mov (86.61 GiB)')
-  await expect(toast).toContainText('MAX_REQUEST_BODY_SIZE')
-  await page.reload()
-  await expect(page.getByText('This folder is empty')).toBeVisible()
-})
+}
