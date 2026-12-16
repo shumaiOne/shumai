@@ -6,24 +6,25 @@
   box-sizing: border-box;
 }
 body {
-  max-width: 1250px;
+  max-width: 1340px;
   margin: auto;
   padding: 3vw;
   background: #f4f6f7;
   color: #152639;
-  font: 15px/1.5 system-ui;
+  font: 14px/1.5 system-ui;
 }
 h1 {
-  font-size: clamp(28px, 4vw, 48px);
+  font-size: clamp(28px, 4vw, 42px);
   letter-spacing: -0.04em;
   margin: 4px 0;
 }
 h2 {
-  font-size: 21px;
-  margin: 12px 0;
+  font-size: 19px;
+  margin: 0;
 }
 header {
-  margin-bottom: 26px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
 }
 small,
 figcaption {
@@ -56,7 +57,7 @@ table {
 td,
 th {
   text-align: right;
-  padding: 10px;
+  padding: 10px 9px;
   border-bottom: 1px solid #e6eaef;
 }
 td:first-child,
@@ -77,6 +78,7 @@ button {
 }
 .scroll {
   overflow: auto;
+  margin: 12px 0;
 }
 .grid {
   display: grid;
@@ -86,6 +88,7 @@ button {
 summary {
   font-weight: bold;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 figure {
   margin: 8px 0;
@@ -100,84 +103,364 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+h3 {
+  margin: 0;
+  font-size: 15px;
+}
+p {
+  margin: 6px 0;
+  color: #52657a;
+}
+small {
+  font-size: 12px;
+}
+#findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+}
+#findings article {
+  border: 1px solid #dfe5ec;
+  border-radius: 12px;
+  padding: 16px 20px;
+  background: white;
+}
+#findings b {
+  display: block;
+  font: 600 29px/1.35 system-ui;
+  color: #076b67;
+  font-variant-numeric: tabular-nums;
+}
+#findings small,
+.case-name {
+  overflow-wrap: anywhere;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+th,
+td {
+  padding: 10px 9px;
+}
+th:first-child,
+td:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  max-width: 240px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 150px;
+}
+td:first-child small {
+  display: block;
+}
+.source th {
+  background: #edf3f5;
+  text-align: left;
+  letter-spacing: 0.02em;
+}
+.source small {
+  margin-left: 10px;
+  font-weight: 400;
+}
+.previous td {
+  font-size: 13px;
+  color: #52657a;
+  border-bottom: 1px dashed #dfe5ec;
+}
+.change {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 600;
+}
+.neutral {
+  color: #52657a;
+}
+.better {
+  color: #08746b;
+}
+.worse {
+  color: #ad4128;
+}
+#help {
+  margin-bottom: 20px;
+}
+#guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+details[open] > summary {
+  margin-bottom: 12px;
+}
+
+
+thead button {
+  white-space: nowrap;
+  font-size: 13px;
+}
+th[aria-sort='ascending'] button:after {
+  content: ' ▴';
+}
+th[aria-sort='descending'] button:after {
+  content: ' ▾';
+}
+#tip {
+  position: fixed;
+  max-width: min(275px, 90vw);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #0002;
+  background: #152639;
+  color: white;
+  padding: 10px 14px;
+  z-index: 5;
+  pointer-events: none;
+}
+.bands {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr 66px;
+  align-items: center;
+  gap: 7px;
+  max-width: 640px;
+  margin: 16px 0;
+}
+.bands span {
+  background: #edf3f5;
+  border-radius: 5px;
+  height: 10px;
+}
+.bands i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: #08746b;
+}
+.bands b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#results tr:hover td {
+  background: #f4faf9;
+}
+#empty {
+  text-align: center;
+  padding: 20px;
+}
+@media (max-width: 600px) {
+  section,
+  details {
+    padding: 12px;
+  }
+  #findings {
+    gap: 6px;
+  }
+  #findings article {
+    padding: 10px 12px;
+  }
+  #findings b {
+    display: inline;
+    font-size: 20px;
+    margin-right: 8px;
+  }
+  #findings h3 {
+    font-size: 13px;
+  }
+  td:first-child,
+  th:first-child {
+    min-width: 135px;
+  }
+  input {
+    width: 100%;
+  }
+}
 </style>
-<header><strong>SHUMAI &nbsp; / &nbsp; VIDEO</strong><h1>Transcode quality</h1>
-{{ rows|length }} completed cases · {{ failures|length }} failures · {{ env.commit[:10] }}{% if baseline %} · Changes from {{ baseline }}{% endif %}
+<body>
+<header>
+  <strong>SHUMAI &nbsp; / &nbsp; VIDEO</strong>
+  <h1>{{ "Encoding comparison" if baseline else "Transcode quality" }}</h1>
+  <div>
+    {{current}} {% if baseline %}vs {{baseline}} · {{matched}} matched{% endif %}
+    · {{ groups|length }} {{'source' if groups|length==1 else 'sources'}}
+    · {{ rows|length }} completed · {{ failures|length }} failed
+    {% if env.commit %} · {{ env.commit[:10] }}{% endif %}
+  </div>
 </header>
 {% for id,error in failures.items() %}<section>{{id}} · {{error}}</section>{% endfor %}
+{% if highlights %}
+<div id="findings">
+{% for label,value,caption in highlights %}
+  <article><h3>{{label}}</h3><b>{{value}}</b><small>{{caption}}</small></article>
+{% endfor %}
+</div>
+{% endif %}
+{% if baseline and not matched %}<p>No matching case IDs. Only current results are shown.</p>{% endif %}
+{% if unavailable %}<p>VMAF unavailable for {{unavailable}} of {{rows|length}} cases. Open a case to see the model requirements.</p>{% endif %}
+<details id="help">
+  <summary>How to read these measurements</summary>
+  <div id="guide">
+    {% for m in metrics %}
+    <div><h3>{{m.label}} {{m.direction}}</h3><p>{{m.help}}</p></div>
+    {% endfor %}
+  </div>
+  <p>P95 is the value at or below which 95% of frames fall. A high CAMBI P95 or low VMAF P5 can reveal problems hidden by averages.</p>
+  <p>Grain measures changing luma texture, which can include motion and noise. Check coverage, alignment and the spectrum before drawing conclusions. A dash means no measurement.</p>
+</details>
 <section>
-<input id="search" type="search" placeholder="Filter case or encoder" aria-label="Filter results">
-<div class="scroll"><table><thead id="head"></thead><tbody id="results"></tbody></table></div>
-<p><small>Higher VMAF and lower CAMBI are better. Grain and fine texture are amplitude ratios, with 1 indicating matched strength. A dash means unavailable. FPS measures encoding speed.</small></p>
-<div class="grid" id="overview"></div></section>
+<div class="toolbar">
+  <h2>Results by source</h2>
+  <input id="search" type="search" size="32" placeholder="Filter source, case or encoder" aria-label="Filter results">
+</div>
+<p>↑ Higher is better &nbsp; · &nbsp; ↓ Lower is better &nbsp; · &nbsp; 100% matches source amplitude &nbsp; · &nbsp; Select a heading to sort within each source.</p>
+{% if baseline %}
+<p>Changes are current minus baseline. <b class="better">✓ Improved</b> &nbsp; <b class="worse">! Regressed</b> &nbsp; <b class="neutral">• Context or unchanged</b> &nbsp; · &nbsp; pp = percentage points. These are directions, not pass thresholds.</p>
+{% endif %}
+<div class="scroll" tabindex="0" aria-label="Source comparisons">
+<table id="results">
+<thead><tr>
+  <th scope="col"><button data-key="case">Case / encoder</button></th>
+  {% for m in metrics %}
+  <th scope="col">
+    <button data-key="{{m.key}}" data-help="{{m.help}}" aria-label="{{m.label}}. {{m.help}}">
+      {{m.label}} {{'≈ ' if m.direction=='100%' else ''}}{{m.direction}}
+    </button>
+  </th>
+  {% endfor %}
+</tr></thead>
+{% for source,variants in groups.items() %}
+<tbody class="source" data-source="{{source}}"><tr><th colspan="{{metrics|length+1}}">{{source}}<small>{{variants|length}} {{'case' if variants|length==1 else 'cases'}}</small></th></tr></tbody>
+{% for row in variants %}
+{% set prev=previous.get(row.case) %}
+<tbody class="pair" data-id="{{row.case}}" data-name="{{source}} {{row.case}} {{row.get('encoder','')}} {{prev.get('encoder','') if prev else ''}}">
+{% for item in ([prev,row] if prev else [row]) %}
+<tr class="{{'current' if loop.last else 'previous'}}">
+  <td>
+    {% if loop.last %}<a class="case-name" href="#case-{{row.case}}">{{row.case}}</a>{% else %}Baseline{% endif %}
+    <small>{{item.encoder|default('External file')}}{% if item.hardwareFallback %} · software fallback{% endif %}{% if baseline and not prev %} · unpaired{% endif %}</small>
+  </td>
+  {% for m in metrics %}
+  {% set value=item.get(m.key) %}
+  <td>{{m.display(value)}}
+    {% if item is sameas row and prev and value is not none and prev.get(m.key) is not none %}
+      {% set status,explanation=m.verdict(value,prev[m.key]) %}
+      <span class="change {{status}}" title="{{explanation}}">{{{'better':'✓','worse':'!','neutral':'•'}[status]}} {{m.display(value-prev[m.key],true)}}</span>
+    {% endif %}
+  </td>
+  {% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+{% endfor %}
+{% endfor %}
+</table>
+<p id="empty" hidden>No matching cases.</p>
+</div>
+<p>Open a case for source banding, frame scores, grain diagnostics and image crops. Raw values are available inside each case.</p>
+</section>
+<div id="tip" role="tooltip" hidden></div>
+<details><summary>Quality versus bitrate and speed</summary>
+<p>Compare points from the same source. Hover to identify a case. Only cases with VMAF and the corresponding rate are plotted.</p>
+<div class="grid" id="overview"></div></details>
+<h2>Case details</h2>
 {% for d in details %}
-<details id="case-{{ d.row.case }}"><summary>{{d.row.case}} · {{ d.row.encoder|default('External file') }}</summary>
-<p>VMAF model · {{d.row.model}} &nbsp; {{ d.row.grainStatus|default('') }}</p>
+{% set row=d.row %}
+<details class="case-detail" id="case-{{ row.case }}"><summary>{{row.case}} · {{row.encoder|default('External file')}}</summary>
+<p>VMAF model · {{row.model}}{% if row.grainStatus %} &nbsp; · &nbsp; Grain registration · {{row.grainStatus}}{% endif %}</p>
+{% if row.cambi_source is defined %}<p>Source CAMBI {{metric.cambi.display(row.cambi_source)}} → proxy {{metric.cambi.display(row.cambi)}} · P95 {{metric.cambi.display(row.get('cambi_p95'))}} · Worst frame {{row.cambi_frame}} ({{metric.cambi.display(row.get('cambi_worst'))}})</p>{% endif %}
+{% if row.vmaf is defined %}<p>Mean VMAF {{metric.vmaf.display(row.vmaf)}} · P5 {{metric.vmaf.display(row.get('vmaf_p5'))}} · Worst frame {{row.vmaf_frame}} ({{metric.vmaf.display(row.get('vmaf_worst'))}})</p>{% endif %}
+{% if row.strength is defined %}
+<h3>Texture amplitude relative to source</h3>
+<div class="bands">
+{% for key,label in [('strength','Overall'),('coarse','Coarse · 8–16 px'),('mid','Mid · 4–8 px'),('fine','Fine · 2–4 px')] %}
+{% if row.get(key) is not none %}
+{{label}}<span><i style="width:{{[row[key]*100,100]|min}}%"></i></span><b>{{metric.strength.display(row[key])}}</b>
+{% endif %}
+{% endfor %}
+</div>
+<p>Bars fill at 100%. Values above 100% can include artifacts. Coverage {{metric.strength.display(row.get('coverage'))}} · Spectral shape distance {{metric.cambi.display(row.get('shape_tv'))}} (zero matches the source).</p>
+{% endif %}
 <div class="grid" id="plots-{{loop.index0}}"></div>
 <figure><img alt="Matched source and proxy luma crops" src="data:image/png;base64,{{d.image}}">
-<figcaption>Frame {{d.row.cropFrame|default(d.row.cambi_frame|default(d.row.vmaf_frame|default('at midpoint')))}} · Reference left, proxy right. Lower row shows amplified luma contrast. These previews show code values, not tone-mapped HDR.</figcaption></figure>
-<pre>{{d.row|tojson(indent=2)}}</pre></details>
+<figcaption>Frame {{row.cropFrame|default(row.cambi_frame|default(row.vmaf_frame|default('at midpoint')))}} · Reference left, proxy right. Lower row shows amplified luma contrast. These previews show code values, not tone-mapped HDR.</figcaption></figure>
+<details><summary>Raw measurements</summary><pre>{{d.row|tojson(indent=2)}}</pre></details></details>
 {% endfor %}
 <details><summary>Environment</summary><pre>{{env|tojson(indent=2)}}</pre></details>
 <script>
 const rows = {{rows|tojson}},
   plots = {{plots|tojson}}
-const columns = {
-  case: 'Case',
-  encoder: 'Encoder',
-  Mbps: 'Mb/s',
-  encodingFps: 'FPS',
-  vmaf: 'VMAF ↑',
-  cambi_source: 'Source CAMBI',
-  cambi: 'CAMBI ↓',
-  cambi_full_reference: 'Added ↓',
-  strength: 'Grain',
-  fine: 'Fine',
-  coverage: 'Coverage',
-}
-for (const r of rows) for (const k in r) if (k.startsWith('delta_')) columns[k] = 'Δ ' + k.slice(6)
+
 const get = (id) => document.getElementById(id)
-function render() {
-  const body = get('results')
-  body.replaceChildren()
-  for (const r of rows) {
-    if (!(r.case + ' ' + r.encoder).toLowerCase().includes(get('search').value.toLowerCase()))
-      continue
-    const row = body.insertRow()
-    for (const k in columns) {
-      const cell = row.insertCell()
-      if (k === 'case') {
-        const link = document.createElement('a')
-        link.textContent = r.case
-        link.href = '#case-' + r.case
-        link.onclick = () => (get('case-' + r.case).open = true)
-        cell.append(link)
-      } else cell.textContent = typeof r[k] === 'number' ? Number(r[k].toFixed(4)) : (r[k] ?? '—')
+const data = new Map(rows.map((row) => [row.case, row]))
+const groups = [...document.querySelectorAll('.source')].map((header) => {
+  const cases = []
+  let next = header.nextElementSibling
+  while (next?.classList.contains('pair')) {
+    cases.push(next)
+    next = next.nextElementSibling
+  }
+  return { header, cases }
+})
+function filter() {
+  const q = get('search').value.toLowerCase().trim()
+  for (const { header, cases } of groups) {
+    for (const pair of cases) {
+      pair.hidden = !pair.dataset.name.toLowerCase().includes(q)
+      get('case-' + pair.dataset.id).hidden = pair.hidden
+    }
+    header.hidden = cases.every((pair) => pair.hidden)
+    const visible = cases.filter((pair) => !pair.hidden).length
+    header.querySelector('small').textContent =
+      visible === cases.length
+        ? visible + (visible === 1 ? ' case' : ' cases')
+        : visible + ' of ' + cases.length + ' cases'
+  }
+  get('empty').hidden = groups.some((g) => !g.header.hidden)
+}
+get('search').oninput = filter
+for (const link of document.querySelectorAll('.case-name'))
+  link.onclick = () => (get(link.hash.slice(1)).open = true)
+for (const button of document.querySelectorAll('[data-key]')) {
+  const key = button.dataset.key
+  const th = button.parentElement
+  button.onclick = () => {
+    const sign = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1
+    for (const h of document.querySelectorAll('[aria-sort]')) h.removeAttribute('aria-sort')
+    th.setAttribute('aria-sort', sign === 1 ? 'ascending' : 'descending')
+    for (const { header, cases } of groups) {
+      cases.sort((a, b) => {
+        const x = data.get(a.dataset.id)[key],
+          y = data.get(b.dataset.id)[key]
+        if (x == null || y == null) return Number(x == null) - Number(y == null)
+        return sign * (typeof x === 'number' ? x - y : x.localeCompare(y))
+      })
+      header.after(...cases)
     }
   }
-}
-const header = get('head').insertRow()
-for (const k in columns) {
-  const th = document.createElement('th'),
-    button = document.createElement('button')
-  let sign = 1
-  button.textContent = columns[k]
-  button.onclick = () => {
-    rows.sort(
-      (a, b) =>
-        sign *
-        (typeof a[k] === 'number' && typeof b[k] === 'number'
-          ? a[k] - b[k]
-          : String(a[k] ?? '').localeCompare(String(b[k] ?? ''))),
-    )
-    sign *= -1
-    render()
+  if (!button.dataset.help) continue
+  const tip = get('tip')
+  button.onmouseenter = button.onfocus = () => {
+    const rect = button.getBoundingClientRect()
+    tip.textContent = button.dataset.help
+    tip.hidden = false
+    tip.style.left = Math.max(8, Math.min(rect.left, innerWidth - tip.offsetWidth - 8)) + 'px'
+    tip.style.top =
+      (rect.bottom + tip.offsetHeight + 10 > innerHeight
+        ? rect.top - tip.offsetHeight - 8
+        : rect.bottom + 8) + 'px'
   }
-  th.append(button)
-  header.append(th)
+  button.onmouseleave = button.onblur = () => (tip.hidden = true)
 }
-get('search').oninput = render
-render()
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') get('tip').hidden = true
+})
+document.addEventListener('scroll', () => (get('tip').hidden = true), true)
 function chart(parent, title, series, scatter = false) {
   const all = Object.values(series).flat()
   if (!all.length) return

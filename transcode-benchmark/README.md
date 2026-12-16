@@ -67,6 +67,14 @@ Use unique IDs composed of letters, numbers, underscores or hyphens. Preserve th
 
 The synthetic clips use seeded 10-bit luma and lossless FFV1. The live-action HDR master is [Nocturne with added grain](https://opencontent.netflix.com/) by Netflix, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The suite seeks over HTTPS, copies video excerpts and produces modified previews and proxies. The master is about 93 GB, so use a range-capable connection. AOM material comes from the [CTC test set](https://media.xiph.org/video/aomctc/test_set/). Consult each file's adjacent copyright notice. These short excerpts are for local testing and do not constitute an official CTC evaluation.
 
+## Navigate the report
+
+Start with the three observations at the top. They cover the entire run, even when the table is filtered. Expand **How to read these measurements** for a guide or focus a column heading for its definition. Select a heading to sort within each source. Search by source ID, case or encoder. Open a case to inspect its worst frame, compare texture bands and see raw measurements.
+
+In a comparison, each baseline appears directly above its matching current case. The speed and bitrate summaries use the median of individual current-to-baseline ratios. The grain summary counts cases whose amplitude moved closer to the source. Only pairs with both measurements contribute. Changes to file size, bitrate and coverage are shown neutrally because their interpretation depends on quality and context.
+
+HTML shows grain, fine texture and coverage as percentages. A move from 20% to 30% is +10 percentage points (pp). CSV and JSON retain ratios and raw differences. Markers describe the direction of change without a significance threshold. Use the same hardware and comparable system load for speed tests.
+
 ## Read the measurements
 
 - **VMAF** reports mean, P5, minimum and worst frame. SDR uses the built-in 4K model at a short side of 2160 or above and the standard model otherwise. For HDR, set VMAF_HDR_MODEL to an appropriate [HDR conversion model](https://github.com/Netflix/vmaf/blob/master/resource/doc/models_v1.md) and use a vmaf binary supporting the HDR color flags. Without these, the default reports HDR VMAF unavailable and still measures CAMBI and grain. Never interpret an SDR model score as HDR quality.

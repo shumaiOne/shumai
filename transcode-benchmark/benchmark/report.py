@@ -6,6 +6,7 @@ from pathlib import Path
 from jinja2 import Environment
 
 from .common import table, write
+from .interpret import BY_KEY, METRICS, highlights
 
 
 def read(path):
@@ -28,6 +29,12 @@ def report(folder, baseline=None):
         if baseline
         else {}
     )
+    manifest = folder / "config" / "cases.csv"
+    sources = {}
+    if manifest.exists():
+        with manifest.open(newline="") as f:
+            sources = {case["id"]: case["video"] for case in csv.DictReader(f)}
+    groups = {}
     summary = []
     details = []
     failures = read(folder / "failures.json")
@@ -52,8 +59,13 @@ def report(folder, baseline=None):
             ):
                 raise ValueError("Mismatched reference or model for " + dest.name)
             for k in ("vmaf", "cambi", "strength", "fine", "Mbps", "encodingFps"):
-                if k in row and k in prev:
+                if row.get(k) is not None and prev.get(k) is not None:
                     row["delta_" + k] = row[k] - prev[k]
+        source = sources.get(
+            dest.name,
+            "External file" if dest.name == "standalone" else row["sha256"][:12],
+        )
+        groups.setdefault(source, []).append(row)
         summary.append(row)
         details.append(
             {
@@ -81,7 +93,17 @@ def report(folder, baseline=None):
             rows=summary,
             failures=failures,
             env=read(folder / "environment.json"),
-            baseline=baseline,
+            baseline=baseline.name if baseline else None,
+            current=folder.name,
+            previous=old,
+            groups=groups,
+            metrics=METRICS,
+            metric=BY_KEY,
+            highlights=list(highlights(summary, old if baseline else None)),
+            matched=len(old.keys() & {r["case"] for r in summary}),
+            unavailable=sum(
+                str(row.get("model", "")).startswith("Unavailable") for row in summary
+            ),
         )
     )
     print(output)
