@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+### Fixed
+
+### Changed
+
+## [0.7.5] - 2026-12-16
+
+### Added
+
 - **transcode**: Build and release the `shumai_transcode` binary, along with a cross-platform installation script. This makes it easy to deploy and run the Shumai transcode worker directly on the host without Docker, allowing macOS self-hosted deployments to take advantage of native hardware-accelerated transcoding. See the README for details: Installation → Option 2: Docker Compose with native transcoding.
 
 - **video**: Add hardware-accelerated encoding and GPU decoding support for 10-bit HEVC Main10 review proxies (MP4, HLS, and watermarked copies) using NVENC, VA-API, Quick Sync, AMF, and VideoToolbox, with automatic fallback to software encoding when 10-bit hardware support is unavailable.
