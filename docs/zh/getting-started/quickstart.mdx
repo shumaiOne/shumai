@@ -1,9 +1,9 @@
 ---
 title: 快速入门
-description: 了解如何通过 Docker、NPM 或源码快速部署并运行 Shumai。
+description: 了解如何通过 Docker Compose（支持原生转码）、NPM 或源码快速部署并运行 Shumai。
 ---
 
-Shumai 提供三种安装方式。对于大多数管理员，推荐使用 **Docker Compose**，这是部署 Shumai 最便捷迅速的方式。
+Shumai 提供四种安装方式。对于大多数管理员，推荐使用 **Docker Compose**，这是部署 Shumai 最便捷迅速的方式。
 
 ---
 
@@ -103,7 +103,62 @@ Shumai 提供三种安装方式。对于大多数管理员，推荐使用 **Dock
 
 ---
 
-## 方案二：通过 NPM 安装
+## 方案二：Docker Compose 搭配原生转码
+
+如果你想在搭载 Apple 芯片的 Mac 上使用 VideoToolbox 硬件编码，可以在 Docker 中运行 Web 服务和 PostgreSQL，在宿主机上运行转码程序。此方案也适用于 Linux 和 Windows。
+
+请先阅读方案一中的环境变量配置说明。存储、认证和外部访问地址等设置相同。部署时请使用下面的原生转码配置文件。
+
+### 1. 启动 Web 服务和数据库
+
+在 Windows PowerShell 中，请将 `curl` 换成 `curl.exe`。
+
+```sh
+mkdir shumai
+cd shumai
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose-aliyun.native.yaml -o docker-compose.yaml
+docker compose up -d
+```
+
+### 2. 在宿主机上安装并启动转码程序
+
+使用本地存储时，请在 `docker-compose.yaml` 所在目录运行安装命令，确保转码程序可以读写 `./data`。使用 S3 时，请为转码程序配置与 Web 服务相同的存储桶和访问凭据。
+
+以下默认值仅供本地测试。对外开放前，请更换数据库密码和 `BETTER_AUTH_SECRET`，并同步修改安装命令。转码程序通过宿主机映射的端口连接 PostgreSQL，默认为 `127.0.0.1:5433`。
+
+**macOS（需安装 Homebrew）和 Linux（需使用 glibc）**
+
+```sh
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
+  DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  sh
+```
+
+**Windows PowerShell**
+
+```powershell
+$env:DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable'
+$env:BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw='
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
+```
+
+出现提示时，按回车选择 **3**，让转码程序在前台运行并保持终端开启。打开 [Shumai](http://localhost:3000)，上传视频并查看转码日志。后台运行和登录自启的设置见 [README](https://github.com/shumaiOne/shumai/blob/main/README_CN.md#方案二docker-compose-搭配原生转码)。
+
+### 3. 升级 Shumai
+
+按 Ctrl+C 停止前台转码程序，然后在部署目录拉取并启动最新镜像。
+
+```sh
+docker compose pull shumai
+docker compose up -d
+```
+
+沿用现有配置，重新执行第 2 步的命令，下载最新的安装脚本并自动替换转码程序。之前保存的脚本仍会安装原来的版本。
+
+---
+
+## 方案三：通过 NPM 安装
 
 可通过 Node 包管理器（NPM）将 Shumai 作为全局服务运行。
 
@@ -170,7 +225,7 @@ Shumai 提供三种安装方式。对于大多数管理员，推荐使用 **Dock
 
 ---
 
-## 方案三：源码运行（适合开发者）
+## 方案四：源码运行（适合开发者）
 
 若要在本地搭建 Shumai 开发环境：
 

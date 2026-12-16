@@ -212,6 +212,8 @@ Shumai 提供了独立的转码 Worker 镜像（支持 Docker Hub 与阿里云�
 
 ### 方案二：Docker Compose 搭配原生转码
 
+请先阅读[方案一：使用 Docker Compose](#方案一使用-docker-compose推荐)。存储、认证等大部分配置与方案一相同，这里只介绍原生转码的不同之处。
+
 在 Docker 中运行 Shumai Web 服务和带 pgvector 的 PostgreSQL，在宿主机上运行转码程序。这个方案主要面向搭载 Apple 芯片的 Mac，因为 macOS 上的 Linux 容器无法调用 Apple VideoToolbox 进行硬件加速编码。Linux 和 Windows 也可以使用这个方案。
 
 #### 1. 启动 Shumai Web 服务和 pgvector
@@ -291,6 +293,17 @@ DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode
 - **macOS 登录服务** — 日志位于 `~/Library/Logs/one.shumai.transcode.log`。运行 `launchctl bootout gui/$(id -u)/one.shumai.transcode` 停止服务。如需取消登录自启，删除 `~/Library/LaunchAgents/one.shumai.transcode.plist`。
 
 如需同时停止 Web 服务和数据库，请在部署目录运行 `docker compose down`。
+
+#### 6. 升级 Shumai
+
+升级时，请同时更新 Web 服务和原生转码程序。先按第 5 步停止转码程序，再在部署目录运行以下命令，拉取并启动最新的 Shumai 镜像。
+
+```sh
+docker compose pull shumai
+docker compose up -d
+```
+
+沿用现有配置，重新执行第 2 步的安装命令，并在第 3 步选择原来的运行方式。安装命令会下载最新的安装脚本，自动替换转码程序的可执行文件。之前保存的安装脚本仍会安装原来的版本。
 
 ### 方案三：源码编译运行（开发环境）
 
