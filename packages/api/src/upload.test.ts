@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import uploadRoute, { localUploadRoute } from './upload'
 import { authMiddleware } from './middleware/auth'
-import { uploadService } from '@shumai/core/src/upload/upload'
+import { uploadService, UploadSizeError } from '@shumai/core/src/upload/upload'
 import * as s3Module from '@shumai/core/src/s3/s3'
 import type { CreateUploadTaskResponse, TaskInfo } from '@shumai/dtos'
 import type { PaginatedData } from '@shumai/core/src/pagination'
@@ -103,6 +103,20 @@ describe('Upload API', () => {
       }),
     )
     expect(uploadService.createUploadTask).toHaveBeenCalled()
+  })
+
+  it('reports the local limit and rejected files with HTTP 413', async () => {
+    const files = [{ name: 'big.mov', size: 101 }]
+    vi.spyOn(uploadService, 'createUploadTask').mockRejectedValueOnce(
+      new UploadSizeError(100, files),
+    )
+    const res = await app.request('/teams/team1/upload/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test' },
+      body: JSON.stringify({ parentId: 'parent1', files: [] }),
+    })
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ code: 'FILE_TOO_LARGE', maxSize: 100, files })
   })
 
   it('PATCH /teams/:teamId/upload/tasks/:taskId', async () => {

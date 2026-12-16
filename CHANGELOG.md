@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **upload**: Show which files exceed the local server’s upload limit and how to raise it before creating any upload cards.
+
 - **docker**: Pin the PostgreSQL database container image to Debian Bookworm (`1.0.0-pg18-bookworm`) to prevent collation version mismatch warnings after the upstream default image switched to Debian Trixie.
 - **video**: Long video encodes now have six hours by default. Timed-out encodes stop, and completed review copies stay playable if a later copy fails.
 

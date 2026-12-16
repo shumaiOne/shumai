@@ -1227,6 +1227,8 @@
   "n_assets_plural": "{count} Assets",
   "n_folders_singular": "{count} Folder",
   "n_folders_plural": "{count} Folders",
+  "upload_too_large": "File too large",
+  "upload_size_limit": "No files were uploaded. These files exceed the server limit of {limit}. Ask your administrator to increase MAX_REQUEST_BODY_SIZE and restart Shumai, then try again.",
   "failed_upload_file": "Failed to upload file",
   "failed_upload_file_with_name": "Failed to upload file: {name}",
   "failed_confirm_upload_with_name": "Failed to confirm upload: {name}",

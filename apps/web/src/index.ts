@@ -1,4 +1,5 @@
 import { loadEnvConfig } from '@shumai/core/src/env-loader'
+import { getMaxRequestBodySize } from '@shumai/core/src/upload/request-limit'
 import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production')
@@ -200,9 +201,7 @@ async function run() {
   const server = Bun.serve({
     port,
     idleTimeout: 120,
-    maxRequestBodySize: process.env.MAX_REQUEST_BODY_SIZE
-      ? parseInt(process.env.MAX_REQUEST_BODY_SIZE)
-      : 1024 * 1024 * 1024 * 20, // Default 20GB
+    maxRequestBodySize: getMaxRequestBodySize(),
     development: !isProd,
     fetch: app.fetch,
     websocket: runnerWebsocket,

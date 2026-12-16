@@ -4,7 +4,7 @@ import { setupTestDbHooks } from '@shumai/db/test'
 import { uploadService } from './upload'
 import { gotenbergService } from '@shumai/core/src/gotenberg/gotenberg'
 import { turntableService } from '@shumai/core/src/turntable/turntable'
-import { s3Service } from '@shumai/core/src/s3/s3'
+import { getStorageBackend, s3Service } from '@shumai/core/src/s3/s3'
 import { AssetStatus, AssetType, TaskStatus, WorkflowTaskType } from '@shumai/db'
 
 vi.mock('@shumai/core/src/s3/s3', () => ({
@@ -47,6 +47,61 @@ describe('UploadService', () => {
       },
     })
     parentId = parent.id
+  })
+
+  it('rejects the entire local batch before writing tasks or assets', async () => {
+    vi.stubEnv('MAX_REQUEST_BODY_SIZE', '100')
+    try {
+      vi.mocked(getStorageBackend).mockReturnValueOnce('local')
+      const file = (name: string, size: number) => ({
+        name,
+        id: name,
+        size,
+        type: 'file',
+        children: [],
+      })
+      const files = [
+        file('ok', 100),
+        file('big', 101),
+        {
+          name: 'folder',
+          id: 'folder',
+          size: 0,
+          type: 'folder',
+          children: [file('nested', 200), file('.hidden', 300)],
+        },
+      ]
+      await expect(
+        uploadService.createUploadTask(userId, { parentId, files }),
+      ).rejects.toMatchObject({
+        maxSize: 100,
+        files: [
+          { name: 'big', size: 101 },
+          { name: 'nested', size: 200 },
+        ],
+      })
+      expect(await prisma.task.count({ where: { creatorId: userId } })).toBe(0)
+      expect(await prisma.asset.count({ where: { projectId } })).toBe(1)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([
+    { backend: 'local', size: 20 * 1024 ** 3 },
+    { backend: 's3', size: 20 * 1024 ** 3 + 1 },
+  ] as const)('accepts $size bytes on $backend storage', async ({ backend, size }) => {
+    vi.stubEnv('MAX_REQUEST_BODY_SIZE', undefined)
+    try {
+      vi.mocked(getStorageBackend).mockReturnValueOnce(backend)
+      const result = await uploadService.createUploadTask(userId, {
+        parentId,
+        files: [{ name: 'master.mov', size, id: '1', type: 'file', children: [] }],
+      })
+      expect(result.createdAssets).toHaveLength(1)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('should create an upload task', async () => {

@@ -24,6 +24,17 @@ import { sanitizeFilename } from '@shumai/core/src/utils/filename'
 import { getProxyType, isHtmlDocument, isOfficeDocument } from '@shumai/core/src/utils/mime'
 import { logger } from '@shumai/core/src/logger'
 
+import { getMaxRequestBodySize } from './request-limit'
+
+export class UploadSizeError extends Error {
+  constructor(
+    readonly maxSize: number,
+    readonly files: { name: string; size: number }[],
+  ) {
+    super('Upload exceeds the request size limit')
+  }
+}
+
 export class UploadService {
   constructor(private readonly prismaClient: typeof prisma = prisma) {}
 
@@ -35,18 +46,25 @@ export class UploadService {
     const taskName =
       visibleFiles.length === 1 ? visibleFiles[0].name : `${visibleFiles.length} Items`
 
+    const storageBackend = getStorageBackend()
+    const maxSize = getMaxRequestBodySize()
+    const oversized: { name: string; size: number }[] = []
     let total = 0
     const countTotalFiles = (nodes: FileNode[]) => {
       for (const node of nodes) {
         if (node.name.startsWith('.')) continue
         if (node.type === 'file') {
           total++
+          if (storageBackend === 'local' && node.size > maxSize) {
+            oversized.push({ name: node.name, size: node.size })
+          }
         } else {
           countTotalFiles(node.children)
         }
       }
     }
     countTotalFiles(req.files)
+    if (oversized.length) throw new UploadSizeError(maxSize, oversized)
 
     const task = await this.prismaClient.task.create({
       data: {
@@ -102,7 +120,7 @@ export class UploadService {
     return {
       taskId: task.id,
       presignedUrls: presignedUrls,
-      storageBackend: getStorageBackend(),
+      storageBackend,
       createdAssets: createdAssets,
     }
   }

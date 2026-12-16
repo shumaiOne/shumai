@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { uploadService } from '@shumai/core/src/upload/upload'
+import { uploadService, UploadSizeError } from '@shumai/core/src/upload/upload'
 import {
   abortUploadRequestSchema,
   confirmFileUploadRequestSchema,
@@ -86,8 +86,17 @@ const route = new Hono<{ Variables: { user: User } }>()
         id: req.parentId,
       })
 
-      const resp = await uploadService.createUploadTask(user.id, req)
-      return c.json(resp)
+      try {
+        return c.json(await uploadService.createUploadTask(user.id, req), 200)
+      } catch (error) {
+        if (error instanceof UploadSizeError) {
+          return c.json(
+            { code: 'FILE_TOO_LARGE' as const, maxSize: error.maxSize, files: error.files },
+            413,
+          )
+        }
+        throw error
+      }
     },
   )
   .patch(

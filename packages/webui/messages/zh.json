@@ -1227,6 +1227,8 @@
   "n_assets_plural": "{count} 个资源",
   "n_folders_singular": "{count} 个文件夹",
   "n_folders_plural": "{count} 个文件夹",
+  "upload_too_large": "文件过大",
+  "upload_size_limit": "以下文件超过服务器大小限制（{limit}），本次未上传任何文件。请联系管理员调大 MAX_REQUEST_BODY_SIZE 并重启 Shumai 后重试。",
   "failed_upload_file": "上传文件失败",
   "failed_upload_file_with_name": "上传文件失败: {name}",
   "failed_confirm_upload_with_name": "确认上传失败: {name}",

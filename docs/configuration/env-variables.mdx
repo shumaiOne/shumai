@@ -17,10 +17,10 @@ Shumai is configured via environment variables. You can define these variables i
 
 ## Server Config
 
-| Variable                | Description                                                                                       | Example / Default |
-| :---------------------- | :------------------------------------------------------------------------------------------------ | :---------------- |
-| `SHUMAI_SERVER_PORT`    | The port on which the Shumai web server will listen.                                              | `3000` (default)  |
-| `MAX_REQUEST_BODY_SIZE` | Maximum allowed size for request bodies (e.g., for large file uploads). Default is 10GB in bytes. | `10737418240`     |
+| Variable                | Description                                                                                                                                                               | Example / Default |
+| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------- |
+| `SHUMAI_SERVER_PORT`    | The port on which the Shumai web server will listen.                                                                                                                      | `3000` (default)  |
+| `MAX_REQUEST_BODY_SIZE` | Maximum size in bytes per request, including each local file upload. For a 100 GiB limit, set `MAX_REQUEST_BODY_SIZE=107374182400` and restart Shumai. Default is 20 GiB. | `21474836480`     |
 
 ---
 

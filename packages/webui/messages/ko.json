@@ -1175,6 +1175,8 @@
   "n_assets_plural": "{count}개 에셋",
   "n_folders_singular": "{count}개 폴더",
   "n_folders_plural": "{count}개 폴더",
+  "upload_too_large": "파일 크기가 너무 큽니다",
+  "upload_size_limit": "다음 파일이 서버 제한({limit})을 초과하여 아무 파일도 업로드되지 않았습니다. 관리자에게 MAX_REQUEST_BODY_SIZE 값을 늘리고 Shumai를 다시 시작하도록 요청한 후 다시 시도하세요.",
   "failed_upload_file": "파일을 업로드하지 못했습니다",
   "failed_upload_file_with_name": "파일을 업로드하지 못했습니다: {name}",
   "failed_confirm_upload_with_name": "업로드를 확인하지 못했습니다: {name}",
