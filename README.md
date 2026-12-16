@@ -187,6 +187,8 @@ Shumai makes this seamless with a dedicated [`shumaione/shumai-transcode`](https
 
 ### Option 2: Docker Compose with native transcoding
 
+Read [Option 1: Docker Compose](#option-1-docker-compose) first. Most settings, including storage and authentication, are the same. This section covers only the differences for native transcoding.
+
 Run the Shumai web server and PostgreSQL with pgvector in Docker, and run the transcoder directly on your host. This setup is designed primarily for Apple silicon Macs because Linux containers on macOS cannot use Apple VideoToolbox for hardware encoding. It also works on Linux and Windows.
 
 #### 1. Start the Shumai web server and pgvector
@@ -266,6 +268,17 @@ Open **Team Settings → Transcode Settings → Hardware Acceleration**, select 
 - **macOS login service** — Logs are in `~/Library/Logs/one.shumai.transcode.log`. Run `launchctl bootout gui/$(id -u)/one.shumai.transcode` to stop the service. To disable login startup, remove `~/Library/LaunchAgents/one.shumai.transcode.plist`.
 
 To stop the web server and database too, run `docker compose down` in the deployment directory.
+
+#### 6. Upgrade Shumai
+
+Upgrade the web server and native transcoder together. Stop the transcoder as described in step 5, then run these commands in the deployment directory to pull and start the latest Shumai image.
+
+```sh
+docker compose pull shumai
+docker compose up -d
+```
+
+Rerun the install command from step 2 with your existing settings and choose your usual run mode in step 3. The command downloads the latest installer, which replaces the worker binary automatically. A saved installer targets its original release.
 
 ### Option 3: Run from Source (Development)
 

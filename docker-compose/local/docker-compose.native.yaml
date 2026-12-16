@@ -27,6 +27,7 @@ services:
       SHUMAI_WORKERS: none
       SHUMAI_SERVER_PORT: 3000
       STORAGE_BACKEND: local
+      AWS_ENDPOINT_URL_S3: http://localhost:3000
       BETTER_AUTH_SECRET: qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=
       BETTER_AUTH_URL: http://localhost:3000
     depends_on:

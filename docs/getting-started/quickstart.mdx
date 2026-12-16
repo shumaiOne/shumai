@@ -1,9 +1,9 @@
 ---
 title: Quickstart
-description: Get Shumai up and running using Docker, NPM, or from source.
+description: Get Shumai up and running using Docker Compose with optional native transcoding, NPM, or from source.
 ---
 
-We support three installation options. For most administrators, **Docker Compose** is the fastest and easiest way to deploy Shumai.
+We support four installation options. For most administrators, **Docker Compose** is the fastest and easiest way to deploy Shumai.
 
 ---
 
@@ -103,7 +103,62 @@ If you are deploying Shumai for a production team with high-volume video uploads
 
 ---
 
-## Option 2: Install via NPM
+## Option 2: Docker Compose with native transcoding
+
+Run the web server and PostgreSQL in Docker and the transcoder on the host. This lets Apple silicon Macs use VideoToolbox for hardware encoding. Linux and Windows hosts are also supported.
+
+Read the environment variable instructions in Option 1 first. The same storage, authentication and public URL settings apply. Use the native Compose file below for this deployment.
+
+### 1. Start the web server and database
+
+In Windows PowerShell, use `curl.exe` in place of `curl`.
+
+```sh
+mkdir shumai
+cd shumai
+curl -fsSL https://raw.githubusercontent.com/shumaiOne/shumai/main/docker-compose/local/docker-compose.native.yaml -o docker-compose.yaml
+docker compose up -d
+```
+
+### 2. Install and start the native transcoder
+
+For local storage, run the installer in the directory containing `docker-compose.yaml` so the worker can read and write the shared `./data` directory. For S3, configure the worker with the same bucket and credentials as the web server.
+
+The defaults below are for local testing. Before sharing the deployment, change the database password and `BETTER_AUTH_SECRET` in Compose and in the install command. The worker connects to PostgreSQL through the published host port, which defaults to `127.0.0.1:5433`.
+
+**macOS (requires Homebrew) and Linux (requires glibc)**
+
+```sh
+curl -fsSL https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.sh | \
+  DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable' \
+  BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=' \
+  sh
+```
+
+**Windows PowerShell**
+
+```powershell
+$env:DATABASE_URL='postgres://shumai:shumai_password@127.0.0.1:5433/shumai_db?sslmode=disable'
+$env:BETTER_AUTH_SECRET='qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw='
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/shumaiOne/shumai/releases/latest/download/install-transcode.ps1 | iex"
+```
+
+When prompted, press Enter to select **3** and keep the terminal open. Open [Shumai](http://localhost:3000), upload a video and check the worker logs. See the [README](https://github.com/shumaiOne/shumai#option-2-docker-compose-with-native-transcoding) for background and login options.
+
+### 3. Upgrade Shumai
+
+Press Ctrl+C to stop the foreground worker, then pull and start the latest image from the deployment directory.
+
+```sh
+docker compose pull shumai
+docker compose up -d
+```
+
+Rerun the command in step 2 with your existing settings to download the latest installer and automatically replace the worker binary. A saved installer targets its original release.
+
+---
+
+## Option 3: Install via NPM
 
 You can run Shumai as a global service using the Node Package Manager (NPM).
 
@@ -170,7 +225,7 @@ To handle media processing and security isolation, the host machine must have th
 
 ---
 
-## Option 3: Run from Source (For Developers)
+## Option 4: Run from Source (For Developers)
 
 To set up Shumai locally for development:
 
