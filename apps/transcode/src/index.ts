@@ -2,8 +2,6 @@ import { version } from '../package.json'
 import { loadEnvConfig } from '@shumai/core/src/env-loader'
 loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production')
 
-import { initTranscodeWorkflows } from '@shumai/transcode'
-import { TaskQueueTranscode, workflowService } from '@shumai/workflow-core'
 import { handleDaemonCommands } from '@shumai/core/src/utils/daemon'
 
 if (process.argv.includes('--version')) {
@@ -12,12 +10,15 @@ if (process.argv.includes('--version')) {
 }
 
 if (process.argv.includes('--check')) {
+  await import('@shumai/transcode')
+  await import('@shumai/workflow-core')
   console.log('✅ Transcode worker evaluated successfully!')
   process.exit(0)
 }
 
 async function run() {
-  // Initialize workflows and activities
+  const { initTranscodeWorkflows } = await import('@shumai/transcode')
+  const { TaskQueueTranscode, workflowService } = await import('@shumai/workflow-core')
   initTranscodeWorkflows()
 
   let idleTimeoutMs = process.env.SHUMAI_WORKER_IDLE_TIMEOUT_MS
@@ -101,7 +102,13 @@ async function run() {
   process.on('SIGTERM', shutdown)
 }
 
-handleDaemonCommands('shumai-transcode', run).catch((err) => {
+const command =
+  process.argv[2] === 'benchmark'
+    ? import('@shumai/transcode/src/benchmark').then(({ benchmark }) =>
+        benchmark(process.argv.slice(3)),
+      )
+    : handleDaemonCommands('shumai-transcode', run)
+command.catch((err) => {
   console.error(err)
   process.exit(1)
 })

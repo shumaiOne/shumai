@@ -1,0 +1,89 @@
+# Transcode quality benchmark
+
+Run this suite manually on the machine that will encode the video. It operates on local files. It uses Shumai's production MP4 encoder, probing, best-match ladder and bitrate policy. It skips the queue, database, object storage, playlists and team settings. Docker and a running server are unnecessary.
+
+## First run
+
+Install the repository's Bun dependencies at the root. Install uv, FFmpeg and ffprobe with software x264, x265, FFV1, zscale and tonemap support, plus the standalone [Netflix vmaf CLI](https://github.com/Netflix/vmaf) with full-reference CAMBI. The FFmpeg filter alone is insufficient. Tested with FFmpeg 8.1 and vmaf 3.2.0. Use Python 3.12 or 3.13.
+
+```sh
+cd transcode-benchmark
+uv sync --locked
+uv run benchmark setup
+uv run benchmark run --group quick
+```
+
+Open the printed report.html locally. Each new run has its own directory in results/. All runtime paths except explicit CLI paths are relative to this project. The tool records software versions and commit, configuration snapshots, hashes, FFmpeg arguments, output files, per-frame data and summary CSV/JSON. Reports embed previews and data. Review footage permissions before sharing them.
+
+| Group | Included cases | Resources |
+| --- | --- | --- |
+| quick | Four synthetic gradient and grain encodes | Local generation, roughly 1 GB of working space |
+| standard (default) | All seven synthetic sources and a ten-second Nocturne excerpt | Downloads about 1.4 GB for the excerpt. Allow about 35 GB free during analysis |
+| full or --all | Also tests a higher quality setting, two more Nocturne excerpts and six AOM clips | Allow at least 75 GB free and substantial CPU time |
+
+Each level includes the previous level. Filters select matching enabled cases across all groups. Use --case wall for the default HEVC clip alone. --video wall also selects the experimental high bitrate profile.
+
+```sh
+uv run benchmark prepare --all
+uv run benchmark inspect --reference videos/netflix/wall.mov --output contact.png
+uv run benchmark reference --case wall
+uv run benchmark run --tag banding
+uv run benchmark run --profile main10
+uv run benchmark run --case wall --run-dir results/trial
+uv run benchmark run --resume --run-dir results/trial
+uv run benchmark compare --baseline results/previous --current results/trial
+```
+
+For separate stages, use a new directory for transcode. Reuse it for analyze and report. Without --run-dir, later stages use the most recently created compatible run under results/. Resume checks source, configuration and proxy hashes before skipping completed work. Analysis can be rerun independently after changing a metric. Start a new run to test changed profiles or another encoder build. Failures are recorded in failures.json and make the command exit nonzero. Comparison matches case IDs and requires matching source hashes, models, dimensions and transfer functions. Deltas are current minus baseline.
+
+```sh
+uv run benchmark transcode --group quick --run-dir results/example
+uv run benchmark analyze --run-dir results/example
+uv run benchmark report --run-dir results/example
+uv run benchmark analyze --reference master.mov --output encoded.mp4
+```
+
+The standalone pair command uses the first non-cover video stream. Use short clips with matching content and frame timing. Remux the desired stream first for multivideo inputs. The cache stores decoded, resolution-matched references keyed by source hash, dimensions and normalization version, checking the FFmpeg version before reuse. A 600-frame UHD reference takes about 14 GiB and the temporary proxy another 14 GiB. You can remove cache/ between runs. Keep videos/ for repeatability and results/ for comparisons. All three are Git ignored.
+
+## Local encoder
+
+From the repository root, run the Bun entry point or use the corresponding installed shumai-transcode binary. Diagnostics go to stderr. The machine-readable result goes to stdout. Choose a new MP4 path with an existing parent directory.
+
+```sh
+bun apps/transcode/src/index.ts benchmark --input source.mov --output default.mp4 --json
+bun apps/transcode/src/index.ts benchmark --input source.mov --output trial.mp4 \
+  --codec hevc --resolution 2160p --crf 18 --preset medium --maxrate 60000k --json
+```
+
+The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51), preset and --bufsize require software mode. Run benchmark --help for the complete syntax.
+
+## Extend the CSV manifests
+
+Use unique IDs composed of letters, numbers, underscores or hyphens. Preserve the header and empty columns. The three files are in config/.
+
+- **videos.csv** maps an ID to a unique relative video path, source URL, start and duration in seconds, optional SHA-256 of the prepared file, pipe-separated tags and optional grain annotations. Leave source_url empty for a local file already in videos/. The initial unpinned file gets a local SHA-256 sidecar. Pin that value in the manifest to require identical bytes on another host. Changing a recipe needs a fresh path. Container metadata can differ across FFmpeg builds.
+- **profiles.csv** maps an ID to encoder flags. Empty optional values preserve defaults. Specify off or auto for hardware_acceleration and h264 or hevc for codec.
+- **cases.csv** joins video and profile IDs with true/false metric switches, enabled and group. Start with one short case before expanding the matrix.
+
+The synthetic clips use seeded 10-bit luma and lossless FFV1. The live-action HDR master is [Nocturne with added grain](https://opencontent.netflix.com/) by Netflix, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The suite seeks over HTTPS, copies video excerpts and produces modified previews and proxies. The master is about 93 GB, so use a range-capable connection. AOM material comes from the [CTC test set](https://media.xiph.org/video/aomctc/test_set/). Consult each file's adjacent copyright notice. These short excerpts are for local testing and do not constitute an official CTC evaluation.
+
+## Read the measurements
+
+- **VMAF** reports mean, P5, minimum and worst frame. SDR uses the built-in 4K model at a short side of 2160 or above and the standard model otherwise. For HDR, set VMAF_HDR_MODEL to an appropriate [HDR conversion model](https://github.com/Netflix/vmaf/blob/master/resource/doc/models_v1.md) and use a vmaf binary supporting the HDR color flags. Without these, the default reports HDR VMAF unavailable and still measures CAMBI and grain. Never interpret an SDR model score as HDR quality.
+- **CAMBI** reports standalone source and proxy values plus full-reference added banding, with means, P95 and maxima. Lower is better. Source means are measured after matching the proxy resolution. The worst CAMBI frame supplies the comparison crop when available.
+- **Alignment** checks sorted relative timestamps, frame count, aspect ratio and transfer compatibility. Both inputs are normalized to 10-bit limited-range 4:2:0 with Lanczos scaling. For tone-mapped output supply a separately tone-mapped reference. Matching timestamps do not prove content alignment.
+- **Grain** measures changing luma texture. It cannot isolate film grain from sensor noise, source compression or motion. For Nocturne wall, frames 255–374 of the excerpt contain one shot. Rectangles use x:y:width:height separated by pipes at native resolution. Leave regions blank for automatic sampling. first_frame is zero-based and frames counts the analysis interval.
+- **Sampling** uses up to 56 checkerboard tiles of 64×64 pixels per region in 30-frame windows, ignoring tails shorter than ten frames. Only source tiles determine the mask. Spatial standard deviation of 8×8 block means must stay below seven code values and temporal standard deviation of tile means below four. These exploratory limits favor static backgrounds. Check coverage, registration and grain.csv before interpreting the aggregate.
+- **Strength** compares RMS amplitude after plane detrending, Hann windowing and subtracting the temporal mean of each Fourier coefficient. It covers 0.125–0.5 cycles/pixel. Coarse, mid and fine bands correspond to 8–16, 4–8 and 2–4 pixel wavelengths. A ratio of one indicates equal amplitude. An encoder can replace grain with artifacts of similar strength.
+- **Shape and time** include total variation distance between normalized radial power spectra (zero for a match), axial energy share and raw lags 1, 2, 4 and 8. Signed gain projects the output onto the source. Independent replacement grain can have gain near zero with similar appearance. Residual power is squared strength minus squared gain. Static error tracks the difference between temporal means. Possible shifts and low coverage weaken these diagnostics. Window means are descriptive, without a universal pass threshold.
+- **Performance** includes encode time, FPS, video bitrate, bytes, original-to-output file size ratio and media seconds per elapsed encoding second. Repeat on idle hardware for speed comparisons.
+
+## Local tests
+
+```sh
+uv run --locked python -m unittest discover -s tests
+uv run ruff check benchmark tests
+uv run ruff format --check benchmark tests
+```
+
+These tests and benchmark runs are manual. The repository's existing Vitest suite also covers the Bun command's argument parsing and encoder behavior with a mocked FFmpeg process.

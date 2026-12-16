@@ -1,0 +1,6 @@
+/videos/
+/cache/
+/results/
+.venv/
+__pycache__/
+.ruff_cache/

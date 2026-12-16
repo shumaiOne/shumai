@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shumai · Transcode quality</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+body {
+  max-width: 1250px;
+  margin: auto;
+  padding: 3vw;
+  background: #f4f6f7;
+  color: #152639;
+  font: 15px/1.5 system-ui;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 48px);
+  letter-spacing: -0.04em;
+  margin: 4px 0;
+}
+h2 {
+  font-size: 21px;
+  margin: 12px 0;
+}
+header {
+  margin-bottom: 26px;
+}
+small,
+figcaption {
+  color: #52657a;
+}
+strong {
+  color: #08746b;
+  letter-spacing: 0.1em;
+}
+section,
+details {
+  background: white;
+  border: 1px solid #dfe5ec;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 14px 0;
+}
+input {
+  padding: 10px;
+  border: 1px solid #b1bfce;
+  border-radius: 6px;
+  max-width: 100%;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  white-space: nowrap;
+}
+td,
+th {
+  text-align: right;
+  padding: 10px;
+  border-bottom: 1px solid #e6eaef;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+button,
+a {
+  color: #076b77;
+  font: inherit;
+  cursor: pointer;
+}
+button {
+  background: none;
+  font-weight: 600;
+  border: 0;
+  padding: 0;
+}
+.scroll {
+  overflow: auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+  gap: 16px;
+}
+summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+figure {
+  margin: 8px 0;
+}
+canvas,
+img {
+  display: block;
+  width: 100%;
+  max-width: 768px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>
+<header><strong>SHUMAI &nbsp; / &nbsp; VIDEO</strong><h1>Transcode quality</h1>
+{{ rows|length }} completed cases · {{ failures|length }} failures · {{ env.commit[:10] }}{% if baseline %} · Changes from {{ baseline }}{% endif %}
+</header>
+{% for id,error in failures.items() %}<section>{{id}} · {{error}}</section>{% endfor %}
+<section>
+<input id="search" type="search" placeholder="Filter case or encoder" aria-label="Filter results">
+<div class="scroll"><table><thead id="head"></thead><tbody id="results"></tbody></table></div>
+<p><small>Higher VMAF and lower CAMBI are better. Grain and fine texture are amplitude ratios, with 1 indicating matched strength. A dash means unavailable. FPS measures encoding speed.</small></p>
+<div class="grid" id="overview"></div></section>
+{% for d in details %}
+<details id="case-{{ d.row.case }}"><summary>{{d.row.case}} · {{ d.row.encoder|default('External file') }}</summary>
+<p>VMAF model · {{d.row.model}} &nbsp; {{ d.row.grainStatus|default('') }}</p>
+<div class="grid" id="plots-{{loop.index0}}"></div>
+<figure><img alt="Matched source and proxy luma crops" src="data:image/png;base64,{{d.image}}">
+<figcaption>Frame {{d.row.cropFrame|default(d.row.cambi_frame|default(d.row.vmaf_frame|default('at midpoint')))}} · Reference left, proxy right. Lower row shows amplified luma contrast. These previews show code values, not tone-mapped HDR.</figcaption></figure>
+<pre>{{d.row|tojson(indent=2)}}</pre></details>
+{% endfor %}
+<details><summary>Environment</summary><pre>{{env|tojson(indent=2)}}</pre></details>
+<script>
+const rows = {{rows|tojson}},
+  plots = {{plots|tojson}}
+const columns = {
+  case: 'Case',
+  encoder: 'Encoder',
+  Mbps: 'Mb/s',
+  encodingFps: 'FPS',
+  vmaf: 'VMAF ↑',
+  cambi_source: 'Source CAMBI',
+  cambi: 'CAMBI ↓',
+  cambi_full_reference: 'Added ↓',
+  strength: 'Grain',
+  fine: 'Fine',
+  coverage: 'Coverage',
+}
+for (const r of rows) for (const k in r) if (k.startsWith('delta_')) columns[k] = 'Δ ' + k.slice(6)
+const get = (id) => document.getElementById(id)
+function render() {
+  const body = get('results')
+  body.replaceChildren()
+  for (const r of rows) {
+    if (!(r.case + ' ' + r.encoder).toLowerCase().includes(get('search').value.toLowerCase()))
+      continue
+    const row = body.insertRow()
+    for (const k in columns) {
+      const cell = row.insertCell()
+      if (k === 'case') {
+        const link = document.createElement('a')
+        link.textContent = r.case
+        link.href = '#case-' + r.case
+        link.onclick = () => (get('case-' + r.case).open = true)
+        cell.append(link)
+      } else cell.textContent = typeof r[k] === 'number' ? Number(r[k].toFixed(4)) : (r[k] ?? '—')
+    }
+  }
+}
+const header = get('head').insertRow()
+for (const k in columns) {
+  const th = document.createElement('th'),
+    button = document.createElement('button')
+  let sign = 1
+  button.textContent = columns[k]
+  button.onclick = () => {
+    rows.sort(
+      (a, b) =>
+        sign *
+        (typeof a[k] === 'number' && typeof b[k] === 'number'
+          ? a[k] - b[k]
+          : String(a[k] ?? '').localeCompare(String(b[k] ?? ''))),
+    )
+    sign *= -1
+    render()
+  }
+  th.append(button)
+  header.append(th)
+}
+get('search').oninput = render
+render()
+function chart(parent, title, series, scatter = false) {
+  const all = Object.values(series).flat()
+  if (!all.length) return
+  const fig = document.createElement('figure'),
+    canvas = document.createElement('canvas'),
+    caption = document.createElement('figcaption')
+  canvas.width = 760
+  canvas.height = 325
+  const ctx = canvas.getContext('2d')
+  ctx.font = '20px system-ui'
+  ctx.lineWidth = 3
+  const xs = all.map((p) => p[0]),
+    ys = all.map((p) => p[1]),
+    xmax = Math.max(...xs) || 1,
+    top = Math.max(...ys) || 1
+  ctx.fillStyle = '#52657a'
+  ctx.fillText(top.toFixed(2), 2, 28)
+  ctx.fillText('0', 30, 286)
+  ctx.fillText(xmax.toFixed(2), 650, 317)
+  ctx.strokeStyle = '#cbd5df'
+  ctx.beginPath()
+  ctx.moveTo(92, 20)
+  ctx.lineTo(92, 280)
+  ctx.lineTo(739, 280)
+  ctx.stroke()
+  const targets = []
+  const colors = ['#06786d', '#d86c16', '#765db4']
+  Object.entries(series).forEach(([name, points], i) => {
+    ctx.fillStyle = ctx.strokeStyle = colors[i % 3]
+    ctx.beginPath()
+    points.forEach(([a, b, label]) => {
+      const x = 92 + (625 * a) / xmax,
+        y = 280 - (250 * b) / top
+      if (scatter) {
+        ctx.fillRect(x - 5, y - 5, 10, 10)
+        targets.push({ x, y, label, value: a.toFixed(2) + ' / ' + b.toFixed(2) })
+      } else ctx.lineTo(x, y)
+    })
+    ctx.stroke()
+    const legend = document.createElement('span')
+    legend.textContent = '  ● ' + name
+    legend.style.color = ctx.fillStyle
+    caption.append(legend)
+  })
+  if (scatter) {
+    const readout = document.createElement('span')
+    readout.textContent = ' · Hover over a point for the case and values'
+    caption.append(readout)
+    canvas.onmousemove = (event) => {
+      const area = canvas.getBoundingClientRect()
+      const x = ((event.clientX - area.left) * canvas.width) / area.width
+      const y = ((event.clientY - area.top) * canvas.height) / area.height
+      const distance = (t) => Math.hypot(x - t.x, y - t.y)
+      const nearest = targets.reduce((a, b) => (distance(a) < distance(b) ? a : b))
+      readout.textContent = ' · ' + nearest.label + ' · ' + nearest.value
+    }
+  }
+  const heading = document.createElement('b')
+  heading.textContent = title
+  fig.append(heading, canvas, caption)
+  get(parent).append(fig)
+}
+for (const [x, title] of [
+  ['Mbps', 'Bitrate (Mb/s)'],
+  ['encodingFps', 'Encoding speed (FPS)'],
+]) {
+  const pts = rows.filter((r) => r.vmaf != null && r[x] != null).map((r) => [r[x], r.vmaf, r.case])
+  chart('overview', title + ' vs VMAF', { VMAF: pts }, true)
+}
+plots.forEach((p, i) => {
+  const lines = (obj, keys) =>
+    Object.fromEntries(
+      keys
+        .filter((k) => obj[k])
+        .map((k) => [k, obj[k].map((v, j) => [obj.frequency?.[j] ?? j, v])]),
+    )
+  chart('plots-' + i, 'VMAF by frame', lines(p.frames, ['vmaf']))
+  chart('plots-' + i, 'CAMBI by frame', lines(p.frames, ['cambi_source', 'cambi']))
+  chart('plots-' + i, 'Texture power by cycles/pixel', lines(p.spectrum, ['source', 'proxy']))
+})
+</script></html>

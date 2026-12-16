@@ -322,9 +322,13 @@ export class VideoTranscoder extends HardwareCapabilities {
     } else {
       args.push('-movflags', '+faststart', '-max_muxing_queue_size', '1024', params.outputFile)
     }
-    await runVideoEncode(args, {
+    await this.executeEncode(args, {
       signal: params.signal,
       stallWatchPath: hwDecode ? (hls ? params.outputDir : params.outputFile) : undefined,
     })
+  }
+
+  protected executeEncode(args: string[], options: Parameters<typeof runVideoEncode>[1]) {
+    return runVideoEncode(args, options)
   }
 }
