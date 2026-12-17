@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { MediaProbe, VideoTranscoder, type MediaMetadata } from '@shumai/ffmpeg'
+import {
+  H264_ENCODER_CONFIGS,
+  MediaProbe,
+  VideoTranscoder,
+  type MediaMetadata,
+} from '@shumai/ffmpeg'
 import { calculateEffectiveBitrateBps } from '@shumai/core/src/transcode/bitrate'
 import { benchmark, BenchmarkEncoder, parseBenchmark, proxyOptions } from './benchmark'
 
@@ -35,6 +40,14 @@ describe('local benchmark', () => {
   })
   it.each([
     ['--crf', '52'],
+    ['--speed', 'fast'],
+    ['--quality', 'high', '--crf', '20'],
+    ['--rate-scale', '0'],
+    ['--rate-scale', '1.1'],
+    ['--rate-scale', '0.5', '--maxrate', '5000k'],
+    ['--encoder', 'libx265'],
+    ['--prio-speed', '1'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_videotoolbox', '--realtime', '2'],
     ['--threads', '-1'],
     ['--preset', 'invalid'],
     ['--resolution', '900p'],
@@ -105,6 +118,42 @@ describe('local benchmark', () => {
       expect(runner.args[runner.args.indexOf(key) + 1]).toBe(value)
     }
   })
+  it('replays a selected production profile', async () => {
+    const settings = parseBenchmark([...args, '--quality', 'compact', '--speed', 'faster'])
+    const runner = new BenchmarkEncoder(settings)
+    vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    await runner.transcodeVideo(proxyOptions(source, settings))
+    expect(runner.args.join(' ')).toContain('-preset faster -crf 26 -bf 0 -maxrate 7200k')
+  })
+  it('pins hardware and rejects silent software fallback', async () => {
+    const settings = parseBenchmark([
+      ...args,
+      '--hardware-acceleration',
+      'auto',
+      '--encoder',
+      'h264_videotoolbox',
+      '--prio-speed',
+      '0',
+      '--realtime',
+      '1',
+      '--rate-scale',
+      '0.5',
+    ])
+    const runner = new BenchmarkEncoder(settings)
+    const select = vi
+      .spyOn(runner, 'selectH264Encoder')
+      .mockResolvedValue(H264_ENCODER_CONFIGS.h264_videotoolbox)
+    const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    const options = proxyOptions(source, settings)
+    await runner.transcodeVideo(options)
+    expect(runner.args.join(' ')).toContain('-prio_speed 0 -realtime 1 -b:v 6000k')
+    expect(runner.attempts).toBe(1)
+    select.mockResolvedValue(H264_ENCODER_CONFIGS.libx264)
+    await expect(runner.transcodeVideo(options)).rejects.toThrow(
+      'Expected h264_videotoolbox, got libx264',
+    )
+    expect(execute).toHaveBeenCalledOnce()
+  })
   it('removes partial files on encoder failure', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bench-fail-'))
     vi.spyOn(MediaProbe.prototype, 'getVideoInfo').mockResolvedValue(source)
@@ -117,6 +166,28 @@ describe('local benchmark', () => {
         benchmark(['--input', 'input.mov', '--output', join(dir, 'target.mp4')]),
       ).rejects.toThrow('encode failed')
       expect(await readdir(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+  it('reports the actual budget for an absolute override', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bench-rate-'))
+    vi.spyOn(MediaProbe.prototype, 'getVideoInfo').mockResolvedValue(source)
+    vi.spyOn(processRunner, 'runVideoEncode').mockImplementation(async (args) => {
+      await writeFile(args[args.length - 1], 'encoded')
+    })
+    const print = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      await benchmark([
+        '--input',
+        'input.mov',
+        '--output',
+        join(dir, 'target.mp4'),
+        '--json',
+        '--maxrate',
+        '5000k',
+      ])
+      expect(JSON.parse(print.mock.calls[0][0])).toMatchObject({ budgetBps: 5000000 })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

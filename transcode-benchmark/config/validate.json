@@ -1,0 +1,17 @@
+{
+  "repeat": 2,
+  "grids": [
+    {"video":["life"],"encoder":["libx264","h264_videotoolbox"]},
+    {"video":["life"],"encoder":["libx264"],"preset":["faster","medium","slow"]},
+    {"video":["life"],"encoder":["libx264"],"crf":[26],"rate_scale":[0.6]},
+    {"video":["life"],"encoder":["libx264"],"crf":[21],"rate_scale":[1]},
+    {"video":["life"],"encoder":["h264_videotoolbox"],"rate_scale":[0.6,0.8]},
+    {"video":["life"],"encoder":["h264_videotoolbox"],"prio_speed":[1]},
+    {"video":["coarse"],"encoder":["libx265","hevc_videotoolbox"]},
+    {"video":["coarse"],"encoder":["libx265"],"preset":["veryfast","slow"]},
+    {"video":["coarse"],"encoder":["libx265"],"crf":[27],"rate_scale":[0.6]},
+    {"video":["coarse"],"encoder":["libx265"],"crf":[22],"rate_scale":[1]},
+    {"video":["coarse"],"encoder":["hevc_videotoolbox"],"rate_scale":[0.6,0.8]},
+    {"video":["coarse"],"encoder":["hevc_videotoolbox"],"prio_speed":[0,1]}
+  ]
+}

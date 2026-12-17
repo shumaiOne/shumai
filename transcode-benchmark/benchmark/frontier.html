@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shumai · Encoder trials</title>
+<style>
+body{font:15px/1.5 system-ui;color:#142c39;margin:4%;background:#fafbfc}
+section{margin:2rem 0;padding:1.5rem;background:white;border:1px solid #dfe7ef;border-radius:12px;overflow:auto}
+div{display:flex;flex-wrap:wrap;gap:1rem}figure{margin:0;flex:1;min-width:275px}
+svg{width:100%;font-size:11px}table{border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:.5rem;text-align:right;border-bottom:1px solid #eee}td:nth-child(2){text-align:left}
+.frontier{color:#00634b;font-weight:600}circle{fill:#899db4}circle.frontier{fill:#008266}
+</style>
+<h1>Encoder trials</h1>
+<p>Green points show candidates on the Pareto frontier. Hover for settings. Each row summarizes repeated encodes of one source. FPS excludes probing. The range shows the slowest and fastest successful attempt.</p>
+<p>Ranking considers bytes, speed, mean and P5 VMAF, mean and P95 added banding, and grain where available. <a href="report.html">Inspect individual frames and grain crops</a></p>
+{% for group in groups %}
+{% set first = group[0] %}
+<section>
+<h2>{{ first.source }} · {{ first.encoder }} · {{ first.width }}×{{ first.height }} {{ first.transfer }}</h2>
+<p>{{ 'Grain included' if first.useGrain else 'Grain excluded due to missing measurements or coverage below 10%' }}</p>
+<div>
+{% for x,y,title in [('Mbps','vmaf','Bitrate (Mbps) vs VMAF'),('attemptFps','vmaf','FPS vs VMAF'),('Mbps','attemptFps','Bitrate (Mbps) vs FPS')] %}
+{% set points=group|selectattr(y,'defined')|list %}
+{% if points %}
+{% set xmax=points|map(attribute=x)|max %}{% set ymax=points|map(attribute=y)|max %}{% set ymin=points|map(attribute=y)|min %}
+<figure><figcaption>{{title}}</figcaption>
+<svg viewBox="0 0 320 180" role="img" aria-label="{{title}}">
+<path d="M45 10 V155 H305" stroke="#7993a6" fill="none"/>
+<text x="0" y="18">{{ymax|round(1)}}</text><text x="0" y="153">{{ymin|round(1)}}</text>
+<text x="43" y="174">0</text><text x="270" y="174">{{xmax|round(2)}}</text>
+{% for p in points|sort(attribute='status') %}
+<circle class="{{p.status}}" cx="{{45+250*p[x]/(xmax or 1)}}" cy="{{150-135*(p[y]-ymin)/((ymax-ymin) or 1)}}" r="4"><title>{{p.candidate}} · {{p.options}} · {{p[x]|round(2)}}, {{p[y]|round(2)}}</title></circle>
+{% endfor %}</svg></figure>
+{% endif %}{% endfor %}
+</div>
+<table><tr><th>Trial</th><th>Options</th><th>Mbps</th><th>MB</th><th>FPS</th><th>Range</th><th>VMAF</th><th>P5</th><th>Added CAMBI</th><th>Result</th></tr>
+{% for p in group %}<tr class="{{p.status}}"><td>{{p.candidate}}</td><td>{{p.options}}</td><td>{{p.Mbps|round(2)}}</td><td>{{(p.outputBytes/1e6)|round(2)}}</td><td>{{p.attemptFps|round(1)}}</td><td>{{p.minFps|round(1)}}–{{p.maxFps|round(1)}}</td>
+{% for key in ['vmaf','vmaf_p5','cambi_full_reference'] %}<td>{{p[key]|round(2) if key in p else '—'}}</td>{% endfor %}<td>{{p.status}}</td></tr>{% endfor %}
+</table></section>
+{% endfor %}
+</html>

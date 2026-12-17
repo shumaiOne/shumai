@@ -96,3 +96,24 @@ uv run ruff format --check benchmark tests
 ```
 
 These tests and benchmark runs are manual. The repository's existing Vitest suite also covers the Bun command's argument parsing and encoder behavior with a mocked FFmpeg process.
+
+## Calibrate browser proxies
+
+Use the local MP4 runner to compare encoders independently. The following plans use the prepared standard fixtures. Run them sequentially on an idle machine with Apple VideoToolbox access, or edit the encoder lists for software-only testing.
+
+```sh
+uv run python -m benchmark.sweep config/screen.json results/screen
+uv run python -m benchmark.sweep config/validate.json results/validate
+uv run python -m benchmark.sweep config/uhd.json results/uhd
+uv run python -m benchmark.frontier results/screen
+```
+
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox and hevc_videotoolbox. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+
+Use rate_scale between zero (exclusive) and one (inclusive) to scale the resolution budget before source and frame-rate constraints. A 1.0 budget targets at most 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. For VideoToolbox, prio_speed and realtime accept 0 or 1. Software supports crf, preset and bufsize.
+
+Open frontier.html for trade-offs and report.html for individual frames. The frontier compares matched sources, encoder, dimensions, transfer, frame timing, model and grain window within the sweep. It uses median bytes, successful-attempt FPS, mean and P5 VMAF, mean and P95 full-reference CAMBI, and distance from unit strength, fine strength and signed gain when all candidates have at least 10% grain coverage. This coverage cutoff is exploratory. Signed gain measures projection onto the source. It can penalize perceptually similar replacement grain. Inspect crops before deciding. Missing VMAF or CAMBI leaves a trial unscored. Use an HDR model for HDR VMAF and a separate matched reference for tone-mapped SDR. End-to-end FPS includes hardware probes and retries. Timing ranges on short clips are sensitive to startup cost and system load.
+
+Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. For a speed-only change, screen for no more than 2 mean and 3 P5 VMAF points lost, no more than 1 additional mean CAMBI point, and at most 10% more bytes than the same quality baseline. These are selection heuristics, not perceptual guarantees. Check grain and outliers separately. Keep the browser budget even at the highest quality.
+
+Use the quality and speed grid axes to replay the production resolver. Omitted axes default to Balanced when either is present. For example, run `uv run python -m benchmark.sweep config/replay.json results/replay`. Named profiles cannot be mixed with tuning overrides. See [calibration results](CALIBRATION.md) for the selection rationale.
