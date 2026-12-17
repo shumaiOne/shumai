@@ -68,7 +68,24 @@ class ReportTests(unittest.TestCase):
             self.assertIn("75.0%", html)
             self.assertIn("&lt;unsafe&gt;", html)
             self.assertIn("VMAF unavailable for 2", html)
+            (root / "config/videos.csv").write_text("id,label\nwall,Netflix & grain\n")
+            for name in ("a", "b"):
+                dest = root / "cases" / name
+                for role in ("reference", "proxy"):
+                    (dest / f"grain-{role}.png").write_bytes(b"preview")
+                path = dest / "analysis.json"
+                write(path, dict(json.loads(path.read_text()), grainFrame=315))
+            report(root)
+            html = (root / "report.html").read_text()
+            self.assertIn("Matched grain crops · Netflix &amp; grain · Frame 315", html)
+            self.assertEqual(html.count('alt="Reference grain"'), 1)
+            self.assertIn('alt="b grain"', html)
             old = root / "old"
+            (old / "config").mkdir(parents=True)
+            for name in ("videos", "cases"):
+                (old / f"config/{name}.csv").write_bytes(
+                    (root / f"config/{name}.csv").read_bytes()
+                )
             write(
                 old / "summary.json",
                 [
@@ -88,6 +105,12 @@ class ReportTests(unittest.TestCase):
                 json.loads((root / "comparison.json").read_text())[0]["delta_strength"],
                 -0.05,
             )
+            current = json.loads((root / "cases/a/analysis.json").read_text())
+            write(
+                root / "cases/a/analysis.json", dict(current, grainWindow="different")
+            )
+            with self.assertRaisesRegex(ValueError, "grain"):
+                report(root, old)
             write(old / "summary.json", [{"case": "a", "sha256": "different"}])
             with self.assertRaises(ValueError):
                 report(root, old)

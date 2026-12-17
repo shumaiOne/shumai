@@ -123,6 +123,8 @@ def process(stage, folder, c, v, p, sha, resume):
         return
     if resume and (dest / "analysis.json").exists():
         return
+    # Publish analysis.json last. A failed retry must never look complete.
+    (dest / "analysis.json").unlink(missing_ok=True)
     analyze(src, output, dest, c, v)
 
 
@@ -255,7 +257,9 @@ def main():
                 src = file_for(v)
                 reference(src, sha, *dimensions(probe(src)))
                 continue
-            process(stage, folder, c, v, p, sha, args.resume)
+            process(
+                stage, folder, c, v, p, sha, args.resume and c["id"] not in failures
+            )
             failures.pop(c["id"], None)
         except (ValueError, OSError, subprocess.CalledProcessError) as err:
             failures[c["id"]] = str(err)

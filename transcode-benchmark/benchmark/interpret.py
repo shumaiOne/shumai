@@ -109,7 +109,7 @@ METRICS = (
         "encodingFps",
         "FPS",
         "↑",
-        "Frames encoded per second. Higher is faster on comparable hardware under similar load.",
+        "Frames per second across the transcode call, including encoder probes and retries. Compare under similar load.",
     ),
 )
 

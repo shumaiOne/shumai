@@ -18,12 +18,13 @@ Open the printed report.html locally. Each new run has its own directory in resu
 | Group | Included cases | Resources |
 | --- | --- | --- |
 | quick | Four synthetic gradient and grain encodes | Local generation, roughly 1 GB of working space |
-| standard (default) | All seven synthetic sources and a ten-second Nocturne excerpt | Downloads about 1.4 GB for the excerpt. Allow about 35 GB free during analysis |
-| full or --all | Also tests a higher quality setting, two more Nocturne excerpts and six AOM clips | Allow at least 75 GB free and substantial CPU time |
+| standard (default) | 24 encodes across seven synthetic sources, two Nocturne masters and five AOM clips | About 3.6 GiB of prepared footage. Allow 55 GiB free |
+| full or --all | 28 encodes including a higher quality setting, two more Nocturne excerpts and another AOM clip | Allow at least 90 GiB free and substantial CPU time |
 
-Each level includes the previous level. Filters select matching enabled cases across all groups. Use --case wall for the default HEVC clip alone. --video wall also selects the experimental high bitrate profile.
+Each level includes the previous level. Filters select matching enabled cases across all groups. Use --video nocturne_dark_wall_sdr for the four-way comparison. The same 10-bit SDR input goes to software H.264 and HEVC plus both codecs with hardware detection. Check the actual encoder on each row. Auto can fall back to software. Use --case wall for HDR HEVC alone. The former --video wall is now --video nocturne_dark_wall_hdr and includes the experimental high bitrate profile.
 
 ```sh
+uv run benchmark run --video nocturne_dark_wall_sdr
 uv run benchmark prepare --all
 uv run benchmark inspect --reference videos/netflix/wall.mov --output contact.png
 uv run benchmark reference --case wall
@@ -34,7 +35,7 @@ uv run benchmark run --resume --run-dir results/trial
 uv run benchmark compare --baseline results/previous --current results/trial
 ```
 
-For separate stages, use a new directory for transcode. Reuse it for analyze and report. Without --run-dir, later stages use the most recently created compatible run under results/. Resume checks source, configuration and proxy hashes before skipping completed work. Analysis can be rerun independently after changing a metric. Start a new run to test changed profiles or another encoder build. Failures are recorded in failures.json and make the command exit nonzero. Comparison matches case IDs and requires matching source hashes, models, dimensions and transfer functions. Deltas are current minus baseline.
+For separate stages, use a new directory for transcode. Reuse it for analyze and report. Both use the saved CSV snapshots. Without --run-dir, later stages use the most recently created compatible run under results/. Resume checks source, configuration and proxy hashes before skipping completed work. Analysis can be rerun independently after changing a metric. Start a new run to test changed profiles or another encoder build. Failures are recorded in failures.json and make the command exit nonzero. Comparison matches case IDs and requires matching source hashes, models, dimensions, transfer functions and matching grain windows when comparing grain. Deltas are current minus baseline.
 
 ```sh
 uv run benchmark transcode --group quick --run-dir results/example
@@ -43,7 +44,7 @@ uv run benchmark report --run-dir results/example
 uv run benchmark analyze --reference master.mov --output encoded.mp4
 ```
 
-The standalone pair command uses the first non-cover video stream. Use short clips with matching content and frame timing. Remux the desired stream first for multivideo inputs. The cache stores decoded, resolution-matched references keyed by source hash, dimensions and normalization version, checking the FFmpeg version before reuse. A 600-frame UHD reference takes about 14 GiB and the temporary proxy another 14 GiB. You can remove cache/ between runs. Keep videos/ for repeatability and results/ for comparisons. All three are Git ignored.
+Analysis requires exactly one non-cover video stream in each file. Use short clips with matching content and frame timing. Remux the desired stream first for multivideo inputs. The cache stores decoded, resolution-matched references keyed by source hash, dimensions and normalization version, checking the FFmpeg version before reuse. A 600-frame UHD reference takes about 14 GiB and the temporary proxy another 14 GiB. You can remove cache/ between runs. Keep videos/ for repeatability and results/ for comparisons. All three are Git ignored.
 
 ## Local encoder
 
@@ -55,21 +56,21 @@ bun apps/transcode/src/index.ts benchmark --input source.mov --output trial.mp4 
   --codec hevc --resolution 2160p --crf 18 --preset medium --maxrate 60000k --json
 ```
 
-The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51), preset and --bufsize require software mode. Run benchmark --help for the complete syntax.
+The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget (--maxrate, minimum 50k) uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51), preset and --bufsize require software mode. Run benchmark --help for the complete syntax.
 
 ## Extend the CSV manifests
 
 Use unique IDs composed of letters, numbers, underscores or hyphens. Preserve the header and empty columns. The three files are in config/.
 
-- **videos.csv** maps an ID to a unique relative video path, source URL, start and duration in seconds, optional SHA-256 of the prepared file, pipe-separated tags and optional grain annotations. Leave source_url empty for a local file already in videos/. The initial unpinned file gets a local SHA-256 sidecar. Pin that value in the manifest to require identical bytes on another host. Changing a recipe needs a fresh path. Container metadata can differ across FFmpeg builds.
+- **videos.csv** maps an ID to a unique relative video path, source URL, start and duration in seconds, optional SHA-256 of the prepared file, pipe-separated tags and optional grain annotations. The optional label is searchable in reports. Leave source_url empty for a local file already in videos/. The initial unpinned file gets a local SHA-256 sidecar. Pin that value in the manifest to require identical bytes on another host. Changing a recipe needs a fresh path. Container metadata can differ across FFmpeg builds.
 - **profiles.csv** maps an ID to encoder flags. Empty optional values preserve defaults. Specify off or auto for hardware_acceleration and h264 or hevc for codec.
 - **cases.csv** joins video and profile IDs with true/false metric switches, enabled and group. Start with one short case before expanding the matrix.
 
-The synthetic clips use seeded 10-bit luma and lossless FFV1. The live-action HDR master is [Nocturne with added grain](https://opencontent.netflix.com/) by Netflix, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The suite seeks over HTTPS, copies video excerpts and produces modified previews and proxies. The master is about 93 GB, so use a range-capable connection. AOM material comes from the [CTC test set](https://media.xiph.org/video/aomctc/test_set/). Consult each file's adjacent copyright notice. These short excerpts are for local testing and do not constitute an official CTC evaluation.
+The synthetic clips use seeded 10-bit luma and lossless FFV1. The two 10-bit masters of [Nocturne with added grain](https://opencontent.netflix.com/) are supplied by Netflix under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The suite seeks over HTTPS, copies video excerpts and produces modified previews and proxies. Both excerpts start at 350 seconds and last ten seconds. The wall is the sampled background in the shot. SDR comes directly from [Netflix’s Rec.709 master](https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/readme.txt). The separate PQ master tests HDR preservation. Each original is tens of gigabytes, so use a range-capable connection. AOM material comes from the [CTC test set](https://media.xiph.org/video/aomctc/test_set/). Consult each file's adjacent copyright notice. These short excerpts are for local testing and do not constitute an official CTC evaluation.
 
 ## Navigate the report
 
-Start with the three observations at the top. They cover the entire run, even when the table is filtered. Expand **How to read these measurements** for a guide or focus a column heading for its definition. Select a heading to sort within each source. Search by source ID, case or encoder. Open a case to inspect its worst frame, compare texture bands and see raw measurements.
+Start with the three observations at the top. They cover the entire run, even when the table is filtered. Expand **How to read these measurements** for a guide or focus a column heading for its definition. Select a heading to sort within each source. Search by source name, ID, case or encoder. Expand **Matched grain crops** below the table for the midpoint of the annotated window at identical contrast across encoders. Open a case to inspect its worst frame, compare texture bands and see raw measurements.
 
 In a comparison, each baseline appears directly above its matching current case. The speed and bitrate summaries use the median of individual current-to-baseline ratios. The grain summary counts cases whose amplitude moved closer to the source. Only pairs with both measurements contribute. Changes to file size, bitrate and coverage are shown neutrally because their interpretation depends on quality and context.
 
@@ -84,7 +85,7 @@ HTML shows grain, fine texture and coverage as percentages. A move from 20% to 3
 - **Sampling** uses up to 56 checkerboard tiles of 64×64 pixels per region in 30-frame windows, ignoring tails shorter than ten frames. Only source tiles determine the mask. Spatial standard deviation of 8×8 block means must stay below seven code values and temporal standard deviation of tile means below four. These exploratory limits favor static backgrounds. Check coverage, registration and grain.csv before interpreting the aggregate.
 - **Strength** compares RMS amplitude after plane detrending, Hann windowing and subtracting the temporal mean of each Fourier coefficient. It covers 0.125–0.5 cycles/pixel. Coarse, mid and fine bands correspond to 8–16, 4–8 and 2–4 pixel wavelengths. A ratio of one indicates equal amplitude. An encoder can replace grain with artifacts of similar strength.
 - **Shape and time** include total variation distance between normalized radial power spectra (zero for a match), axial energy share and raw lags 1, 2, 4 and 8. Signed gain projects the output onto the source. Independent replacement grain can have gain near zero with similar appearance. Residual power is squared strength minus squared gain. Static error tracks the difference between temporal means. Possible shifts and low coverage weaken these diagnostics. Window means are descriptive, without a universal pass threshold.
-- **Performance** includes encode time, FPS, video bitrate, bytes, original-to-output file size ratio and media seconds per elapsed encoding second. Repeat on idle hardware for speed comparisons.
+- **Performance** includes encode time, FPS, video bitrate, bytes, original-to-output file size ratio and media seconds per elapsed encoding second. Timing covers the full transcode call including encoder probes and retries. The listed encoder is the one that succeeded. Repeat on idle hardware for speed comparisons.
 
 ## Local tests
 

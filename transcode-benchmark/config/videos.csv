@@ -1,17 +1,18 @@
-id,path,source_url,start,duration,sha256,tags,regions,first_frame,frames
-linear,synthetic/linear.mkv,synthetic:linear,0,2,,synthetic|banding,,0,60
-radial,synthetic/radial.mkv,synthetic:radial,0,2,,synthetic|banding,,0,60
-moving,synthetic/moving.mkv,synthetic:moving,0,2,,synthetic|banding,,0,60
-fine,synthetic/fine.mkv,synthetic:fine,0,2,,synthetic|grain,,0,60
-coarse,synthetic/coarse.mkv,synthetic:coarse,0,2,,synthetic|grain,,0,60
-light,synthetic/light.mkv,synthetic:light,0,2,,synthetic|grain,,0,60
-mixed,synthetic/mixed.mkv,synthetic:mixed,0,2,,synthetic|grain,,0,60
-wall,netflix/wall.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,350,10,,hdr|grain,2560:192:1024:448|2560:960:1024:384,255,120
-studio,netflix/studio.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,200,10,,hdr|grain,,0,120
-night,netflix/night.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,122,10,,hdr|grain,,0,120
-johnny,aom/johnny.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/Johnny_1280x720_60.y4m,0,2,,natural,,0,60
-westwindeasy,aom/westwindeasy.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/WestWindEasy_1280x720p30_420.y4m,0,2,,natural,,0,60
-drivingpov,aom/drivingpov.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/DrivingPOV_1280x720p_5994_10bit_420.y4m,0,2,,motion,,0,60
-rollercoaster,aom/rollercoaster.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/RollerCoaster_1280x720p_5994_10bit_420.y4m,0,2,,motion,,0,60
-glasshalf,aom/glasshalf.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/GlassHalf_1920x1080p_24p_8bit_420.y4m,0,2,,animation,,0,60
-life,aom/life.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/Life_1080p30_v2.y4m,0,2,,screen,,0,60
+id,path,source_url,start,duration,sha256,tags,regions,first_frame,frames,label
+linear,synthetic/linear.mkv,synthetic:linear,0,2,,synthetic|banding,,0,60,Synthetic · Dark gradient
+radial,synthetic/radial.mkv,synthetic:radial,0,2,,synthetic|banding,,0,60,Synthetic · Radial gradient
+moving,synthetic/moving.mkv,synthetic:moving,0,2,,synthetic|banding,,0,60,Synthetic · Moving gradient
+fine,synthetic/fine.mkv,synthetic:fine,0,2,,synthetic|grain,,0,60,Synthetic · Fine grain
+coarse,synthetic/coarse.mkv,synthetic:coarse,0,2,,synthetic|grain,,0,60,Synthetic · Coarse grain
+light,synthetic/light.mkv,synthetic:light,0,2,,synthetic|grain,,0,60,Synthetic · Light grain
+mixed,synthetic/mixed.mkv,synthetic:mixed,0,2,,synthetic|grain,,0,60,Synthetic · Gradient with grain
+nocturne_dark_wall_sdr,netflix/nocturne_dark_wall_sdr.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_sdr.mov,350,10,,sdr|grain|nocturne,2560:192:1024:448|2560:960:1024:384,255,120,Netflix Nocturne · Dark wall · Rec.709 SDR
+nocturne_dark_wall_hdr,netflix/wall.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,350,10,,hdr|grain|nocturne,2560:192:1024:448|2560:960:1024:384,255,120,Netflix Nocturne · Dark wall · PQ HDR
+studio,netflix/studio.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,200,10,,hdr|grain,,0,120,Netflix Nocturne · Studio · PQ HDR
+night,netflix/night.mov,https://s3.amazonaws.com/download.opencontent.netflix.com/Nocturne/nocturne_filmgrain/nocturne_60fps_uhd_filmgrain_hdr.mov,122,10,,hdr|grain,,0,120,Netflix Nocturne · Night · PQ HDR
+johnny,aom/johnny.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/Johnny_1280x720_60.y4m,0,2,,natural,,0,60,AOM · Johnny
+westwindeasy,aom/westwindeasy.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/WestWindEasy_1280x720p30_420.y4m,0,2,,natural,,0,60,AOM · West Wind Easy
+drivingpov,aom/drivingpov.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/DrivingPOV_1280x720p_5994_10bit_420.y4m,0,2,,motion,,0,60,AOM · Driving POV
+rollercoaster,aom/rollercoaster.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/RollerCoaster_1280x720p_5994_10bit_420.y4m,0,2,,motion,,0,60,AOM · Roller Coaster
+glasshalf,aom/glasshalf.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/GlassHalf_1920x1080p_24p_8bit_420.y4m,0,2,,animation,,0,60,AOM · Glass Half
+life,aom/life.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/Life_1080p30_v2.y4m,0,2,,screen,,0,60,AOM · Life

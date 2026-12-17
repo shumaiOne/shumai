@@ -5,7 +5,7 @@ from pathlib import Path
 
 from jinja2 import Environment
 
-from .common import table, write
+from .common import grain_window, table, write
 from .interpret import BY_KEY, METRICS, highlights
 
 
@@ -21,6 +21,18 @@ def series(path, keys):
     return {k: [float(r[k]) for r in rows] for k in keys if k in rows[0]}
 
 
+def manifest(folder, name):
+    path = folder / "config" / f"{name}.csv"
+    if not path.exists():
+        return {}
+    with path.open(newline="") as f:
+        return {row["id"]: row for row in csv.DictReader(f)}
+
+
+def image(path):
+    return base64.b64encode(path.read_bytes()).decode()
+
+
 def report(folder, baseline=None):
     if not (folder / "environment.json").exists():
         raise ValueError("Expected a benchmark run directory")
@@ -29,11 +41,17 @@ def report(folder, baseline=None):
         if baseline
         else {}
     )
-    manifest = folder / "config" / "cases.csv"
-    sources = {}
-    if manifest.exists():
-        with manifest.open(newline="") as f:
-            sources = {case["id"]: case["video"] for case in csv.DictReader(f)}
+    sources = {key: case["video"] for key, case in manifest(folder, "cases").items()}
+    videos = manifest(folder, "videos")
+    labels = {key: video.get("label") or key for key, video in videos.items()}
+    if baseline:
+        old_videos = manifest(baseline, "videos")
+        for key, case in manifest(baseline, "cases").items():
+            if key in old and case["video"] in old_videos:
+                old[key].setdefault(
+                    "grainWindow", grain_window(old_videos[case["video"]])
+                )
+    crops = {}
     groups = {}
     summary = []
     details = []
@@ -49,6 +67,22 @@ def report(folder, baseline=None):
             **{k: v for k, v in enc.items() if k not in ("ffmpegArgs", "input")},
             **read(path),
         }
+        source = sources.get(
+            dest.name,
+            "External file" if dest.name == "standalone" else row["sha256"][:12],
+        )
+        row["source"] = source
+        row["label"] = labels.get(source, source)
+        if "strength" in row and source in videos:
+            row.setdefault("grainWindow", grain_window(videos[source]))
+        if "grainFrame" in row:
+            if source not in crops:
+                crops[source] = {
+                    "frame": row["grainFrame"],
+                    "reference": image(dest / "grain-reference.png"),
+                    "variants": [],
+                }
+            crops[source]["variants"].append((row, image(dest / "grain-proxy.png")))
         if row.get("actualBitrate"):
             row["Mbps"] = row["actualBitrate"] / 1e6
         if dest.name in old:
@@ -58,13 +92,15 @@ def report(folder, baseline=None):
                 for k in ["sha256", "model", "width", "height", "transfer"]
             ):
                 raise ValueError("Mismatched reference or model for " + dest.name)
+            if (
+                "strength" in row
+                and "strength" in prev
+                and row.get("grainWindow") != prev.get("grainWindow")
+            ):
+                raise ValueError("Mismatched grain window for " + dest.name)
             for k in ("vmaf", "cambi", "strength", "fine", "Mbps", "encodingFps"):
                 if row.get(k) is not None and prev.get(k) is not None:
                     row["delta_" + k] = row[k] - prev[k]
-        source = sources.get(
-            dest.name,
-            "External file" if dest.name == "standalone" else row["sha256"][:12],
-        )
         groups.setdefault(source, []).append(row)
         summary.append(row)
         details.append(
@@ -76,7 +112,7 @@ def report(folder, baseline=None):
                 "spectrum": series(
                     dest / "spectrum.csv", ["frequency", "source", "proxy"]
                 ),
-                "image": base64.b64encode((dest / "crop.png").read_bytes()).decode(),
+                "image": image(dest / "crop.png"),
             }
         )
     stem = "comparison" if baseline else "summary"
@@ -97,6 +133,8 @@ def report(folder, baseline=None):
             current=folder.name,
             previous=old,
             groups=groups,
+            labels=labels,
+            crops=crops,
             metrics=METRICS,
             metric=BY_KEY,
             highlights=list(highlights(summary, old if baseline else None)),

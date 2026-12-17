@@ -64,6 +64,8 @@ export function parseBenchmark(args: string[]) {
   if (v.preset !== undefined && !presets.includes(v.preset)) throw new Error('Unsupported preset')
   if (hardwareAcceleration === 'auto' && [v.preset, v.crf, v.bufsize].some((x) => x !== undefined))
     throw new Error('Preset, CRF and buffer overrides require software encoding')
+  const maxrate = rate(v.maxrate)
+  if (maxrate && Number.parseInt(maxrate, 10) < 50) throw new Error('Minimum maxrate is 50k')
   return {
     inputFile: resolve(v.input),
     outputFile: resolve(v.output),
@@ -73,7 +75,7 @@ export function parseBenchmark(args: string[]) {
     threads: integer(v.threads, 'threads', 1024) ?? 0,
     crf: integer(v.crf, 'CRF', 51),
     preset: v.preset,
-    maxrate: rate(v.maxrate),
+    maxrate,
     bufsize: rate(v.bufsize),
     json: v.json,
   } as const

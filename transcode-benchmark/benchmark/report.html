@@ -99,6 +99,7 @@ img {
   width: 100%;
   max-width: 768px;
 }
+.grain-crops img { width: auto; max-width: 100%; }
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -335,10 +336,10 @@ th[aria-sort='descending'] button:after {
   {% endfor %}
 </tr></thead>
 {% for source,variants in groups.items() %}
-<tbody class="source" data-source="{{source}}"><tr><th colspan="{{metrics|length+1}}">{{source}}<small>{{variants|length}} {{'case' if variants|length==1 else 'cases'}}</small></th></tr></tbody>
+<tbody class="source" data-source="{{source}}"><tr><th colspan="{{metrics|length+1}}">{{labels.get(source,source)}}<small>{{variants|length}} {{'case' if variants|length==1 else 'cases'}}</small></th></tr></tbody>
 {% for row in variants %}
 {% set prev=previous.get(row.case) %}
-<tbody class="pair" data-id="{{row.case}}" data-name="{{source}} {{row.case}} {{row.get('encoder','')}} {{prev.get('encoder','') if prev else ''}}">
+<tbody class="pair" data-id="{{row.case}}" data-name="{{source}} {{row.label}} {{row.case}} {{row.get('encoder','')}} {{prev.get('encoder','') if prev else ''}}">
 {% for item in ([prev,row] if prev else [row]) %}
 <tr class="{{'current' if loop.last else 'previous'}}">
   <td>
@@ -368,6 +369,19 @@ th[aria-sort='descending'] button:after {
 <details><summary>Quality versus bitrate and speed</summary>
 <p>Compare points from the same source. Hover to identify a case. Only cases with VMAF and the corresponding rate are plotted.</p>
 <div class="grid" id="overview"></div></details>
+{% for source,crop in crops.items() %}
+<details class="grain-crops">
+  <summary>Matched grain crops · {{labels.get(source,source)}} · Frame {{crop.frame}}</summary>
+  <p>Current run · Center of the first annotated region. All crops use the same amplified luma contrast around the source mean.</p>
+  <div class="grid">
+    <figure><figcaption>Reference</figcaption><img alt="Reference grain" src="data:image/png;base64,{{crop.reference}}"></figure>
+    {% for row,png in crop.variants %}
+    <figure><figcaption>{{row.encoder}} · {{row.case}}{% if row.hardwareFallback %} · software fallback{% endif %}</figcaption>
+      <img alt="{{row.case}} grain" src="data:image/png;base64,{{png}}"></figure>
+    {% endfor %}
+  </div>
+</details>
+{% endfor %}
 <h2>Case details</h2>
 {% for d in details %}
 {% set row=d.row %}

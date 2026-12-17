@@ -8,13 +8,23 @@ from pathlib import Path
 
 import numpy as np
 
-from .common import CACHE, digest, dimensions, ff, probe, run, table, write
+from .common import (
+    CACHE,
+    digest,
+    dimensions,
+    ff,
+    grain_window,
+    probe,
+    run,
+    table,
+    write,
+)
 
 
 def align(a, b):
     def pts(info):
-        t = np.sort([float(p["pts_time"]) for p in info["packets"]])
-        if len(t) < 2 or np.any(np.diff(t) <= 0):
+        t = np.sort([float(p.get("pts_time", "nan")) for p in info.get("packets", [])])
+        if len(t) < 2 or not np.isfinite(t).all() or np.any(np.diff(t) <= 0):
             raise ValueError("Missing or duplicate frame timestamps")
         return t - t[0]
 
@@ -161,7 +171,7 @@ def measure(ref, dist, directory, hdr, a, b, n, vmaf, cambi):
 
 
 def analyze(source, output, directory, case, video):
-    from .grain import grain
+    from .grain import areas, grain
     from .visual import crops
 
     a, b = probe(source), probe(output)
@@ -192,6 +202,20 @@ def analyze(source, output, directory, case, video):
         )
         if case["grain"] == "true":
             result.update(grain(ref, dist, directory, video, w, h, n, dimensions(a)))
+            result["grainWindow"] = grain_window(video)
+            if video.get("regions"):
+                first = int(video.get("first_frame") or 0)
+                middle = first + int(video.get("frames") or n - first) // 2
+                result["grainFrame"] = middle
+                crops(
+                    ref,
+                    dist,
+                    middle,
+                    w,
+                    h,
+                    directory,
+                    next(areas(video, w, h, dimensions(a))),
+                )
         frame = result.get("cambi_frame", result.get("vmaf_frame", n // 2))
         result["cropFrame"] = frame
         crops(ref, dist, frame, w, h, directory)

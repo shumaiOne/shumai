@@ -99,6 +99,8 @@ def load(config=ROOT / "config"):
         for k in ("maxrate", "bufsize"):
             if p[k] and not re.fullmatch("[1-9][0-9]{0,6}k", p[k]):
                 raise ValueError(p)
+        if p["maxrate"] and int(p["maxrate"][:-1]) < 50:
+            raise ValueError("Minimum maxrate is 50k")
         for k, maximum in [("threads", 1024), ("crf", 51)]:
             if p[k] and (not p[k].isdecimal() or int(p[k]) > maximum):
                 raise ValueError(p)

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import numpy as np
 
 from benchmark.cli import process
-from benchmark.common import digest, planes, write
+from benchmark.common import digest, planes, probe, write
 from benchmark.fixtures import file_for, load, read
 from benchmark.metrics import align, measure, models
 
@@ -24,6 +24,21 @@ class RunnerTests(unittest.TestCase):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         self.folder = Path(t.name)
+
+    def test_ambiguous_source(self):
+        with (
+            patch("benchmark.common.run", return_value=b'{"streams":[{},{}]}') as run,
+            self.assertRaises(ValueError),
+        ):
+            probe("two.mp4")
+        self.assertIn("V", run.call_args.args)
+
+    def test_missing_pts(self):
+        for packet in [{}, {"pts_time": "nan"}]:
+            bad = info()
+            bad["packets"][0] = packet
+            with self.assertRaises(ValueError):
+                align(bad, info())
 
     def test_alignment(self):
         self.assertEqual(align(info(), info((1, 1.08, 1.04))), ("sdr", 3))
@@ -61,6 +76,33 @@ class RunnerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measure(None, None, self.folder, "sdr", info(), info(), 4, True, True)
 
+    def test_nocturne_matrix(self):
+        videos, profiles, cases = load()
+        sdr = "nocturne_dark_wall_sdr"
+        hdr = cases["wall"]["video"]
+        for field in ("start", "duration", "regions", "first_frame", "frames"):
+            self.assertEqual(videos[sdr][field], videos[hdr][field])
+        self.assertTrue(videos[sdr]["source_url"].endswith("_sdr.mov"))
+        self.assertTrue(videos[hdr]["source_url"].endswith("_hdr.mov"))
+        rows = [
+            c
+            for c in cases.values()
+            if c["video"] == sdr and c["group"] == "standard" and c["enabled"] == "true"
+        ]
+        self.assertTrue(
+            all(c[m] == "true" for c in rows for m in ("grain", "cambi", "vmaf"))
+        )
+        self.assertCountEqual(
+            [
+                (
+                    profiles[c["profile"]]["codec"],
+                    profiles[c["profile"]]["hardware_acceleration"],
+                )
+                for c in rows
+            ],
+            [(codec, hw) for codec in ("h264", "hevc") for hw in ("off", "auto")],
+        )
+
     def test_manifest(self):
         videos, _, cases = load()
         self.assertGreaterEqual(len(videos), 16)
@@ -90,6 +132,12 @@ class RunnerTests(unittest.TestCase):
             process(*args)
             enc.assert_not_called()
             analyze.assert_not_called()
+            analyze.side_effect = ValueError("failed")
+            with self.assertRaises(ValueError):
+                process(*args[:-1], False)
+            self.assertFalse((dest / "analysis.json").exists())
+            with self.assertRaises(ValueError):
+                process(*args)
             output.write_bytes(b"changed")
             with self.assertRaises(ValueError):
                 process(*args)

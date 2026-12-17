@@ -40,13 +40,13 @@ def ff(*args, **kw):
 
 
 def probe(path):
-    return json.loads(
+    info = json.loads(
         run(
             "ffprobe",
             "-v",
             "error",
             "-select_streams",
-            "V:0",
+            "V",
             "-show_streams",
             "-show_entries",
             "packet=pts_time",
@@ -55,6 +55,14 @@ def probe(path):
             path,
         )
     )
+
+    if len(info.get("streams", [])) != 1:
+        raise ValueError("Expected exactly one video track excluding attached pictures")
+    return info
+
+
+def grain_window(video):
+    return {k: video.get(k) or "" for k in ("first_frame", "frames", "regions")}
 
 
 def dimensions(info):

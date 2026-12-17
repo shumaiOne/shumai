@@ -39,6 +39,7 @@ describe('local benchmark', () => {
     ['--preset', 'invalid'],
     ['--resolution', '900p'],
     ['--maxrate', '0k'],
+    ['--maxrate', '10k'],
     ['--codec', 'av1'],
     ['--hardware-acceleration', 'auto', '--crf', '20'],
     ['--bufsize', '2.3'],
