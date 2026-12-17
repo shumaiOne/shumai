@@ -352,7 +352,7 @@
   "proxy_encoding": "Proxy encoding",
   "proxy_encoding_description": "Applies to new MP4 and HLS video proxies. Software encoders support both settings. Apple VideoToolbox uses quality only. Other hardware encoders use their defaults.",
   "proxy_quality": "Quality",
-  "proxy_quality_description": "Higher quality preserves more detail and uses more storage. All levels use bitrate limits for browser playback.",
+  "proxy_quality_description": "Higher quality uses more storage and requires more playback bandwidth.",
   "proxy_speed": "Encoding speed",
   "proxy_speed_description": "Slower encoding can reduce file size or preserve more detail. Playback speed stays the same.",
   "proxy_compact": "Compact",

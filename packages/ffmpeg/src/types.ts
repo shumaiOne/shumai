@@ -53,6 +53,7 @@ export interface MediaMetadata {
 }
 
 export interface EncoderTuning {
+  detail?: 'grain' | 'dark'
   rateScale?: number
   crf?: number
   preset?: string

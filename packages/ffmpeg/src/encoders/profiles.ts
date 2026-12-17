@@ -15,22 +15,23 @@ export function resolveTuning(
     case 'libx264':
       return {
         preset: { faster: 'faster', balanced: 'fast', slower: 'medium' }[speed],
-        crf: { compact: 26, balanced: 23, high: 21 }[quality],
-        rateScale: { compact: 0.6, balanced: 0.8, high: 1 }[quality],
+        crf: { compact: 26, balanced: 22, high: 20 }[quality],
+        rateScale: { compact: 0.6, balanced: 1.15, high: 3 }[quality],
       }
     case 'libx265':
       return {
         preset: { faster: 'veryfast', balanced: 'medium', slower: 'slow' }[speed],
-        // Slow retains more grain. Raise CRF to keep the size close to medium.
+        // Raise CRF on slow to limit the extra bits spent on fine texture.
         crf:
           speed === 'slower'
-            ? { compact: 29, balanced: 26, high: 24 }[quality]
-            : { compact: 27, balanced: 25, high: 22 }[quality],
-        rateScale: { compact: 0.6, balanced: 0.8, high: 1 }[quality],
+            ? { compact: 29, balanced: 25, high: 18 }[quality]
+            : { compact: 27, balanced: 24, high: 16 }[quality],
+        detail: quality === 'high' ? 'dark' : undefined,
+        rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality],
       }
     case 'h264_videotoolbox':
-      return { rateScale: { compact: 0.65, balanced: 0.85, high: 1 }[quality] }
+      return { rateScale: { compact: 0.65, balanced: 1.15, high: 3 }[quality] }
     case 'hevc_videotoolbox':
-      return { rateScale: { compact: 0.6, balanced: 0.8, high: 1 }[quality] }
+      return { rateScale: { compact: 0.6, balanced: 1.15, high: 2 }[quality] }
   }
 }

@@ -1,0 +1,7 @@
+{
+  "grids": [
+    {"video":["fine","coarse","mixed","moving","radial","linear","wall_hd","drivingpov"],"encoder":["libx265"],"crf":[16],"detail":["dark"],"rate_scale":[3]},
+    {"video":["light","fine","coarse","mixed","moving","radial","linear","wall_hd","drivingpov"],"encoder":["libx264"],"crf":[14],"rate_scale":[3]},
+    {"video":["light","fine","mixed","moving","radial","linear","wall_hd","drivingpov"],"encoder":["libx265"],"crf":[15],"rate_scale":[3]}
+  ]
+}

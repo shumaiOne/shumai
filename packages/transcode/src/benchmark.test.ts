@@ -43,7 +43,11 @@ describe('local benchmark', () => {
     ['--speed', 'fast'],
     ['--quality', 'high', '--crf', '20'],
     ['--rate-scale', '0'],
-    ['--rate-scale', '1.1'],
+    ['--rate-scale', '4.1'],
+    ['--rate-scale', 'NaN'],
+    ['--detail', 'unknown'],
+    ['--detail', 'grain', '--quality', 'high'],
+    ['--detail', 'dark', '--hardware-acceleration', 'auto'],
     ['--rate-scale', '0.5', '--maxrate', '5000k'],
     ['--encoder', 'libx265'],
     ['--prio-speed', '1'],
@@ -118,6 +122,32 @@ describe('local benchmark', () => {
       expect(runner.args[runner.args.indexOf(key) + 1]).toBe(value)
     }
   })
+  it.each([
+    { codec: 'h264', detail: 'dark', expected: '-aq-mode 3' },
+    { codec: 'hevc', detail: 'dark', expected: '-x265-params aq-mode=3:cll=0' },
+    { codec: 'h264', detail: 'grain', expected: '-tune grain' },
+    { codec: 'hevc', detail: 'grain', expected: '-tune grain' },
+  ])(
+    'tests $codec $detail above the original rate ceiling',
+    async ({ codec, detail, expected }) => {
+      const settings = parseBenchmark([
+        ...args,
+        '--codec',
+        codec,
+        '--rate-scale',
+        '4',
+        '--detail',
+        detail,
+      ])
+      const runner = new BenchmarkEncoder(settings)
+      vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+      await runner.transcodeVideo(proxyOptions(source, settings))
+      expect(runner.args.join(' ')).toContain(expected)
+      expect(runner.args.join(' ')).toContain('-maxrate 48000k -bufsize 96000k')
+      if (codec === 'hevc')
+        expect(runner.args.filter((arg) => arg === '-x265-params')).toHaveLength(1)
+    },
+  )
   it('replays a selected production profile', async () => {
     const settings = parseBenchmark([...args, '--quality', 'compact', '--speed', 'faster'])
     const runner = new BenchmarkEncoder(settings)

@@ -52,6 +52,7 @@ export function parseBenchmark(args: string[]) {
       'rate-scale': string,
       'prio-speed': string,
       realtime: string,
+      detail: string,
       crf: string,
       preset: string,
       maxrate: string,
@@ -69,8 +70,14 @@ export function parseBenchmark(args: string[]) {
   if (v.resolution !== undefined && !VIDEO_LADDER_ORDER.some((r) => r === v.resolution))
     throw new Error('Unsupported resolution')
   if (v.preset !== undefined && !presets.includes(v.preset)) throw new Error('Unsupported preset')
-  if (hardwareAcceleration === 'auto' && [v.preset, v.crf, v.bufsize].some((x) => x !== undefined))
-    throw new Error('Preset, CRF and buffer overrides require software encoding')
+  const detail = v.detail
+  if (detail !== undefined && detail !== 'grain' && detail !== 'dark')
+    throw new Error('Expected grain or dark detail tuning')
+  if (
+    hardwareAcceleration === 'auto' &&
+    [detail, v.preset, v.crf, v.bufsize].some((x) => x !== undefined)
+  )
+    throw new Error('Detail, preset, CRF and buffer overrides require software encoding')
   const software = codec === 'h264' ? 'libx264' : 'libx265'
   const vt = codec + '_videotoolbox'
   if (v.encoder && v.encoder !== (hardwareAcceleration === 'auto' ? vt : software))
@@ -87,14 +94,21 @@ export function parseBenchmark(args: string[]) {
       : undefined
   if (
     profile &&
-    [v.crf, v.preset, v.bufsize, v.maxrate, v['rate-scale'], v['prio-speed'], v.realtime].some(
-      (x) => x !== undefined,
-    )
+    [
+      detail,
+      v.crf,
+      v.preset,
+      v.bufsize,
+      v.maxrate,
+      v['rate-scale'],
+      v['prio-speed'],
+      v.realtime,
+    ].some((x) => x !== undefined)
   )
     throw new Error('Production profiles cannot be mixed with tuning overrides')
   const rateScale = Number(v['rate-scale'] ?? 1)
-  if (!(rateScale > 0 && rateScale <= 1) || (v.maxrate && v['rate-scale'] !== undefined))
-    throw new Error('Use either a rate scale in (0, 1] or an absolute maxrate')
+  if (!(rateScale > 0 && rateScale <= 4) || (v.maxrate && v['rate-scale'] !== undefined))
+    throw new Error('Use either a rate scale in (0, 4] or an absolute maxrate')
   const maxrate = rate(v.maxrate)
   if (maxrate && Number.parseInt(maxrate, 10) < 50) throw new Error('Minimum maxrate is 50k')
   return {
@@ -108,6 +122,7 @@ export function parseBenchmark(args: string[]) {
     encoder: v.encoder,
     maxrate,
     tuning: {
+      detail,
       rateScale,
       crf: integer(v.crf, 'CRF', 51),
       preset: v.preset,
@@ -184,7 +199,7 @@ export class BenchmarkEncoder extends VideoTranscoder {
 export async function benchmark(args: string[]) {
   if (args.includes('--help')) {
     console.log(
-      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--speed faster|balanced|slower] [--encoder NAME] [--rate-scale 0.75] [--prio-speed 0|1] [--realtime 0|1] [--threads N] [--crf 0..51] [--preset NAME] [--maxrate 12000k] [--bufsize 24000k] [--json]',
+      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--speed faster|balanced|slower] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--prio-speed 0|1] [--realtime 0|1] [--threads N] [--crf 0..51] [--preset NAME] [--maxrate 12000k] [--bufsize 24000k] [--json]',
     )
     return
   }

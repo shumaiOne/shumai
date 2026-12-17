@@ -341,7 +341,7 @@
   "proxy_encoding": "프록시 인코딩",
   "proxy_encoding_description": "새 MP4 및 HLS 프록시 동영상에 적용됩니다. 소프트웨어 인코더는 두 설정을 모두 지원하며 Apple VideoToolbox는 화질만 적용합니다. 다른 하드웨어 인코더는 기본값을 사용합니다.",
   "proxy_quality": "화질",
-  "proxy_quality_description": "화질이 높을수록 더 많은 디테일이 유지되고 저장 공간을 더 많이 사용합니다. 모든 단계에 브라우저 재생용 비트 전송률 제한이 적용됩니다.",
+  "proxy_quality_description": "화질이 높을수록 더 많은 저장 공간과 재생 대역폭이 필요합니다.",
   "proxy_speed": "인코딩 속도",
   "proxy_speed_description": "천천히 인코딩하면 파일 크기를 줄이거나 더 많은 디테일을 유지할 수 있습니다. 재생 속도는 바뀌지 않습니다.",
   "proxy_compact": "용량 절약",

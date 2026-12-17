@@ -1,0 +1,5 @@
+{
+  "grids": [
+    {"video":["nocturne_dark_wall_sdr"],"encoder":["hevc_videotoolbox"],"rate_scale":[2,2.5,2.75,3.25]}
+  ]
+}

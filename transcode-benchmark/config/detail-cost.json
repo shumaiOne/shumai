@@ -1,0 +1,9 @@
+{
+  "grids": [
+    {"video":["drivingpov","coarse","fine","mixed","light","moving","wall_hd"],"encoder":["libx265"]},
+    {"video":["drivingpov","coarse","fine","mixed","light","moving","wall_hd"],"encoder":["libx265"],"crf":[24],"rate_scale":[1.15]},
+    {"video":["drivingpov","coarse","fine","mixed","light","moving","wall_hd"],"encoder":["libx265"],"crf":[25,27],"detail":["grain"],"rate_scale":[1.1]},
+    {"video":["drivingpov","coarse","fine","mixed","light","moving","wall_hd","life","johnny"],"encoder":["libx264"]},
+    {"video":["drivingpov","coarse","fine","mixed","light","moving","wall_hd","life","johnny"],"encoder":["libx264"],"crf":[22],"rate_scale":[1.15]}
+  ]
+}

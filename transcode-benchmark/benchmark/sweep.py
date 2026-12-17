@@ -12,6 +12,7 @@ from .common import ROOT, table, write
 from .fixtures import prepare, read
 from .frontier import render
 from .report import report
+from .storage import report_storage
 
 ENCODERS = {
     "libx264": ("h264", "off"),
@@ -34,6 +35,7 @@ def expand(plan, videos):
             "resolution",
             "rate_scale",
             "crf",
+            "detail",
             "preset",
             "threads",
             "prio_speed",
@@ -72,7 +74,7 @@ def expand(plan, videos):
             )
 
 
-def sweep(plan_path, folder, resume):
+def sweep(plan_path, folder, resume, encode_only=False):
     plan = json.loads(plan_path.read_text())
     config = folder / "config"
     env = environment()
@@ -90,18 +92,21 @@ def sweep(plan_path, folder, resume):
     trials = list(expand(plan, videos))
     hashes = {}
     failures = {}
+    stage = "transcode" if encode_only else "run"
     for i, (case, video, profile) in enumerate(trials, 1):
         print(i, "/", len(trials), video["id"], profile, flush=True)
         try:
             if video["id"] not in hashes:
                 hashes[video["id"]] = prepare(video)
-            process("run", folder, case, video, profile, hashes[video["id"]], resume)
+            process(stage, folder, case, video, profile, hashes[video["id"]], resume)
         except (ValueError, OSError, subprocess.CalledProcessError) as exc:
             failures[case["id"]] = str(exc)
     write(folder / "failures.json", failures)
     table(config / "cases.csv", [c for c, _, _ in trials])
-    report(folder)
-    render(folder)
+    report_storage(folder, trials, failures)
+    if not encode_only:
+        report(folder)
+        render(folder)
     if failures:
         raise SystemExit(1)
 
@@ -111,5 +116,10 @@ if __name__ == "__main__":
     parser.add_argument("plan", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--encode-only",
+        action="store_true",
+        help="Measure storage without decoding outputs for quality analysis",
+    )
     args = parser.parse_args()
-    sweep(args.plan, args.folder, args.resume)
+    sweep(args.plan, args.folder, args.resume, args.encode_only)

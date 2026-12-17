@@ -1,0 +1,8 @@
+{
+  "grids": [
+    {"video":["wall_hd","wall_uhd","mixed","coarse","drivingpov"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"]},
+    {"video":["wall_hd","wall_uhd","mixed","coarse","drivingpov"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"],"quality":["compact","balanced","high"],"speed":["balanced"]},
+    {"video":["fine","light","moving"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"]},
+    {"video":["fine","light","moving"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"],"quality":["balanced"],"speed":["balanced"]}
+  ]
+}

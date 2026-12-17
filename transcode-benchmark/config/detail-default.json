@@ -1,0 +1,6 @@
+{
+  "grids": [
+    {"video":["wall_hd","wall_uhd","mixed","coarse","drivingpov","fine","light","moving"],"encoder":["libx265"]},
+    {"video":["wall_hd","wall_uhd","mixed","coarse","drivingpov","fine","light","moving"],"encoder":["libx265"],"crf":[24],"rate_scale":[1.1]}
+  ]
+}

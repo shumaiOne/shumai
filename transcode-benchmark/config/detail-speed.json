@@ -1,0 +1,6 @@
+{
+  "grids": [
+    {"video":["mixed","drivingpov"],"encoder":["libx264","libx265"]},
+    {"video":["mixed","drivingpov"],"encoder":["libx264","libx265"],"quality":["compact","balanced","high"],"speed":["faster","balanced","slower"]}
+  ]
+}

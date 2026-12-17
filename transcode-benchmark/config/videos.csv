@@ -16,3 +16,5 @@ drivingpov,aom/drivingpov.y4m,https://media.xiph.org/video/aomctc/test_set/a3_72
 rollercoaster,aom/rollercoaster.y4m,https://media.xiph.org/video/aomctc/test_set/a3_720p/RollerCoaster_1280x720p_5994_10bit_420.y4m,0,2,,motion,,0,60,AOM · Roller Coaster
 glasshalf,aom/glasshalf.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/GlassHalf_1920x1080p_24p_8bit_420.y4m,0,2,,animation,,0,60,AOM · Glass Half
 life,aom/life.y4m,https://media.xiph.org/video/aomctc/test_set/b1_syn/Life_1080p30_v2.y4m,0,2,,screen,,0,60,AOM · Life
+wall_hd,netflix/wall-hd.y4m,,,,,sdr|grain|nocturne,640:192:1024:448,0,48,Netflix Nocturne · Wall crop · HD 24p
+wall_uhd,netflix/wall-uhd.y4m,,,,,sdr|grain|nocturne,2560:192:1024:448|2560:960:1024:384,0,48,Netflix Nocturne · Wall · UHD 24p

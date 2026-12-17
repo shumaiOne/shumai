@@ -126,10 +126,28 @@ uv run python -m benchmark.frontier results/screen
 
 A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox and hevc_videotoolbox. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
-Use rate_scale between zero (exclusive) and one (inclusive) to scale the resolution budget before source and frame-rate constraints. A 1.0 budget targets at most 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. For VideoToolbox, prio_speed and realtime accept 0 or 1. Software supports crf, preset and bufsize.
+Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. For VideoToolbox, prio_speed and realtime accept 0 or 1. Software supports crf, preset, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 
 Open frontier.html for trade-offs and report.html for individual frames. The frontier compares matched sources, encoder, dimensions, transfer, frame timing, model and grain window within the sweep. It uses median bytes, successful-attempt FPS, mean and P5 VMAF, mean and P95 full-reference CAMBI, and distance from unit strength, fine strength and signed gain when all candidates have at least 10% grain coverage. This coverage cutoff is exploratory. Signed gain measures projection onto the source. It can penalize perceptually similar replacement grain. Inspect crops before deciding. Missing VMAF or CAMBI leaves a trial unscored. Use an HDR model for HDR VMAF and a separate matched reference for tone-mapped SDR. End-to-end FPS includes hardware probes and retries. Timing ranges on short clips are sensitive to startup cost and system load.
 
-Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. For a speed-only change, screen for no more than 2 mean and 3 P5 VMAF points lost, no more than 1 additional mean CAMBI point, and at most 10% more bytes than the same quality baseline. These are selection heuristics, not perceptual guarantees. Check grain and outliers separately. Keep the browser budget even at the highest quality.
+Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. For a speed-only change, screen for no more than 2 mean and 3 P5 VMAF points lost, no more than 1 additional mean CAMBI point, and at most 10% more bytes than the same quality baseline. These are selection heuristics, not perceptual guarantees. Check grain and outliers separately. Check the playback bandwidth of High independently.
 
 Use the quality and speed grid axes to replay the production resolver. Omitted axes default to Balanced when either is present. For example, run `uv run python -m benchmark.sweep config/replay.json results/replay`. Named profiles cannot be mixed with tuning overrides. See [calibration results](CALIBRATION.md) for the selection rationale.
+
+### Compare storage and grain
+
+Prepare two seconds from the same Nocturne shot at 24 fps. The HD version crops the right half at native resolution. The UHD version keeps the entire frame. Both use 10-bit 4:2:0 and sample the same wall. Allow about 1.5 GB for these inputs.
+
+```sh
+uv run benchmark prepare --video nocturne_dark_wall_sdr
+for res in hd uhd; do
+  filter="trim=start_frame=255:end_frame=375,setpts=PTS-STARTPTS,fps=24"
+  if [ "$res" = hd ]; then filter="$filter,crop=1920:1080:1920:0"; fi
+  ffmpeg -nostdin -v error -n -i videos/netflix/nocturne_dark_wall_sdr.mov \
+    -vf "$filter,format=yuv420p10le" -strict -1 videos/netflix/wall-$res.y4m || exit 1
+done
+uv run python -m benchmark.sweep config/detail-production.json results/storage --encode-only
+uv run python -m benchmark.sweep config/detail-speed.json results/speed
+```
+
+Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave both quality and speed off the reference grid and omit all tuning overrides (an explicit rate_scale of 1 also works). The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.

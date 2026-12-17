@@ -352,7 +352,7 @@
   "proxy_encoding": "代理视频编码",
   "proxy_encoding_description": "适用于新生成的 MP4 和 HLS 代理视频。软件编码支持两项设置，Apple VideoToolbox 仅支持质量设置，其他硬件编码器使用默认参数。",
   "proxy_quality": "质量",
-  "proxy_quality_description": "质量越高，保留的细节越多，占用的存储空间也越大。各档均限制码率，方便浏览器播放。",
+  "proxy_quality_description": "质量越高，占用的存储空间越大，播放时需要的带宽也越高。",
   "proxy_speed": "编码速度",
   "proxy_speed_description": "较慢的编码速度有助于缩小文件或保留更多细节，不影响播放速度。",
   "proxy_compact": "省空间",

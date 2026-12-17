@@ -1,29 +1,45 @@
 # Browser proxy calibration
 
-The profiles target browser review and streaming. Each rendition uses the existing resolution ladder as its maximum video budget. On 1080p, the High budget of 4.5 Mbps corresponds to about 34 MB per minute of video. On 4K, 12 Mbps corresponds to about 90 MB per minute. Allow for audio, muxing and rate-control variation. These are per-rendition estimates. Generating both codecs, MP4 and HLS, or multiple resolutions adds storage.
+The default is Balanced quality at Balanced speed. Compare its total MP4 bytes against the original encoder settings on the same inputs. A roughly 20% increase is acceptable if quality improves. Individual clips can vary more. Compact prioritizes storage. High prioritizes overall visual quality while keeping a finite video budget for browser playback.
+
+## Production profiles
+
+The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target.
+
+| Encoder | Compact / Balanced / High | Faster / Balanced / Slower | CRF by quality |
+| --- | --- | --- | --- |
+| x264 | 60% / 115% / 300% | faster / fast / medium | 26 / 22 / 20 |
+| x265 | 60% / 110% / 300% | veryfast / medium / slow | 27 / 24 / 16, or 29 / 25 / 18 on slow |
+| H.264 VideoToolbox | 65% / 115% / 300% | automatic | — |
+| HEVC VideoToolbox | 60% / 115% / 200% | automatic | — |
+
+At High, the 1080p and 4K rates are 13.5 and 36 Mbps respectively, or 9 and 24 Mbps for HEVC VideoToolbox. Sustaining 36 Mbps costs about 270 decimal MB per minute for one video stream. Short files can exceed this average. Allow for audio, muxing and additional renditions, formats or codecs. HLS reports bandwidth measured from the actual segments.
+
+The worker resolves settings per encoder attempt, including fallback to software. Other hardware retains its existing settings. The 180p preview is unchanged. Speed can affect fidelity and storage as well as throughput.
 
 ## Selection
 
-Use Balanced quality and Balanced speed by default. The profile tables live in [profiles.ts](../packages/ffmpeg/src/encoders/profiles.ts). Software and VideoToolbox use different rate control. Software constrains CRF with a maximum rate and a two-second buffer. VideoToolbox takes a bitrate target. Source bitrate and low frame rate can lower both. Avoid unconstrained quality modes for browser proxies.
+Compare VMAF, full-reference CAMBI and texture measurements together. Prefer consistent improvement over a large gain on a single metric. Inspect actual crops and file sizes. The scales measure different properties, so adding raw points would give an arbitrary weighting.
 
-| Encoder | Compact / Balanced / High share of the ladder | Faster / Balanced / Slower |
-| --- | --- | --- |
-| x264 | 60% / 80% / 100% | faster / fast / medium |
-| x265 | 60% / 80% / 100% | veryfast / medium / slow |
-| H.264 VideoToolbox | 65% / 85% / 100% | automatic |
-| HEVC VideoToolbox | 60% / 80% / 100% | automatic |
+- The original rate limits saturated on difficult footage. In screen.json, x264 CRF 23 and 17 scored 87.7 and 87.0 VMAF on Driving POV at roughly the same bitrate. The detail sweeps tested up to four times the reference and kept the smaller rates where further gains were modest.
+- On the HD wall crop, x265 grain tuning raised texture amplitude but introduced visible repeating patterns in the diagnostic crops. The production profiles omit that tune. On the light synthetic clip, x265 High at CRF 20 scored 77.58 VMAF and 1.03 CAMBI. CRF 16 with adaptive quantization mode 3 scored 83.65 and under 0.01. The slow preset uses CRF 18 to reduce storage while maintaining detail on mixed and coarse texture.
+- For x264, CRF 14 reduced banding on simple gradients but dropped mixed-texture VMAF from 79.0 to 68.5 at the same rate limit. CRF 20 kept the stronger result on complex footage.
+- On the full 4K SDR clip, HEVC VideoToolbox at 24 Mbps delivered 83.59 VMAF and 0.145 CAMBI in the rate sweep. At 36 Mbps it reached 85.15 and 0.278 with approximately 50% more storage. The lower target gave a better balance across measures.
+- In validate.json, x264 faster reached 214 FPS versus 134 FPS for fast on Life, losing 0.45 VMAF. Medium gained 0.46 at 114 FPS. Slow gained only another 0.17 at 58 FPS. VideoToolbox speed hints did not consistently improve throughput. These timing samples depend on machine load and decoder cost.
 
-The worker resolves the profile for each encoder attempt. Hardware without calibration keeps its existing settings. A software retry uses the selected quality and speed. The small 180p preview keeps its existing behavior. HLS uses the same profile policy with separate segment and keyframe settings. Its playlist reports actual muxed segment bandwidth.
+## Reproduction
 
-## Evidence
+See the [standard suite results](STANDARD.md) and [sweep instructions](README.md#calibrate-browser-proxies). The baseline uses the encoder defaults from dd778cf2, with no production profile or raw overrides. For each new setting run the following from the benchmark directory.
 
-Local Apple silicon, macOS 26.7.3, FFmpeg 8.1, VMAF 3.2.0. Use the JSON plans in config/ with the [sweep runner](README.md#calibrate-browser-proxies). The starting point was dd778cf2. Screening and validation use short clips, so compare settings within each title. These measurements do not establish an optimum for every machine or video.
+```sh
+for quality in compact balanced high; do
+  for speed in faster balanced slower; do
+    uv run benchmark run --group standard --quality "$quality" --speed "$speed" \
+      --run-dir "results/$quality-$speed" || exit 1
+  done
+done
+```
 
-- **screen.json** evaluates 62 combinations on Driving POV and synthetic mixed grain. At the full 720p budget, x264 CRF 23 scored 87.7 VMAF on motion. Dropping to 17 scored 87.0 and used nearly the same 3.4 Mbps. Lower CRF alone did little when the rate limit was active. On grain, x265 CRF 22 retained 39% of source texture amplitude versus 18% at CRF 25. This motivated a separate High tier.
-- **validate.json** repeats 20 trials in reverse order on Life and coarse grain. On Life at 1080p, x264 faster achieved 214 FPS versus 134 FPS for fast, losing 0.45 mean VMAF at nearly identical size. Medium gained 0.46 at 114 FPS. Slow gained only another 0.17 at 58 FPS. H.264 VideoToolbox produced the same quality and size with its speed hint enabled. HEVC speed gains on motion did not repeat on coarse grain. Neither hardware encoder gets a forced speed hint.
-- **uhd.json** checks the 80% budget on the 10-second 4K Nocturne SDR clip. MP4 sizes ranged from 12.1 to 12.9 MB across all four encoders. HEVC VideoToolbox on the PQ master produced 12.4 MB at 80% and 15.5 MB at 100%. Added banding fell from 0.24 to 0.19 mean full-reference CAMBI. No HDR VMAF model was used. The SDR measurement uses the native SDR master, avoiding a mismatched reference.
-- **grain.json** tests x265 speed interactions. Compact with slow at CRF 27 used 466 KB versus 316 KB with medium. Moving slow to CRF 29 reduced that to 293 KB while retaining a 2.7-point VMAF advantage. This is why the slower preset has its own CRF mapping.
-- **refine.json** checks the slower x265 adjustment on motion. CRF 29, 26 and 24 at 60%, 80% and 100% respectively scored 88.4, 91.2 and 93.1 mean VMAF. On coarse grain the latter two sizes were within 6% and 1% of their medium equivalents. Software H.264 uses CRF 26, 23 and 21. Software HEVC uses 27, 25 and 22 outside the slower setting.
-- **replay.json** exercises all 24 distinct production choices on Driving POV. Review the motion and grain results together. A faster choice is a deliberate trade-off. In screening, x264 faster added about 1.4 CAMBI points at Balanced compared with fast. x265 veryfast lost 4.6 P5 VMAF points at Compact compared with medium. Both exceed the screening heuristics. The next x265 preset (faster) showed the same low-tail loss. Keep these options for users who prioritize throughput, with Balanced as the default. Do not interpret a speed tier as a guarantee of matching fidelity.
+The detail plans reproduce the exploratory comparisons. Use detail.json, detail-uhd.json and detail-hardware.json to screen rates, detail-cost.json and detail-default.json for byte counts, detail-hevc.json and detail-slow.json for grain tuning, and detail-banding.json, detail-high.json, detail-hevc-speed.json and detail-vt.json for the final trade-offs. Use detail-production.json and detail-speed.json to replay named profiles. Raw footage, logs and HTML reports stay local.
 
-The JSON plans reproduce the comparisons. Absolute timing depends on thermal state, load, the input decoder and clip duration. The small test set and hardware-specific results support starting profiles, not universal performance guarantees. Raw clips, logs and HTML reports stay in the local results directory.
+Measurements used Apple silicon, macOS 26.7.3, FFmpeg 8.1 and VMAF 3.2.0. The suite includes short synthetic clips and two masters of one 4K scene. It does not establish an optimum for every title or hardware implementation.

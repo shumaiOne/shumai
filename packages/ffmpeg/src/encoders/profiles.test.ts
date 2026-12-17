@@ -6,18 +6,18 @@ it.each([
   {
     encoder: H264_ENCODER_CONFIGS.libx264,
     presets: ['faster', 'fast', 'medium'],
-    crfs: [26, 23, 21],
-    rates: [1500, 2000, 2500],
+    crfs: [26, 22, 20],
+    rates: [1500, 2875, 7500],
   },
   {
     encoder: HEVC_ENCODER_CONFIGS.libx265,
     presets: ['veryfast', 'medium', 'slow'],
-    crfs: [27, 25, 22],
-    slowerCrfs: [29, 26, 24],
-    rates: [1500, 2000, 2500],
+    crfs: [27, 24, 16],
+    slowerCrfs: [29, 25, 18],
+    rates: [1500, 2750, 7500],
   },
-  { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [1625, 2125, 2500] },
-  { encoder: HEVC_ENCODER_CONFIGS.hevc_videotoolbox, rates: [1500, 2000, 2500] },
+  { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [1625, 2875, 7500] },
+  { encoder: HEVC_ENCODER_CONFIGS.hevc_videotoolbox, rates: [1500, 2875, 5000] },
 ])(
   'applies browser profiles to MP4 and HLS for $encoder.name',
   ({ encoder, presets, crfs, slowerCrfs, rates }) => {
@@ -32,6 +32,10 @@ it.each([
             (_h, _w, _s, _fps, scale = 1) => 2500000 * scale,
           )
           expect(args.join(' ')).toContain((presets ? '-maxrate ' : '-b:v ') + rates[i] + 'k')
+          expect(args).not.toContain('-tune')
+          expect(args.join(' ').includes('-x265-params aq-mode=3')).toBe(
+            encoder.name === 'libx265' && quality === 'high',
+          )
           if (presets && crfs) {
             const expected = speed === 'slower' && slowerCrfs ? slowerCrfs : crfs
             expect(args.join(' ')).toContain('-crf ' + expected[i])
