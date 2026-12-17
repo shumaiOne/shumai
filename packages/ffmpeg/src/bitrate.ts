@@ -21,6 +21,7 @@ export type BitrateBudget = (
   width: number,
   sourceBitrate?: number,
   frameRate?: number | string,
+  rateScale?: number,
 ) => number
 
 export function bitrateLimits(budgetBps: number, overrideKbps?: number) {

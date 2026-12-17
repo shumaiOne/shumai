@@ -1,18 +1,36 @@
-import type { EncoderConfig, VideoProxyCodec, VideoOutput } from '../types'
+import type { EncoderTuning, EncoderConfig, VideoProxyCodec, VideoOutput } from '../types'
 
 export function software(codec: VideoProxyCodec): EncoderConfig {
   if (codec === 'h264') {
-    const presetArgs = ['-preset', 'fast', '-crf', '23', '-bf', '0']
-    return { name: 'libx264', presetArgs, outputArgs: ({ rate }) => [...presetArgs, ...rate] }
+    const preset = (t?: EncoderTuning) => [
+      '-preset',
+      t?.preset ?? 'fast',
+      '-crf',
+      String(t?.crf ?? 23),
+      '-bf',
+      '0',
+    ]
+    return {
+      name: 'libx264',
+      presetArgs: preset(),
+      outputArgs: ({ rate, params }) => [...preset(params.tuning), ...rate],
+    }
   }
-  const presetArgs = ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1']
+  const preset = (t?: EncoderTuning) => [
+    '-preset',
+    t?.preset ?? 'medium',
+    '-profile:v',
+    'main10',
+    '-forced-idr',
+    '1',
+  ]
   return {
     name: 'libx265',
-    presetArgs,
+    presetArgs: preset(),
     outputArgs: ({ limits, params }) => [
-      ...presetArgs,
+      ...preset(params.tuning),
       '-crf',
-      '25',
+      String(params.tuning?.crf ?? 25),
       ...limits,
       '-pix_fmt',
       'yuv420p10le',

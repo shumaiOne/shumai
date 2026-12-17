@@ -57,3 +57,22 @@ it.each(outputs)('keeps the automatic Main10 budget for a zero $format bitrate',
   expect(values(args, '-maxrate')).toEqual(['2500k'])
   expect(values(args, '-bufsize')).toEqual(['5000k'])
 })
+
+// Captured from dd778cf2, independently of the benchmark's argument builder.
+describe.each(outputs)('$format baseline at 720p', ({ output }) => {
+  it.each([
+    [H264_ENCODER_CONFIGS.libx264, '-preset fast -crf 23 -bf 0 -maxrate 2500k -bufsize 5000k'],
+    [
+      HEVC_ENCODER_CONFIGS.libx265,
+      '-preset medium -profile:v main10 -forced-idr 1 -crf 25 -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p10le',
+    ],
+    [H264_ENCODER_CONFIGS.h264_videotoolbox, '-b:v 2500k'],
+    [HEVC_ENCODER_CONFIGS.hevc_videotoolbox, '-profile:v main10 -b:v 2500k'],
+  ] as const)('preserves %s arguments', (encoder, expected) => {
+    expect(buildEncoderArgs(encoder, { ...input, ...output }, budget)).toEqual([
+      '-c:v',
+      encoder.name,
+      ...expected.split(' '),
+    ])
+  })
+})
