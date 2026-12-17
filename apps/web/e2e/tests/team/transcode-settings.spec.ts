@@ -7,6 +7,7 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
   await expect(page.getByRole('main').getByRole('heading', { level: 3 })).toHaveText([
     'MP4 Transcoding',
     '10-bit video proxies',
+    'Proxy encoding',
     'HLS Streaming',
     'Hardware Acceleration',
     'FFmpeg Threads',
@@ -81,4 +82,27 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
         (await borderWidth('H.264 + HEVC Main10')) - (await borderWidth('HEVC Main10 only')),
     )
     .toBeGreaterThan(0)
+})
+
+test('owner can change proxy quality and encoding speed together', async ({ owner }) => {
+  const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}/settings#transcode`)
+  const quality = page.getByRole('group', { name: 'Quality', exact: true })
+  const speed = page.getByRole('group', { name: 'Encoding speed' })
+  await expect(quality.getByRole('radio', { name: 'Balanced' })).toBeChecked()
+  await expect(speed.getByRole('radio', { name: 'Balanced' })).toBeChecked()
+  const saved = page.waitForResponse((response) => {
+    const req = response.request()
+    return (
+      req.method() === 'PATCH' &&
+      response.url().endsWith('/settings') &&
+      req.postDataJSON().value.speed === 'faster'
+    )
+  })
+  await quality.getByText('High', { exact: true }).click()
+  await speed.getByText('Faster', { exact: true }).click()
+  expect((await saved).ok()).toBe(true)
+  await page.reload()
+  await expect(quality.getByRole('radio', { name: 'High' })).toBeChecked()
+  await expect(speed.getByRole('radio', { name: 'Faster' })).toBeChecked()
 })
