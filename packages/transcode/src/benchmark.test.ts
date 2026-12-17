@@ -1,0 +1,145 @@
+import * as processRunner from '@shumai/ffmpeg/src/process'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { MediaProbe, VideoTranscoder, type MediaMetadata } from '@shumai/ffmpeg'
+import { calculateEffectiveBitrateBps } from '@shumai/core/src/transcode/bitrate'
+import { benchmark, BenchmarkEncoder, parseBenchmark, proxyOptions } from './benchmark'
+
+const args = ['--input', 'input.mov', '--output', 'result.mp4']
+const source: MediaMetadata = {
+  originalWidth: 3840,
+  originalHeight: 2160,
+  bitRate: 80000000,
+  frameRate: 60,
+  totalFrames: 600,
+  duration: 10,
+  hasAudio: true,
+  mimeType: 'video/quicktime',
+  isHdr: true,
+  hdrType: 'pq',
+  videoBitDepth: 10,
+  videoStreamIndex: 1,
+  audioStreamIndex: 0,
+}
+class Recorder extends VideoTranscoder {
+  args: string[] = []
+  protected override async executeEncode(a: string[]) {
+    this.args = a
+  }
+}
+describe('local benchmark', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+  it.each([
+    ['--crf', '52'],
+    ['--threads', '-1'],
+    ['--preset', 'invalid'],
+    ['--resolution', '900p'],
+    ['--maxrate', '0k'],
+    ['--maxrate', '10k'],
+    ['--codec', 'av1'],
+    ['--hardware-acceleration', 'auto', '--crf', '20'],
+    ['--bufsize', '2.3'],
+  ])('rejects invalid %s', (...flags) => {
+    expect(() => parseBenchmark([...args, ...flags])).toThrow()
+  })
+  it.each(['h264', 'hevc'])('uses production %s arguments without overrides', async (codec) => {
+    const settings = parseBenchmark([...args, '--codec', codec])
+    const opts = proxyOptions(source, settings)
+    expect(opts).toMatchObject({
+      width: 3840,
+      height: 2160,
+      frameRate: 60,
+      hdr: codec === 'hevc',
+      toneMapToSdr: codec === 'h264',
+      streamIndex: 1,
+      audioStreamIndex: 0,
+    })
+    const prod = new Recorder(console, calculateEffectiveBitrateBps)
+    await prod.transcodeVideo(opts)
+    const runner = new BenchmarkEncoder(settings)
+    const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    await runner.transcodeVideo(opts)
+    expect(execute).toHaveBeenCalledOnce()
+    expect(runner.args).toEqual(prod.args)
+  })
+  it('uses the production portrait ladder and rejects ineligible Main10', () => {
+    const video = { ...source, originalWidth: 800, originalHeight: 1400, videoBitDepth: 8 }
+    expect(proxyOptions(video, parseBenchmark(args))).toMatchObject({
+      width: 732,
+      height: 1280,
+      codec: 'h264',
+    })
+    expect(() => proxyOptions(video, parseBenchmark([...args, '--codec', 'hevc']))).toThrow(
+      'Main10',
+    )
+  })
+  it('overrides software settings without duplicate flags', async () => {
+    const flags = parseBenchmark([
+      ...args,
+      '--crf',
+      '0',
+      '--preset',
+      'slow',
+      '--maxrate',
+      '20000k',
+      '--bufsize',
+      '45000k',
+      '--threads',
+      '3',
+    ])
+    const runner = new BenchmarkEncoder(flags)
+    vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    await runner.transcodeVideo(proxyOptions(source, flags))
+    for (const [key, value] of Object.entries({
+      '-crf': '0',
+      '-preset': 'slow',
+      '-maxrate': '20000k',
+      '-bufsize': '45000k',
+      '-threads': '3',
+    })) {
+      expect(runner.args.filter((a) => a === key)).toHaveLength(1)
+      expect(runner.args[runner.args.indexOf(key) + 1]).toBe(value)
+    }
+  })
+  it('removes partial files on encoder failure', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bench-fail-'))
+    vi.spyOn(MediaProbe.prototype, 'getVideoInfo').mockResolvedValue(source)
+    vi.spyOn(BenchmarkEncoder.prototype, 'transcodeVideo').mockImplementation(async (p) => {
+      await writeFile(p.outputFile, 'partial')
+      throw new Error('encode failed')
+    })
+    try {
+      await expect(
+        benchmark(['--input', 'input.mov', '--output', join(dir, 'target.mp4')]),
+      ).rejects.toThrow('encode failed')
+      expect(await readdir(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+  it('publishes the finished file once and refuses existing destinations', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'benchmark-'))
+    const file = join(dir, 'target.mp4')
+    const argv = ['--input', 'source', '--output', file, '--json']
+    const print = vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(BenchmarkEncoder.prototype, 'transcodeVideo').mockImplementation(async (p) => {
+      await writeFile(p.outputFile, 'proxy')
+    })
+    const probe = vi.spyOn(MediaProbe.prototype, 'getVideoInfo')
+    probe.mockResolvedValue(source)
+    try {
+      await benchmark(argv)
+      expect(JSON.parse(print.mock.calls[0][0])).toMatchObject({ outputBytes: 5 })
+      await writeFile(file, 'keep')
+      await expect(benchmark(argv)).rejects.toThrow()
+      expect(await readFile(file, 'utf8')).toBe('keep')
+      expect(await readdir(dir)).toEqual(['target.mp4'])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

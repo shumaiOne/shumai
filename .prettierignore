@@ -12,3 +12,4 @@ docs/changelog.mdx
 packages/webui/public
 **/*.min.*
 
+transcode-benchmark/
