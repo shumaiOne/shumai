@@ -46,6 +46,22 @@ uv run benchmark analyze --reference master.mov --output encoded.mp4
 
 Analysis requires exactly one non-cover video stream in each file. Use short clips with matching content and frame timing. Remux the desired stream first for multivideo inputs. The cache stores decoded, resolution-matched references keyed by source hash, dimensions and normalization version, checking the FFmpeg version before reuse. A 600-frame UHD reference takes about 14 GiB and the temporary proxy another 14 GiB. You can remove cache/ between runs. Keep videos/ for repeatability and results/ for comparisons. All three are Git ignored.
 
+## Try production profiles
+
+Both `run` and `transcode` accept `--quality compact|balanced|high` and `--speed faster|balanced|slower`. Each defaults to `balanced`. These choices use the worker’s encoder profiles. They do not change which cases are selected. VideoToolbox uses automatic speed, and uncalibrated hardware keeps its encoder defaults.
+
+```sh
+uv run benchmark run --group quick --run-dir results/balanced
+uv run benchmark run --group quick --quality high --speed slower --run-dir results/high
+uv run benchmark compare --baseline results/balanced --current results/high
+uv run benchmark transcode --video nocturne_dark_wall_sdr --quality compact --speed faster --run-dir results/compact
+uv run benchmark run --resume --run-dir results/compact
+```
+
+The runner saves both choices in `config/production.json` inside the run directory. Resume and analysis reuse them for every case. Start a new run to change them. HTML, CSV and JSON show the requested quality and speed alongside the actual encoder.
+
+`--profile` filters by a CSV profile ID. Rows with explicit CRF, preset, maxrate or buffer settings use those raw parameters when both production flags are omitted. Passing either flag rejects the entire selection if it contains a raw profile, including `wall_quality` in the full group. Use `--case wall` for the production HDR case.
+
 ## Local encoder
 
 From the repository root, run the Bun entry point or use the corresponding installed shumai-transcode binary. Diagnostics go to stderr. The machine-readable result goes to stdout. Choose a new MP4 path with an existing parent directory.

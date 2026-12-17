@@ -67,6 +67,8 @@ def report(folder, baseline=None):
             **{k: v for k, v in enc.items() if k not in ("ffmpegArgs", "input")},
             **read(path),
         }
+        if profile := row.pop("profile", None):
+            row.update(quality=profile["quality"], speed=profile["speed"])
         source = sources.get(
             dest.name,
             "External file" if dest.name == "standalone" else row["sha256"][:12],
