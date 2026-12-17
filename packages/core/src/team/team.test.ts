@@ -13,6 +13,15 @@ describe('TeamService', () => {
     await expect(
       teamService.updateSettings(team.id, 'transcode.threads', 'invalid'),
     ).rejects.toMatchObject({ status: 400 })
+    for (const profile of [
+      { quality: 'high' },
+      { speed: 'slow', quality: 'high' },
+      { quality: 'ultra', speed: 'balanced' },
+    ]) {
+      await expect(
+        teamService.updateSettings(team.id, 'transcode.profile', profile),
+      ).rejects.toMatchObject({ status: 400 })
+    }
     const after = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
     expect(after.settings).toEqual(team.settings)
   })
@@ -426,6 +435,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        profile: { quality: 'balanced', speed: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -466,6 +476,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        profile: { quality: 'balanced', speed: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -496,6 +507,10 @@ describe('TeamService', () => {
     await teamService.updateSettings(team.id, 'transcode.videoStrategy', 'multi')
     await teamService.updateSettings(team.id, 'transcode.videoResolutions', ['720p', '1080p'])
     await teamService.updateSettings(team.id, 'transcode.hardwareAcceleration', 'auto')
+    await teamService.updateSettings(team.id, 'transcode.profile', {
+      quality: 'compact',
+      speed: 'slower',
+    })
     await teamService.updateSettings(team.id, 'transcode.videoProxyMode', 'h264_hevc')
     await teamService.updateSettings(team.id, 'transcode.threads', 4)
     await teamService.updateSettings(team.id, 'transcode.hlsEnabled', true)
@@ -516,6 +531,7 @@ describe('TeamService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
+        profile: { quality: 'compact', speed: 'slower' },
         videoProxyMode: 'h264_hevc',
         threads: 4,
         hlsEnabled: true,

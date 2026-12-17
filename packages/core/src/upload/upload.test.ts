@@ -252,6 +252,7 @@ describe('UploadService', () => {
       transcode: {
         videoStrategy: 'best_match',
         hardwareAcceleration: 'off',
+        profile: { quality: 'balanced', speed: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         sprite: true,
@@ -270,6 +271,7 @@ describe('UploadService', () => {
             videoStrategy: 'multi',
             videoResolutions: ['720p', '1080p'],
             hardwareAcceleration: 'auto',
+            profile: { quality: 'high', speed: 'faster' },
             videoProxyMode: 'hevc',
             threads: 12,
           },
@@ -309,6 +311,7 @@ describe('UploadService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
+        profile: { quality: 'high', speed: 'faster' },
         videoProxyMode: 'hevc',
         threads: 12,
         sprite: true,

@@ -1,3 +1,4 @@
+import { measureHlsBandwidth } from './hls-bandwidth'
 import { runFfmpeg as executeFfmpeg } from '@shumai/ffmpeg'
 import { encodeOptions, logEncode, reusableHls } from './encoding'
 import { AssetStatus, prisma, WorkflowTaskType, WorkflowTaskStatus } from '@shumai/db'
@@ -5,7 +6,6 @@ import { s3Service } from '@shumai/core/src/s3/s3'
 import {
   transcodeService,
   buildHlsMasterPlaylist,
-  calculateEffectiveBitrateBps,
   type HdrType,
 } from '@shumai/core/src/transcode/transcode'
 import { metadataService } from '@shumai/core/src/metadata/metadata'
@@ -355,6 +355,7 @@ export interface VideoActivityParams {
   videoSpec: PrismaJson.VideoTranscode
   duration: number
   originalFps: number
+  profile?: PrismaJson.TaskSpec['profile']
   hardwareAcceleration?: PrismaJson.HardwareAcceleration
   sourceVideoBitrate?: number
   threads?: number
@@ -370,6 +371,14 @@ export interface VideoActivityParams {
   audioStreamIndex?: number
 }
 
+// Same-profile retries can reuse objects without another job replacing them.
+function profileDirectory({
+  profile,
+  hardwareAcceleration,
+}: VideoActivityParams | HlsActivityParams) {
+  return profile ? `p1-${profile.quality}-${profile.speed}-${hardwareAcceleration ?? 'off'}` : ''
+}
+
 async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.VideoTranscode> {
   const bucket = process.env.S3_BUCKET || 'shumai'
   const stem = stemFromKey(params.assetKey)
@@ -377,7 +386,11 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
   const isHevc = params.videoSpec.codec === 'hevc'
   const rangeSuffix = params.videoSpec.hdr ? '-hdr' : ''
   const suffix = `${res}${rangeSuffix}${isHevc ? '-hevc' : ''}`
-  const key = path.posix.join(path.posix.dirname(params.assetKey), `${stem}-${suffix}.mp4`)
+  const key = path.posix.join(
+    path.posix.dirname(params.assetKey),
+    profileDirectory(params),
+    `${stem}-${suffix}.mp4`,
+  )
   const tmpDir = path.dirname(params.filePath)
   const outputFile = path.join(tmpDir, `${stem}-${suffix}.mp4`)
 
@@ -422,6 +435,7 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
       height: params.videoSpec.height,
       frameRate: targetFps || undefined,
       disableAudio,
+      profile: params.profile,
       hardwareAcceleration: params.hardwareAcceleration,
       sourceVideoBitrate: params.sourceVideoBitrate,
       threads: params.threads,
@@ -505,6 +519,7 @@ export interface HlsActivityParams {
   originalHeight: number
   duration: number
   originalFps: number
+  profile?: PrismaJson.TaskSpec['profile']
   hardwareAcceleration?: 'off' | 'auto'
   sourceVideoBitrate?: number
   threads?: number
@@ -526,9 +541,10 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
   const bucket = process.env.S3_BUCKET || 'shumai'
   const assetDir = path.posix.dirname(params.assetKey)
   const isHevc = params.codec === 'hevc'
+  const folder = path.posix.join(profileDirectory(params), 'hls')
   const hlsDirKey = isHevc
-    ? path.posix.join(assetDir, 'hls', 'hevc')
-    : path.posix.join(assetDir, 'hls')
+    ? path.posix.join(assetDir, folder, 'hevc')
+    : path.posix.join(assetDir, folder)
   const masterKey = path.posix.join(hlsDirKey, 'master.m3u8')
 
   const signal = getActivityCancellationSignal(params.taskId)
@@ -564,12 +580,7 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
         params.originalWidth,
         params.originalHeight,
       )
-      const targetBps = calculateEffectiveBitrateBps(
-        height,
-        width,
-        params.sourceVideoBitrate,
-        params.originalFps,
-      )
+
       const ladderDir = path.join(hlsTmpDir, ladder)
       const hasAudio = params.audioStreamIndex !== undefined
       const isHdr = Boolean(params.sourceIsHdr && !params.toneMapToSdr)
@@ -580,6 +591,7 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
         width,
         height,
         frameRate: params.originalFps,
+        profile: params.profile,
         hardwareAcceleration: params.hardwareAcceleration,
         sourceVideoBitrate: params.sourceVideoBitrate,
         threads: params.threads,
@@ -599,11 +611,13 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
       })
 
       signal?.throwIfAborted()
+      const { bitrate, peakBitrate } = measureHlsBandwidth(ladderDir)
       const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'init.mp4'))
       renditionSpecs.push({
         resolution: ladder,
         ...encoded,
-        bitrateBps: targetBps,
+        bitrateBps: bitrate,
+        peakBitrate,
         isHdr,
         videoRange: params.videoRange,
         hasAudio,
@@ -612,7 +626,8 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
       mediaResolutions.push({
         resolution: ladder,
         ...encoded,
-        bitrate: targetBps,
+        bitrate,
+        peakBitrate,
         hdr: isHdr,
         codec: params.codec,
         videoRange: params.videoRange,
