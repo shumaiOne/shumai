@@ -20,6 +20,7 @@ import {
   isArchiveStorageEnabled,
 } from '@shumai/core/src/s3/archive-storage'
 import {
+  DEFAULT_PROXY_PROFILE,
   ServiceCreateTeamRequest,
   ServiceGetUserTeamsRequest,
   ServiceJoinTeamRequest,
@@ -349,6 +350,7 @@ export class TeamService {
         settings.transcode.hlsResolutions = ['480p', '720p', '1080p']
       }
     }
+    settings.transcode.profile ??= { ...DEFAULT_PROXY_PROFILE }
     settings.transcode.videoProxyMode ??= 'h264'
 
     if (!settings.appearance) {
@@ -436,6 +438,9 @@ export class TeamService {
           break
         case 'transcode.videoResolutions':
           transcode().videoResolutions = update.value
+          break
+        case 'transcode.profile':
+          transcode().profile = update.value
           break
         case 'transcode.videoProxyMode':
           transcode().videoProxyMode = update.value

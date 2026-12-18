@@ -94,6 +94,12 @@ export const HardwareAcceleration = {
 } as const
 export type HardwareAcceleration = (typeof HardwareAcceleration)[keyof typeof HardwareAcceleration]
 
+export const proxyProfileSchema = z.strictObject({
+  quality: z.enum(['compact', 'balanced', 'high']),
+})
+export type ProxyProfile = z.infer<typeof proxyProfileSchema>
+export const DEFAULT_PROXY_PROFILE: ProxyProfile = { quality: 'balanced' }
+
 export const videoProxyModeSchema = z.enum(['h264', 'h264_hevc', 'hevc'])
 export type VideoProxyMode = z.infer<typeof videoProxyModeSchema>
 
@@ -146,6 +152,10 @@ export const updateTeamSettingsRequestSchema = z.union([
   z.object({
     key: z.literal('transcode.hardwareAcceleration'),
     value: z.nativeEnum(HardwareAcceleration),
+  }),
+  z.object({
+    key: z.literal('transcode.profile'),
+    value: proxyProfileSchema,
   }),
   z.object({
     key: z.literal('transcode.videoProxyMode'),
@@ -253,6 +263,7 @@ export interface TeamSettingsResponse {
     videoStrategy?: VideoTranscodeStrategy
     videoResolutions?: VideoResolutionLadder[]
     hardwareAcceleration?: HardwareAcceleration
+    profile?: ProxyProfile
     videoProxyMode?: VideoProxyMode
     threads?: number
     hlsEnabled?: boolean

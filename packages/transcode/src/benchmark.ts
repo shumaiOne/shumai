@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { link, mkdtemp, rm, stat } from 'node:fs/promises'
 import { resolve, dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { proxyProfileSchema } from '@shumai/dtos'
 import { VideoTranscoder, type MediaMetadata } from '@shumai/ffmpeg'
 import { calculateEffectiveBitrateBps } from '@shumai/core/src/transcode/bitrate'
 import { getHdrProxyRange, getVideoProxyCodecs } from '@shumai/core/src/transcode/video-proxy'
@@ -12,18 +13,6 @@ import {
 } from './workflows/transcode-utils'
 
 const string = { type: 'string' } as const
-const presets = [
-  'ultrafast',
-  'superfast',
-  'veryfast',
-  'faster',
-  'fast',
-  'medium',
-  'slow',
-  'slower',
-  'veryslow',
-  'placebo',
-]
 function integer(value: string | undefined, name: string, max: number) {
   if (value === undefined) return
   if (!/^\d+$/.test(value) || Number(value) > max) throw new Error(`Invalid ${name} (0–${max})`)
@@ -45,8 +34,11 @@ export function parseBenchmark(args: string[]) {
       resolution: string,
       'hardware-acceleration': string,
       threads: string,
+      encoder: string,
+      quality: string,
+      'rate-scale': string,
+      detail: string,
       crf: string,
-      preset: string,
       maxrate: string,
       bufsize: string,
       json: { type: 'boolean' },
@@ -61,9 +53,25 @@ export function parseBenchmark(args: string[]) {
     throw new Error('Expected off or auto')
   if (v.resolution !== undefined && !VIDEO_LADDER_ORDER.some((r) => r === v.resolution))
     throw new Error('Unsupported resolution')
-  if (v.preset !== undefined && !presets.includes(v.preset)) throw new Error('Unsupported preset')
-  if (hardwareAcceleration === 'auto' && [v.preset, v.crf, v.bufsize].some((x) => x !== undefined))
-    throw new Error('Preset, CRF and buffer overrides require software encoding')
+  const detail = v.detail
+  if (detail !== undefined && detail !== 'grain' && detail !== 'dark')
+    throw new Error('Expected grain or dark detail tuning')
+  if (hardwareAcceleration === 'auto' && [detail, v.crf, v.bufsize].some((x) => x !== undefined))
+    throw new Error('Detail, CRF and buffer overrides require software encoding')
+  const software = codec === 'h264' ? 'libx264' : 'libx265'
+  const vt = codec + '_videotoolbox'
+  if (v.encoder && v.encoder !== (hardwareAcceleration === 'auto' ? vt : software))
+    throw new Error('Encoder must match codec and acceleration mode')
+  const profile =
+    v.quality === undefined ? undefined : proxyProfileSchema.parse({ quality: v.quality })
+  if (
+    profile &&
+    [detail, v.crf, v.bufsize, v.maxrate, v['rate-scale']].some((x) => x !== undefined)
+  )
+    throw new Error('Production profiles cannot be mixed with tuning overrides')
+  const rateScale = Number(v['rate-scale'] ?? 1)
+  if (!(rateScale > 0 && rateScale <= 4) || (v.maxrate && v['rate-scale'] !== undefined))
+    throw new Error('Use either a rate scale in (0, 4] or an absolute maxrate')
   const maxrate = rate(v.maxrate)
   if (maxrate && Number.parseInt(maxrate, 10) < 50) throw new Error('Minimum maxrate is 50k')
   return {
@@ -73,10 +81,15 @@ export function parseBenchmark(args: string[]) {
     hardwareAcceleration,
     resolution: v.resolution,
     threads: integer(v.threads, 'threads', 1024) ?? 0,
-    crf: integer(v.crf, 'CRF', 51),
-    preset: v.preset,
+    profile,
+    encoder: v.encoder,
     maxrate,
-    bufsize: rate(v.bufsize),
+    tuning: {
+      detail,
+      rateScale,
+      crf: integer(v.crf, 'CRF', 51),
+      bufsize: rate(v.bufsize),
+    },
     json: v.json,
   } as const
 }
@@ -96,6 +109,8 @@ export function proxyOptions(source: MediaMetadata, settings: Settings) {
     codec,
     hardwareAcceleration,
     threads,
+    profile: settings.profile,
+    tuning: settings.profile ? undefined : settings.tuning,
     width,
     height,
     toneMapToSdr,
@@ -114,9 +129,10 @@ export function proxyOptions(source: MediaMetadata, settings: Settings) {
   }
 }
 
-// Only the local command may alter the final software encoder options.
 export class BenchmarkEncoder extends VideoTranscoder {
   args: string[] = []
+  attemptSeconds = 0
+  attempts = 0
   constructor(private readonly settings: Settings) {
     super(
       { info: console.error, warn: console.error, debug: () => {} },
@@ -125,30 +141,25 @@ export class BenchmarkEncoder extends VideoTranscoder {
         : calculateEffectiveBitrateBps,
     )
   }
-  protected override executeEncode(
+  protected override async executeEncode(
     args: string[],
     options: Parameters<VideoTranscoder['executeEncode']>[1],
   ) {
-    const { preset, crf, bufsize } = this.settings
-    for (const [flag, value] of [
-      ['-preset', preset],
-      ['-crf', crf],
-      ['-bufsize', bufsize],
-    ] as const) {
-      if (value === undefined) continue
-      const i = args.indexOf(flag)
-      if (i < 0) throw new Error('Unsupported override ' + flag)
-      args[i + 1] = String(value)
-    }
+    const actual = args[args.indexOf('-c:v') + 1]
+    if (this.settings.encoder && actual !== this.settings.encoder)
+      throw new Error('Expected ' + this.settings.encoder + ', got ' + actual)
     this.args = args
-    return super.executeEncode(args, options)
+    this.attempts++
+    const start = performance.now()
+    await super.executeEncode(args, options)
+    this.attemptSeconds = (performance.now() - start) / 1000
   }
 }
 
 export async function benchmark(args: string[]) {
   if (args.includes('--help')) {
     console.log(
-      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--threads N] [--crf 0..51] [--preset NAME] [--maxrate 12000k] [--bufsize 24000k] [--json]',
+      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--threads N] [--crf 0..51] [--maxrate 12000k] [--bufsize 24000k] [--json]',
     )
     return
   }
@@ -181,6 +192,11 @@ export async function benchmark(args: string[]) {
       frames: media.totalFrames,
       durationSeconds: media.duration,
       encodingSeconds,
+      attempts: worker.attempts,
+      attemptSeconds: worker.attemptSeconds,
+      attemptFps: media.totalFrames / worker.attemptSeconds,
+      profile: settings.profile,
+      budgetBps: Number.parseInt(value('-maxrate') ?? value('-b:v') ?? '', 10) * 1000 || undefined,
       encodingFps: media.totalFrames / encodingSeconds,
       outputBytes: (await stat(outputFile)).size,
       actualBitrate: media.videoBitRate ?? media.bitRate,

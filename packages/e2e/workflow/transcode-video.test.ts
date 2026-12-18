@@ -712,6 +712,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
           projectId: project.id,
           transcode: {
             videoStrategy: 'best_match',
+            profile: { quality: 'compact' },
             hlsEnabled: true,
             hlsResolutions: ['480p'],
           },
@@ -733,7 +734,7 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     const mediaInfo = updatedAsset?.media as PrismaJson.MediaInfo
     expect(mediaInfo.isHls).toBe(true)
     assert.isDefined(mediaInfo.hls)
-    expect(mediaInfo.hls?.key).toBe('projects/e2e/hls/master.m3u8')
+    expect(mediaInfo.hls?.key).toBe('projects/e2e/p1-compact-off/hls/master.m3u8')
     expect(mediaInfo.hls?.resolutions).toBeDefined()
     expect(mediaInfo.hls?.resolutions?.length).toBeGreaterThan(0)
     expect(mediaInfo.hls?.resolutions?.[0]?.resolution).toBe('480p')
@@ -741,16 +742,22 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     // Verify master playlist in S3
     const masterObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
-      'projects/e2e/hls/master.m3u8',
+      'projects/e2e/p1-compact-off/hls/master.m3u8',
     )
     const masterPlaylist = masterObj.buffer.toString('utf-8')
     expect(masterPlaylist).toContain('#EXTM3U')
+    const rendition = mediaInfo.hls.resolutions[0]
+    expect(rendition.peakBitrate).toBeGreaterThan(0)
+    expect(rendition.bitrate).toBeGreaterThan(0)
+    expect(masterPlaylist).toContain(
+      `BANDWIDTH=${rendition.peakBitrate},AVERAGE-BANDWIDTH=${rendition.bitrate},`,
+    )
     expect(masterPlaylist).toContain('480p/index.m3u8')
 
     // Verify variant playlist in S3
     const variantObj = await s3Service.getObject(
       'shumai-e2e-test-bucket-transcode',
-      'projects/e2e/hls/480p/index.m3u8',
+      'projects/e2e/p1-compact-off/hls/480p/index.m3u8',
     )
     expect(variantObj.buffer.toString('utf-8')).toContain('#EXTM3U')
 

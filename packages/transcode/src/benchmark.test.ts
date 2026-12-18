@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
-import { MediaProbe, VideoTranscoder, type MediaMetadata } from '@shumai/ffmpeg'
+import {
+  H264_ENCODER_CONFIGS,
+  MediaProbe,
+  VideoTranscoder,
+  type MediaMetadata,
+} from '@shumai/ffmpeg'
 import { calculateEffectiveBitrateBps } from '@shumai/core/src/transcode/bitrate'
 import { benchmark, BenchmarkEncoder, parseBenchmark, proxyOptions } from './benchmark'
 
@@ -35,8 +40,20 @@ describe('local benchmark', () => {
   })
   it.each([
     ['--crf', '52'],
+    ['--speed', 'faster'],
+    ['--quality', 'high', '--crf', '20'],
+    ['--rate-scale', '0'],
+    ['--rate-scale', '4.1'],
+    ['--rate-scale', 'NaN'],
+    ['--detail', 'unknown'],
+    ['--detail', 'grain', '--quality', 'high'],
+    ['--detail', 'dark', '--hardware-acceleration', 'auto'],
+    ['--rate-scale', '0.5', '--maxrate', '5000k'],
+    ['--encoder', 'libx265'],
+    ['--prio-speed', '1'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_videotoolbox', '--realtime', '1'],
     ['--threads', '-1'],
-    ['--preset', 'invalid'],
+    ['--preset', 'slow'],
     ['--resolution', '900p'],
     ['--maxrate', '0k'],
     ['--maxrate', '10k'],
@@ -82,8 +99,6 @@ describe('local benchmark', () => {
       ...args,
       '--crf',
       '0',
-      '--preset',
-      'slow',
       '--maxrate',
       '20000k',
       '--bufsize',
@@ -96,7 +111,7 @@ describe('local benchmark', () => {
     await runner.transcodeVideo(proxyOptions(source, flags))
     for (const [key, value] of Object.entries({
       '-crf': '0',
-      '-preset': 'slow',
+      '-preset': 'fast',
       '-maxrate': '20000k',
       '-bufsize': '45000k',
       '-threads': '3',
@@ -104,6 +119,66 @@ describe('local benchmark', () => {
       expect(runner.args.filter((a) => a === key)).toHaveLength(1)
       expect(runner.args[runner.args.indexOf(key) + 1]).toBe(value)
     }
+  })
+  it.each([
+    { codec: 'h264', detail: 'dark', expected: '-aq-mode 3' },
+    { codec: 'hevc', detail: 'dark', expected: '-x265-params aq-mode=3:cll=0' },
+    { codec: 'h264', detail: 'grain', expected: '-tune grain' },
+    { codec: 'hevc', detail: 'grain', expected: '-tune grain' },
+  ])(
+    'tests $codec $detail above the original rate ceiling',
+    async ({ codec, detail, expected }) => {
+      const settings = parseBenchmark([
+        ...args,
+        '--codec',
+        codec,
+        '--rate-scale',
+        '4',
+        '--detail',
+        detail,
+      ])
+      const runner = new BenchmarkEncoder(settings)
+      vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+      await runner.transcodeVideo(proxyOptions(source, settings))
+      expect(runner.args.join(' ')).toContain(expected)
+      expect(runner.args.join(' ')).toContain('-maxrate 48000k -bufsize 96000k')
+      if (codec === 'hevc')
+        expect(runner.args.filter((arg) => arg === '-x265-params')).toHaveLength(1)
+    },
+  )
+  it('replays a selected production profile', async () => {
+    const settings = parseBenchmark([...args, '--quality', 'compact'])
+    const runner = new BenchmarkEncoder(settings)
+    vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    await runner.transcodeVideo(proxyOptions(source, settings))
+    expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 7200k')
+  })
+  it('pins hardware and rejects silent software fallback', async () => {
+    const settings = parseBenchmark([
+      ...args,
+      '--hardware-acceleration',
+      'auto',
+      '--encoder',
+      'h264_videotoolbox',
+      '--rate-scale',
+      '0.5',
+    ])
+    const runner = new BenchmarkEncoder(settings)
+    const select = vi
+      .spyOn(runner, 'selectH264Encoder')
+      .mockResolvedValue(H264_ENCODER_CONFIGS.h264_videotoolbox)
+    const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    const options = proxyOptions(source, settings)
+    await runner.transcodeVideo(options)
+    expect(runner.args.join(' ')).toContain('-b:v 6000k')
+    expect(runner.args).not.toContain('-prio_speed')
+    expect(runner.args).not.toContain('-realtime')
+    expect(runner.attempts).toBe(1)
+    select.mockResolvedValue(H264_ENCODER_CONFIGS.libx264)
+    await expect(runner.transcodeVideo(options)).rejects.toThrow(
+      'Expected h264_videotoolbox, got libx264',
+    )
+    expect(execute).toHaveBeenCalledOnce()
   })
   it('removes partial files on encoder failure', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bench-fail-'))
@@ -117,6 +192,31 @@ describe('local benchmark', () => {
         benchmark(['--input', 'input.mov', '--output', join(dir, 'target.mp4')]),
       ).rejects.toThrow('encode failed')
       expect(await readdir(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+  it('reports the actual budget for an absolute override', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bench-rate-'))
+    vi.spyOn(MediaProbe.prototype, 'getVideoInfo').mockResolvedValue(source)
+    vi.spyOn(processRunner, 'runVideoEncode').mockImplementation(async (args) => {
+      await writeFile(args[args.length - 1], 'encoded')
+    })
+    const print = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      await benchmark([
+        '--input',
+        'input.mov',
+        '--output',
+        join(dir, 'target.mp4'),
+        '--json',
+        '--maxrate',
+        '5000k',
+      ])
+      expect(JSON.parse(print.mock.calls[0][0])).toMatchObject({
+        budgetBps: 5000000,
+        preset: 'fast',
+      })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

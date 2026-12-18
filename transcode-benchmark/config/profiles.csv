@@ -1,6 +1,6 @@
-id,codec,resolution,hardware_acceleration,threads,crf,preset,maxrate,bufsize
-default,h264,,off,,,,,
-main10,hevc,,off,,,,,
-quality,hevc,,off,,18,medium,60000k,
-auto_h264,h264,,auto,,,,,
-auto_hevc,hevc,,auto,,,,,
+id,codec,resolution,hardware_acceleration,threads,crf,maxrate,bufsize
+default,h264,,off,,,,
+main10,hevc,,off,,,,
+quality,hevc,,off,,18,60000k,
+auto_h264,h264,,auto,,,,
+auto_hevc,hevc,,auto,,,,

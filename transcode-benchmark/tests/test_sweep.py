@@ -1,0 +1,75 @@
+import unittest
+
+from benchmark.frontier import summarize
+from benchmark.sweep import expand
+
+
+class SweepTests(unittest.TestCase):
+    def test_interleave_pinned_trials(self):
+        grid = {
+            "video": ["a"],
+            "encoder": ["libx265", "hevc_videotoolbox"],
+            "rate_scale": [0.5, 0.5],
+        }
+        rows = list(
+            expand(
+                {"grids": [grid, grid], "repeat": 2},
+                {"a": {"id": "a", "tags": "sdr|grain"}},
+            )
+        )
+        self.assertEqual(
+            [p["hardware_acceleration"] for _, _, p in rows],
+            ["off", "auto", "auto", "off"],
+        )
+        self.assertEqual(len({c["id"] for c, _, _ in rows}), 4)
+        self.assertTrue(
+            all(c["grain"] == "true" and p["codec"] == "hevc" for c, _, p in rows)
+        )
+
+    def test_invalid_axes(self):
+        for grid in [{"input": ["unsafe"]}, {"video": ["a"], "encoder": []}]:
+            with self.assertRaises(ValueError):
+                list(expand({"grids": [grid]}, {}))
+
+    def test_speed_overrides_are_not_sweep_axes(self):
+        for key in ("speed", "preset", "prio_speed", "realtime"):
+            grid = {"video": ["a"], "encoder": ["libx264"], key: ["faster"]}
+            with self.assertRaisesRegex(ValueError, "Invalid grid fields"):
+                list(expand({"grids": [grid]}, {"a": {"id": "a", "tags": ""}}))
+
+    def test_matched_frontier(self):
+        row = {
+            "source": "a",
+            "encoder": "libx264",
+            "width": 720,
+            "height": 480,
+            "transfer": "sdr",
+            "candidate": "base",
+            "options": "default",
+            "attemptFps": 100,
+            "outputBytes": 100,
+            "actualBitrate": 1000,
+            "vmaf": 80,
+            "vmaf_p5": 77,
+            "cambi_full_reference": 1,
+            "cambi_full_reference_p95": 2,
+        }
+        groups = summarize(
+            [
+                row,
+                dict(row, attemptFps=110),
+                dict(row, candidate="slow", attemptFps=90),
+                dict(row, candidate="efficient", attemptFps=90, outputBytes=80),
+                dict(row, candidate="bands", cambi_full_reference_p95=1, attemptFps=80),
+                dict(row, encoder="libx265"),
+                dict(row, transfer="smpte2084", vmaf=None),
+            ]
+        )
+        self.assertEqual(len(groups), 3)
+        self.assertEqual(
+            [r["status"] for r in groups[0]],
+            ["frontier", "dominated", "frontier", "frontier"],
+        )
+        self.assertEqual(groups[0][0]["attemptFps"], 105)
+        self.assertEqual(groups[-1][0]["status"], "unscored")
+        self.assertFalse(groups[0][0]["useGrain"])

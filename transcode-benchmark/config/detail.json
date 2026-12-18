@@ -1,0 +1,12 @@
+{
+  "grids": [
+    {"video":["wall_hd","mixed"],"encoder":["libx264","libx265"]},
+    {"video":["wall_hd","mixed"],"encoder":["libx264"],"crf":[22],"rate_scale":[1.15]},
+    {"video":["wall_hd","mixed"],"encoder":["libx265"],"crf":[24],"rate_scale":[1.15]},
+    {"video":["wall_hd","mixed"],"encoder":["libx264"],"crf":[23],"detail":["grain","dark"],"rate_scale":[1.15]},
+    {"video":["wall_hd","mixed"],"encoder":["libx265"],"crf":[25],"detail":["grain","dark"],"rate_scale":[1.15]},
+    {"video":["wall_hd","mixed"],"encoder":["libx264","libx265"],"crf":[18,20],"rate_scale":[2,3]},
+    {"video":["wall_hd","mixed"],"encoder":["libx264","libx265"],"crf":[20],"rate_scale":[2],"detail":["grain","dark"]},
+    {"video":["wall_hd"],"encoder":["libx264","libx265"],"crf":[16],"rate_scale":[4]}
+  ]
+}

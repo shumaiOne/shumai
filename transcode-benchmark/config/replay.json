@@ -1,0 +1,6 @@
+{
+  "grids": [
+    {"video":["drivingpov","mixed"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"]},
+    {"video":["drivingpov","mixed"],"encoder":["libx264","libx265","h264_videotoolbox","hevc_videotoolbox"],"quality":["compact","balanced","high"]}
+  ]
+}

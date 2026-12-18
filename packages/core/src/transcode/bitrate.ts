@@ -23,8 +23,9 @@ export function calculateEffectiveBitrateBps(
   targetWidth?: number,
   sourceVideoBitrate?: number,
   targetFps?: number | string,
+  rateScale = 1,
 ): number {
-  let configuredMaxBps = getDefaultBitrateBps(targetHeight, targetWidth)
+  let configuredMaxBps = Math.round(getDefaultBitrateBps(targetHeight, targetWidth) * rateScale)
 
   // If frame rate is downsampled (e.g. 180p preview with < 24 fps), scale the bitrate ceiling proportionally
   if (targetFps) {

@@ -293,6 +293,7 @@ describe('VideoTranscoder', () => {
       outputFile,
       width: 1088,
       height: 1920,
+      profile: { quality: 'compact' },
       hardwareAcceleration: 'auto',
     })
 
@@ -302,6 +303,7 @@ describe('VideoTranscoder', () => {
 
     expect(firstCallArgs).toContain('h264_vaapi')
     expect(secondCallArgs).toContain('libx264')
+    expect(secondCallArgs.join(' ')).toContain('-preset fast -crf 26')
     expect(secondCallArgs).toContain('-pix_fmt')
     expect(secondCallArgs).toContain('yuv420p')
 
@@ -341,6 +343,7 @@ describe('VideoTranscoder', () => {
       outputFile,
       width: 1088,
       height: 1920,
+      profile: { quality: 'compact' },
       hardwareAcceleration: 'auto',
     })
 

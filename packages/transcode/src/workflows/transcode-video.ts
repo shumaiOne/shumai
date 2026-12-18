@@ -140,6 +140,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         filePath,
         duration: metadata.duration,
         originalFps: metadata.frameRate,
+        profile: spec.profile,
         hardwareAcceleration: spec.hardwareAcceleration,
         sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
         threads: spec.threads,
@@ -181,6 +182,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           }
           const videoTranscode = await transcodeVideoActivity({
             ...sourceOptions,
+            profile: isPreview ? undefined : spec.profile,
             videoSpec,
             toneMapToSdr,
           })

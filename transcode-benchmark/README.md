@@ -46,6 +46,22 @@ uv run benchmark analyze --reference master.mov --output encoded.mp4
 
 Analysis requires exactly one non-cover video stream in each file. Use short clips with matching content and frame timing. Remux the desired stream first for multivideo inputs. The cache stores decoded, resolution-matched references keyed by source hash, dimensions and normalization version, checking the FFmpeg version before reuse. A 600-frame UHD reference takes about 14 GiB and the temporary proxy another 14 GiB. You can remove cache/ between runs. Keep videos/ for repeatability and results/ for comparisons. All three are Git ignored.
 
+## Try production profiles
+
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. Other hardware keeps its encoder defaults.
+
+```sh
+uv run benchmark run --group quick --run-dir results/balanced
+uv run benchmark run --group quick --quality high --run-dir results/high
+uv run benchmark compare --baseline results/balanced --current results/high
+uv run benchmark transcode --video nocturne_dark_wall_sdr --quality compact --run-dir results/compact
+uv run benchmark run --resume --run-dir results/compact
+```
+
+The runner saves the quality in `config/production.json` inside the run directory. Resume and analysis reuse the saved choice. Start a new run to change quality. HTML, CSV and JSON show the requested quality alongside the actual encoder.
+
+`--profile` filters by a CSV profile ID. Rows with explicit CRF, maxrate or buffer settings use those raw parameters when `--quality` is omitted. Passing `--quality` rejects the entire selection if it contains a raw profile, including `wall_quality` in the full group. Use `--case wall` for the production HDR case.
+
 ## Local encoder
 
 From the repository root, run the Bun entry point or use the corresponding installed shumai-transcode binary. Diagnostics go to stderr. The machine-readable result goes to stdout. Choose a new MP4 path with an existing parent directory.
@@ -53,10 +69,10 @@ From the repository root, run the Bun entry point or use the corresponding insta
 ```sh
 bun apps/transcode/src/index.ts benchmark --input source.mov --output default.mp4 --json
 bun apps/transcode/src/index.ts benchmark --input source.mov --output trial.mp4 \
-  --codec hevc --resolution 2160p --crf 18 --preset medium --maxrate 60000k --json
+  --codec hevc --resolution 2160p --crf 18 --maxrate 60000k --json
 ```
 
-The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget (--maxrate, minimum 50k) uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51), preset and --bufsize require software mode. Run benchmark --help for the complete syntax.
+The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget (--maxrate, minimum 50k) uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51) and --bufsize require software mode. Run benchmark --help for the complete syntax.
 
 ## Extend the CSV manifests
 
@@ -96,3 +112,42 @@ uv run ruff format --check benchmark tests
 ```
 
 These tests and benchmark runs are manual. The repository's existing Vitest suite also covers the Bun command's argument parsing and encoder behavior with a mocked FFmpeg process.
+
+## Calibrate browser proxies
+
+Use the local MP4 runner to compare encoders independently. The following plans use the prepared standard fixtures. Run them sequentially on an idle machine with Apple VideoToolbox access, or edit the encoder lists for software-only testing.
+
+```sh
+uv run python -m benchmark.sweep config/screen.json results/screen
+uv run python -m benchmark.sweep config/validate.json results/validate
+uv run python -m benchmark.sweep config/uhd.json results/uhd
+uv run python -m benchmark.frontier results/screen
+```
+
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox and hevc_videotoolbox. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+
+Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
+
+Open frontier.html for trade-offs and report.html for individual frames. The frontier compares matched sources, encoder, dimensions, transfer, frame timing, model and grain window within the sweep. It uses median bytes, successful-attempt FPS, mean and P5 VMAF, mean and P95 full-reference CAMBI, and distance from unit strength, fine strength and signed gain when all candidates have at least 10% grain coverage. This coverage cutoff is exploratory. Signed gain measures projection onto the source. It can penalize perceptually similar replacement grain. Inspect crops before deciding. Missing VMAF or CAMBI leaves a trial unscored. Use an HDR model for HDR VMAF and a separate matched reference for tone-mapped SDR. End-to-end FPS includes hardware probes and retries. Timing ranges on short clips are sensitive to startup cost and system load.
+
+Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. Check grain and outliers separately. Check the playback bandwidth of High independently.
+
+Use the quality axis to replay the production resolver. For example, run `uv run python -m benchmark.sweep config/replay.json results/replay`. Named profiles cannot be mixed with tuning overrides. See [calibration results](CALIBRATION.md) for the selection rationale.
+
+### Compare storage and grain
+
+Prepare two seconds from the same Nocturne shot at 24 fps. The HD version crops the right half at native resolution. The UHD version keeps the entire frame. Both use 10-bit 4:2:0 and sample the same wall. Allow about 1.5 GB for these inputs.
+
+```sh
+uv run benchmark prepare --video nocturne_dark_wall_sdr
+for res in hd uhd; do
+  filter="trim=start_frame=255:end_frame=375,setpts=PTS-STARTPTS,fps=24"
+  if [ "$res" = hd ]; then filter="$filter,crop=1920:1080:1920:0"; fi
+  ffmpeg -nostdin -v error -n -i videos/netflix/nocturne_dark_wall_sdr.mov \
+    -vf "$filter,format=yuv420p10le" -strict -1 videos/netflix/wall-$res.y4m || exit 1
+done
+uv run python -m benchmark.sweep config/detail-production.json results/storage --encode-only
+uv run python -m benchmark.sweep config/replay.json results/replay
+```
+
+Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave quality off the reference grid and omit all tuning overrides (an explicit rate_scale of 1 also works). The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.

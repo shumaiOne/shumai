@@ -1,0 +1,6 @@
+{
+  "grids": [
+    {"video":["wall_hd","wall_uhd"],"encoder":["h264_videotoolbox","hevc_videotoolbox"],"rate_scale":[1,1.15,2,3,4]},
+    {"video":["drivingpov","mixed","coarse"],"encoder":["h264_videotoolbox","hevc_videotoolbox"],"rate_scale":[1,1.15,2,3]}
+  ]
+}

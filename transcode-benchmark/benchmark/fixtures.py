@@ -81,7 +81,6 @@ def load(config=ROOT / "config"):
             "hardware_acceleration",
             "threads",
             "crf",
-            "preset",
             "maxrate",
             "bufsize",
         }:
@@ -93,7 +92,7 @@ def load(config=ROOT / "config"):
         ):
             raise ValueError(p)
         if p["hardware_acceleration"] == "auto" and any(
-            p[k] for k in ("preset", "crf", "bufsize")
+            p[k] for k in ("crf", "bufsize")
         ):
             raise ValueError(p)
         for k in ("maxrate", "bufsize"):
@@ -104,19 +103,6 @@ def load(config=ROOT / "config"):
         for k, maximum in [("threads", 1024), ("crf", 51)]:
             if p[k] and (not p[k].isdecimal() or int(p[k]) > maximum):
                 raise ValueError(p)
-        if p["preset"] and p["preset"] not in [
-            "ultrafast",
-            "superfast",
-            "veryfast",
-            "faster",
-            "fast",
-            "medium",
-            "slow",
-            "slower",
-            "veryslow",
-            "placebo",
-        ]:
-            raise ValueError(p)
     for c in cases.values():
         if (
             c["group"] not in ("quick", "standard", "full")

@@ -77,7 +77,10 @@ vi.mock('@shumai/core/src/transcode/transcode', async (importOriginal) => {
         fs.mkdirSync(params.outputDir, { recursive: true })
         fs.writeFileSync(path.join(params.outputDir, 'init.mp4'), 'fake-init')
         fs.writeFileSync(path.join(params.outputDir, 'segment_000.m4s'), 'fake-segment')
-        fs.writeFileSync(path.join(params.outputDir, 'index.m3u8'), 'fake-index')
+        fs.writeFileSync(
+          path.join(params.outputDir, 'index.m3u8'),
+          '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nsegment_000.m4s\n#EXT-X-ENDLIST',
+        )
       }),
     },
   }
@@ -353,6 +356,7 @@ describe('Watermark Activities', () => {
       expect(media.videoTranscodes?.[0].key).toContain('watermark-')
       expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
         expect.objectContaining({
+          profile: { quality: 'balanced' },
           hardwareAcceleration: 'off',
           sourceVideoBitrate: 1000,
         }),
@@ -368,6 +372,7 @@ describe('Watermark Activities', () => {
           settings: {
             transcode: {
               videoStrategy: 'best_match',
+              profile: { quality: 'high' },
               hardwareAcceleration: 'auto',
               threads: 6,
             },
@@ -413,6 +418,7 @@ describe('Watermark Activities', () => {
       expect(media.metadata?.bitRate).toBe(2000000)
       expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
         expect.objectContaining({
+          profile: { quality: 'high' },
           hardwareAcceleration: 'auto',
           sourceVideoBitrate: 1800000,
           disableAudio: true,
@@ -616,9 +622,14 @@ describe('Watermark Activities', () => {
       expect(media.hls).toBeDefined()
       expect(media.hls?.key).toContain(`hls-watermark-${config.id}/master.m3u8`)
       expect(media.hls?.resolutions).toHaveLength(1)
-      expect(media.hls?.resolutions?.[0]?.resolution).toBe('1080p')
+      expect(media.hls?.resolutions?.[0]).toMatchObject({
+        resolution: '1080p',
+        bitrate: 24,
+        peakBitrate: 24,
+      })
       expect(transcodeService.transcodeHlsRendition).toHaveBeenCalledWith(
         expect.objectContaining({
+          profile: { quality: 'balanced' },
           width: 1920,
           height: 1080,
         }),

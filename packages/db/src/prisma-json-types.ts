@@ -68,6 +68,7 @@ declare global {
       videoStrategy: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
       hardwareAcceleration?: HardwareAcceleration
+      profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number
       hlsEnabled?: boolean
@@ -150,6 +151,7 @@ declare global {
       codecString?: string
       videoRange?: import('@shumai/dtos').VideoProxyRange
       bitrate?: number
+      peakBitrate?: number
       masteringDisplay?: boolean
     }
 
@@ -426,6 +428,7 @@ declare global {
       videoStrategy?: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
       hardwareAcceleration?: HardwareAcceleration
+      profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number
       thumbnail?: boolean

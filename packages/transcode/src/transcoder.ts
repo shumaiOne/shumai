@@ -43,6 +43,11 @@ export class VideoTranscoder {
     return this
   }
 
+  setProfile(profile: NonNullable<PrismaJson.TaskSpec['profile']>): this {
+    this.spec.profile = profile
+    return this
+  }
+
   setVideoProxyMode(mode: NonNullable<PrismaJson.TaskSpec['videoProxyMode']>): this {
     this.spec.videoProxyMode = mode
     return this
