@@ -8,6 +8,7 @@ export interface ShareLinkInfo {
   expireAt?: string
   isDisabled: boolean
   allowDownload: boolean
+  latestVersionOnly: boolean
   hasPassword: boolean
   password?: string | null
   defaultSortOrder?: string
@@ -52,6 +53,7 @@ export const createShareLinkRequestSchema = z.object({
   password: z.string().optional(),
   isDisabled: z.boolean().optional(),
   allowDownload: z.boolean().optional(),
+  latestVersionOnly: z.boolean().optional(),
   defaultSortOrder: z.string().optional(),
   viewMode: z.string().optional(),
 })
@@ -64,6 +66,7 @@ export const updateShareLinkRequestSchema = z.object({
   password: z.string().optional().nullable(),
   isDisabled: z.boolean().optional(),
   allowDownload: z.boolean().optional(),
+  latestVersionOnly: z.boolean().optional(),
   defaultSortOrder: z.string().optional().nullable(),
   viewMode: z.string().optional().nullable(),
   fieldVisibility: z.record(z.string(), z.boolean()).optional().nullable(),

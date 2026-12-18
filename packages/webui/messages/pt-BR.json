@@ -195,6 +195,8 @@
   "expiration_date": "Data de expiração",
   "allow_download": "Permitir download",
   "allow_download_description": "Os visitantes podem baixar arquivos deste link de compartilhamento",
+  "latest_version_only": "Apenas a versão mais recente",
+  "latest_version_only_description": "Os visitantes só podem ver a versão mais recente de cada arquivo.",
   "appearance": "Aparência",
   "grid": "Grade",
   "list": "Lista",

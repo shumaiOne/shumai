@@ -298,6 +298,7 @@ export const ShareLinkScalarFieldEnum = {
   password: 'password',
   isDisabled: 'isDisabled',
   allowDownload: 'allowDownload',
+  latestVersionOnly: 'latestVersionOnly',
   defaultSortOrder: 'defaultSortOrder',
   viewMode: 'viewMode',
   fieldVisibility: 'fieldVisibility',

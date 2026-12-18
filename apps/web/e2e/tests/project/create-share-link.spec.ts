@@ -34,6 +34,11 @@ test('owner creates a share link from a file context menu, edits it in the quick
   await allowDownloadRow.getByRole('switch').click()
   await expect(page.getByText('Settings updated')).toBeVisible()
 
+  const latestOnly = dialog.getByRole('switch', { name: 'Latest version only' })
+  await expect(latestOnly).not.toBeChecked()
+  await latestOnly.click()
+  await expect(latestOnly).toBeChecked()
+
   // Navigate to full settings via Advanced settings
   await dialog.getByRole('button', { name: 'Advanced settings' }).click()
   await expect(page).toHaveURL(/\/projects\/[^/]+\/shares\/[^/]+/)
@@ -46,6 +51,7 @@ test('owner creates a share link from a file context menu, edits it in the quick
   expect(share).not.toBeNull()
   expect(share?.name).toBe('Client Review Cut')
   expect(share?.allowDownload).toBe(false)
+  expect(share?.latestVersionOnly).toBe(true)
 
   const symlink = await prisma.asset.findFirst({
     where: { parentId: share?.rootFolderId, targetId: fileId },

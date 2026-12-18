@@ -204,6 +204,8 @@
   "expiration_date": "过期日期",
   "allow_download": "允许下载",
   "allow_download_description": "访客可以从该分享链接下载文件",
+  "latest_version_only": "仅分享最新版本",
+  "latest_version_only_description": "访客只能查看每个文件的最新版本。",
   "appearance": "外观",
   "grid": "网格",
   "list": "列表",

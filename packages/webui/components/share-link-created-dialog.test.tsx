@@ -47,6 +47,7 @@ const sampleShare: ShareLinkInfo = {
   name: 'hero-cut.mp4',
   isDisabled: false,
   allowDownload: true,
+  latestVersionOnly: false,
   hasPassword: false,
   password: null,
   rootFolderId: 'folder-share-1',
@@ -92,7 +93,7 @@ describe('ShareLinkCreatedDialog', () => {
     cleanup()
   })
 
-  it('renders share name, URL, all 4 expanded security controls, and footer buttons', () => {
+  it('renders share name, URL, all expanded security controls, and footer buttons', () => {
     const queryClient = createQueryClient()
     render(
       <QueryClientProvider client={queryClient}>
@@ -111,7 +112,7 @@ describe('ShareLinkCreatedDialog', () => {
     const urlInput = screen.getByRole('textbox', { name: /share link/i }) as HTMLInputElement
     expect(urlInput.value).toBe(`${window.location.origin}/share/share-1`)
 
-    // All 4 security settings rendered directly without needing an accordion
+    // All security settings rendered directly without needing an accordion
     expect(screen.getByText('Password')).toBeDefined()
     expect(screen.getByText('Expiration Date')).toBeDefined()
     expect(screen.getByText('Allow download')).toBeDefined()
@@ -173,13 +174,21 @@ describe('ShareLinkCreatedDialog', () => {
     )
 
     const switches = screen.getAllByRole('switch')
-    // Switches order: Password (0), Expiration Date (1), Allow Download (2), Watermark (3)
+    // Switches order: Password (0), Expiration Date (1), Allow Download (2), Latest version only (3), Watermark (4)
     fireEvent.click(switches[2])
 
     await waitFor(() => {
       expect(mockPutShare).toHaveBeenCalledWith({
         param: { shareId: 'share-1' },
         json: { allowDownload: false },
+      })
+    })
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Latest version only' }))
+    await waitFor(() => {
+      expect(mockPutShare).toHaveBeenCalledWith({
+        param: { shareId: 'share-1' },
+        json: { latestVersionOnly: true },
       })
     })
 
