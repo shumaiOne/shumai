@@ -94,12 +94,11 @@ export const HardwareAcceleration = {
 } as const
 export type HardwareAcceleration = (typeof HardwareAcceleration)[keyof typeof HardwareAcceleration]
 
-export const proxyProfileSchema = z.object({
+export const proxyProfileSchema = z.strictObject({
   quality: z.enum(['compact', 'balanced', 'high']),
-  speed: z.enum(['faster', 'balanced', 'slower']),
 })
 export type ProxyProfile = z.infer<typeof proxyProfileSchema>
-export const DEFAULT_PROXY_PROFILE: ProxyProfile = { quality: 'balanced', speed: 'balanced' }
+export const DEFAULT_PROXY_PROFILE: ProxyProfile = { quality: 'balanced' }
 
 export const videoProxyModeSchema = z.enum(['h264', 'h264_hevc', 'hevc'])
 export type VideoProxyMode = z.infer<typeof videoProxyModeSchema>

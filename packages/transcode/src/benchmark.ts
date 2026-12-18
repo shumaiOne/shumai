@@ -13,18 +13,6 @@ import {
 } from './workflows/transcode-utils'
 
 const string = { type: 'string' } as const
-const presets = [
-  'ultrafast',
-  'superfast',
-  'veryfast',
-  'faster',
-  'fast',
-  'medium',
-  'slow',
-  'slower',
-  'veryslow',
-  'placebo',
-]
 function integer(value: string | undefined, name: string, max: number) {
   if (value === undefined) return
   if (!/^\d+$/.test(value) || Number(value) > max) throw new Error(`Invalid ${name} (0–${max})`)
@@ -48,13 +36,9 @@ export function parseBenchmark(args: string[]) {
       threads: string,
       encoder: string,
       quality: string,
-      speed: string,
       'rate-scale': string,
-      'prio-speed': string,
-      realtime: string,
       detail: string,
       crf: string,
-      preset: string,
       maxrate: string,
       bufsize: string,
       json: { type: 'boolean' },
@@ -69,41 +53,20 @@ export function parseBenchmark(args: string[]) {
     throw new Error('Expected off or auto')
   if (v.resolution !== undefined && !VIDEO_LADDER_ORDER.some((r) => r === v.resolution))
     throw new Error('Unsupported resolution')
-  if (v.preset !== undefined && !presets.includes(v.preset)) throw new Error('Unsupported preset')
   const detail = v.detail
   if (detail !== undefined && detail !== 'grain' && detail !== 'dark')
     throw new Error('Expected grain or dark detail tuning')
-  if (
-    hardwareAcceleration === 'auto' &&
-    [detail, v.preset, v.crf, v.bufsize].some((x) => x !== undefined)
-  )
-    throw new Error('Detail, preset, CRF and buffer overrides require software encoding')
+  if (hardwareAcceleration === 'auto' && [detail, v.crf, v.bufsize].some((x) => x !== undefined))
+    throw new Error('Detail, CRF and buffer overrides require software encoding')
   const software = codec === 'h264' ? 'libx264' : 'libx265'
   const vt = codec + '_videotoolbox'
   if (v.encoder && v.encoder !== (hardwareAcceleration === 'auto' ? vt : software))
     throw new Error('Encoder must match codec and acceleration mode')
-  function hint(value?: string) {
-    if (value === undefined) return
-    if (v.encoder !== vt || !['0', '1'].includes(value))
-      throw new Error('VideoToolbox hints require a pinned encoder and 0 or 1')
-    return value === '1'
-  }
   const profile =
-    v.quality !== undefined || v.speed !== undefined
-      ? proxyProfileSchema.parse({ quality: v.quality ?? 'balanced', speed: v.speed ?? 'balanced' })
-      : undefined
+    v.quality === undefined ? undefined : proxyProfileSchema.parse({ quality: v.quality })
   if (
     profile &&
-    [
-      detail,
-      v.crf,
-      v.preset,
-      v.bufsize,
-      v.maxrate,
-      v['rate-scale'],
-      v['prio-speed'],
-      v.realtime,
-    ].some((x) => x !== undefined)
+    [detail, v.crf, v.bufsize, v.maxrate, v['rate-scale']].some((x) => x !== undefined)
   )
     throw new Error('Production profiles cannot be mixed with tuning overrides')
   const rateScale = Number(v['rate-scale'] ?? 1)
@@ -125,10 +88,7 @@ export function parseBenchmark(args: string[]) {
       detail,
       rateScale,
       crf: integer(v.crf, 'CRF', 51),
-      preset: v.preset,
       bufsize: rate(v.bufsize),
-      prioritizeSpeed: hint(v['prio-speed']),
-      realtime: hint(v.realtime),
     },
     json: v.json,
   } as const
@@ -199,7 +159,7 @@ export class BenchmarkEncoder extends VideoTranscoder {
 export async function benchmark(args: string[]) {
   if (args.includes('--help')) {
     console.log(
-      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--speed faster|balanced|slower] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--prio-speed 0|1] [--realtime 0|1] [--threads N] [--crf 0..51] [--preset NAME] [--maxrate 12000k] [--bufsize 24000k] [--json]',
+      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--threads N] [--crf 0..51] [--maxrate 12000k] [--bufsize 24000k] [--json]',
     )
     return
   }

@@ -37,18 +37,18 @@ class ProductionProfileTests(unittest.TestCase):
         return err.getvalue()
 
     def test_defaults_and_single_flags(self):
-        for quality, speed, flags in [
-            ("balanced", "balanced", []),
-            ("compact", "balanced", ["--quality", "compact"]),
-            ("balanced", "faster", ["--speed", "faster"]),
+        for quality, flags in [
+            ("balanced", []),
+            ("compact", ["--quality", "compact"]),
         ]:
             with self.subTest(flags=flags):
-                folder = self.root / (quality + speed)
+                folder = self.root / quality
                 self.invoke(folder, "run", "--video", "nocturne_dark_wall_sdr", *flags)
                 profiles = [call.args[4] for call in self.process.call_args_list]
                 self.assertEqual(len(profiles), 4)
                 for p in profiles:
-                    self.assertEqual((p["quality"], p["speed"]), (quality, speed))
+                    self.assertEqual(p["quality"], quality)
+                    self.assertNotIn("speed", p)
                 self.process.reset_mock()
 
     def test_resume_and_analyze_use_original_settings_even_for_pending_cases(self):
@@ -60,14 +60,10 @@ class ProductionProfileTests(unittest.TestCase):
             "quick",
             "--quality",
             "high",
-            "--speed",
-            "slower",
         )
         original = [call.args[4] for call in self.process.call_args_list]
         self.assertEqual(len(original), 4)
-        self.assertEqual(
-            (original[0]["quality"], original[0]["speed"]), ("high", "slower")
-        )
+        self.assertEqual(original[0]["quality"], "high")
         for args in [
             ("run", "--resume"),
             ("transcode", "--resume", "--quality", "high"),
@@ -80,8 +76,16 @@ class ProductionProfileTests(unittest.TestCase):
             )
         self.process.reset_mock()
         self.assertIn(
-            "saved run", self.reject(folder, "run", "--resume", "--speed", "faster")
+            "saved run", self.reject(folder, "run", "--resume", "--quality", "compact")
         )
+        self.process.assert_not_called()
+
+    def test_rejects_removed_speed_flag(self):
+        for stage in ("run", "transcode"):
+            self.assertIn(
+                "unrecognized arguments",
+                self.reject(self.root / "trial", stage, "--speed", "faster"),
+            )
         self.process.assert_not_called()
 
     def test_raw_profiles_remain_explicit_experiments(self):
@@ -90,7 +94,7 @@ class ProductionProfileTests(unittest.TestCase):
             "wall_quality", self.reject(folder, "run", "--all", "--quality", "high")
         )
         self.assertFalse(folder.exists())
-        self.assertIn("only", self.reject(folder, "analyze", "--speed", "slower"))
+        self.assertIn("only", self.reject(folder, "analyze", "--quality", "high"))
         self.process.assert_not_called()
         self.invoke(folder, "transcode", "--case", "wall_quality")
         profile = self.process.call_args.args[4]
@@ -101,17 +105,16 @@ class ProductionProfileTests(unittest.TestCase):
     def test_report_labels_and_columns(self):
         write(self.root / "environment.json", {})
         case = self.root / "cases" / "example"
-        settings = {"quality": "high", "speed": "slower"}
+        settings = {"quality": "high"}
         write(
             case / "encoding.json", {"input": {"sha256": "same"}, "profile": settings}
         )
         write(case / "analysis.json", {})
         (case / "crop.png").write_bytes(b"preview")
         report(self.root)
-        self.assertIn(
-            "Quality high · Speed slower", (self.root / "report.html").read_text()
-        )
+        self.assertIn("Quality high", (self.root / "report.html").read_text())
         with (self.root / "summary.csv").open(newline="") as f:
             csv_row = next(csv.DictReader(f))
         for row in [csv_row, json.loads((self.root / "summary.json").read_text())[0]]:
-            self.assertEqual((row["quality"], row["speed"]), ("high", "slower"))
+            self.assertEqual(row["quality"], "high")
+            self.assertNotIn("speed", row)

@@ -536,7 +536,7 @@ describe('TeamSettingsPage Transcode Settings', () => {
     ).toEqual([
       'MP4 Transcoding',
       '10-bit video proxies',
-      'Proxy encoding',
+      'Proxy quality',
       'HLS Streaming',
       'Hardware Acceleration',
       'FFmpeg Threads',

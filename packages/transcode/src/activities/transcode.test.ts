@@ -821,17 +821,17 @@ describe('Transcode Activities', () => {
   it.each([
     { profile: undefined, key: 'files/source-720p.mp4' },
     {
-      profile: { quality: 'compact', speed: 'faster' } as const,
-      key: 'files/p1-compact-faster-off/source-720p.mp4',
+      profile: { quality: 'compact' } as const,
+      key: 'files/p1-compact-off/source-720p.mp4',
     },
     {
-      profile: { quality: 'high', speed: 'balanced' } as const,
-      key: 'files/p1-high-balanced-off/source-720p.mp4',
+      profile: { quality: 'high' } as const,
+      key: 'files/p1-high-off/source-720p.mp4',
     },
     {
-      profile: { quality: 'high', speed: 'slower' } as const,
+      profile: { quality: 'high' } as const,
       stem: 'a'.repeat(230),
-      key: 'files/p1-high-slower-off/' + 'a'.repeat(230) + '-720p.mp4',
+      key: 'files/p1-high-off/' + 'a'.repeat(230) + '-720p.mp4',
     },
   ])(
     'only reuses the requested H.264 profile at $key',
@@ -869,7 +869,7 @@ describe('Transcode Activities', () => {
       duration: 10,
       originalFps: 30,
       hardwareAcceleration: 'auto',
-      profile: { quality: 'high', speed: 'slower' },
+      profile: { quality: 'high' },
       sourceVideoBitrate: 600_000,
       threads: 8,
     })
@@ -878,7 +878,7 @@ describe('Transcode Activities', () => {
       expect.objectContaining({
         inputFile: '/tmp/v.mp4',
         hardwareAcceleration: 'auto',
-        profile: { quality: 'high', speed: 'slower' },
+        profile: { quality: 'high' },
         sourceVideoBitrate: 600_000,
         threads: 8,
       }),

@@ -356,7 +356,7 @@ describe('Watermark Activities', () => {
       expect(media.videoTranscodes?.[0].key).toContain('watermark-')
       expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
         expect.objectContaining({
-          profile: { quality: 'balanced', speed: 'balanced' },
+          profile: { quality: 'balanced' },
           hardwareAcceleration: 'off',
           sourceVideoBitrate: 1000,
         }),
@@ -372,7 +372,7 @@ describe('Watermark Activities', () => {
           settings: {
             transcode: {
               videoStrategy: 'best_match',
-              profile: { quality: 'high', speed: 'slower' },
+              profile: { quality: 'high' },
               hardwareAcceleration: 'auto',
               threads: 6,
             },
@@ -418,7 +418,7 @@ describe('Watermark Activities', () => {
       expect(media.metadata?.bitRate).toBe(2000000)
       expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
         expect.objectContaining({
-          profile: { quality: 'high', speed: 'slower' },
+          profile: { quality: 'high' },
           hardwareAcceleration: 'auto',
           sourceVideoBitrate: 1800000,
           disableAudio: true,
@@ -629,7 +629,7 @@ describe('Watermark Activities', () => {
       })
       expect(transcodeService.transcodeHlsRendition).toHaveBeenCalledWith(
         expect.objectContaining({
-          profile: { quality: 'balanced', speed: 'balanced' },
+          profile: { quality: 'balanced' },
           width: 1920,
           height: 1080,
         }),

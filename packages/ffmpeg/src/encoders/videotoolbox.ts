@@ -5,16 +5,6 @@ export function videoToolbox(codec: VideoProxyCodec): EncoderConfig {
   return {
     name: codec + '_videotoolbox',
     presetArgs: profile,
-    outputArgs: ({ params, kbps }) => [
-      ...profile,
-      ...(params.tuning?.prioritizeSpeed === undefined
-        ? []
-        : ['-prio_speed', params.tuning.prioritizeSpeed ? '1' : '0']),
-      ...(params.tuning?.realtime === undefined
-        ? []
-        : ['-realtime', params.tuning.realtime ? '1' : '0']),
-      '-b:v',
-      params.videoBitrate || kbps + 'k',
-    ],
+    outputArgs: ({ params, kbps }) => [...profile, '-b:v', params.videoBitrate || kbps + 'k'],
   }
 }

@@ -73,11 +73,11 @@ def select(args, config):
 
 def apply_settings(cases, settings, explicit):
     for case, video, profile in cases:
-        overrides = [k for k in ("crf", "preset", "maxrate", "bufsize") if profile[k]]
+        overrides = [k for k in ("crf", "maxrate", "bufsize") if profile[k]]
         if overrides and explicit:
             raise ValueError(
                 f"Case {case['id']} uses {', '.join(overrides)}. "
-                "Select cases without raw overrides when using --quality or --speed."
+                "Select cases without raw overrides when using --quality."
             )
         yield case, video, profile if overrides else {**profile, **settings}
 
@@ -165,20 +165,13 @@ def main():
         choices=["compact", "balanced", "high"],
         help="Production proxy quality for run or transcode (default: balanced)",
     )
-    parser.add_argument(
-        "--speed",
-        choices=["faster", "balanced", "slower"],
-        help="Production encoding speed for run or transcode (default: balanced)",
-    )
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     stage = args.stage
-    requested = {
-        k: v for k, v in (("quality", args.quality), ("speed", args.speed)) if v
-    }
+    requested = {"quality": args.quality} if args.quality else {}
     if requested and stage not in ("run", "transcode"):
-        parser.error("--quality and --speed apply only to run and transcode")
+        parser.error("--quality applies only to run and transcode")
     if stage == "setup":
         print(json.dumps(environment(), indent=2))
         for tool, flag, needed in [
@@ -266,13 +259,11 @@ def main():
     if folder:
         snapshot = folder / "config" / "production.json"
         if new:
-            settings = {"quality": "balanced", "speed": "balanced", **requested}
+            settings = {"quality": args.quality or "balanced"}
         else:
             settings = json.loads(snapshot.read_text()) if snapshot.exists() else {}
             if any(settings.get(k) != v for k, v in requested.items()):
-                parser.error(
-                    "Quality or speed differs from the saved run. Start a new run."
-                )
+                parser.error("Quality differs from the saved run. Start a new run.")
         try:
             cases = list(apply_settings(cases, settings, bool(requested)))
         except ValueError as exc:

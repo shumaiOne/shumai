@@ -376,7 +376,7 @@ function profileDirectory({
   profile,
   hardwareAcceleration,
 }: VideoActivityParams | HlsActivityParams) {
-  return profile ? `p1-${profile.quality}-${profile.speed}-${hardwareAcceleration ?? 'off'}` : ''
+  return profile ? `p1-${profile.quality}-${hardwareAcceleration ?? 'off'}` : ''
 }
 
 async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.VideoTranscode> {

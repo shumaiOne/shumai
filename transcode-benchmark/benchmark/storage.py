@@ -18,9 +18,6 @@ PROFILE_METADATA = {
 
 def tuning_options(profile):
     overrides = {k: v for k, v in profile.items() if k not in PROFILE_METADATA}
-    if "quality" in overrides or "speed" in overrides:
-        overrides.setdefault("quality", "balanced")
-        overrides.setdefault("speed", "balanced")
     if float(overrides.get("rate_scale", 1)) == 1:
         overrides.pop("rate_scale", None)
     return tuple(sorted(overrides.items()))

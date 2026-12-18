@@ -1,8 +1,5 @@
 {
   "grids": [
-    {"video":["coarse"], "encoder":["libx265"], "quality":["compact","balanced","high"], "speed":["balanced","slower"]},
-    {"video":["coarse"], "encoder":["libx265"], "crf":[28,29], "rate_scale":[0.6], "preset":["slow"]},
-    {"video":["coarse"], "encoder":["libx265"], "crf":[26,27], "rate_scale":[0.8], "preset":["slow"]},
-    {"video":["coarse"], "encoder":["libx265"], "crf":[23,24], "rate_scale":[1], "preset":["slow"]}
+    {"video":["coarse"], "encoder":["libx265"], "quality":["compact","balanced","high"]}
   ]
 }

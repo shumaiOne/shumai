@@ -13,11 +13,7 @@ describe('TeamService', () => {
     await expect(
       teamService.updateSettings(team.id, 'transcode.threads', 'invalid'),
     ).rejects.toMatchObject({ status: 400 })
-    for (const profile of [
-      { quality: 'high' },
-      { speed: 'slow', quality: 'high' },
-      { quality: 'ultra', speed: 'balanced' },
-    ]) {
+    for (const profile of [{}, { speed: 'faster', quality: 'high' }, { quality: 'ultra' }]) {
       await expect(
         teamService.updateSettings(team.id, 'transcode.profile', profile),
       ).rejects.toMatchObject({ status: 400 })
@@ -435,7 +431,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
-        profile: { quality: 'balanced', speed: 'balanced' },
+        profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -476,7 +472,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
-        profile: { quality: 'balanced', speed: 'balanced' },
+        profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -509,7 +505,6 @@ describe('TeamService', () => {
     await teamService.updateSettings(team.id, 'transcode.hardwareAcceleration', 'auto')
     await teamService.updateSettings(team.id, 'transcode.profile', {
       quality: 'compact',
-      speed: 'slower',
     })
     await teamService.updateSettings(team.id, 'transcode.videoProxyMode', 'h264_hevc')
     await teamService.updateSettings(team.id, 'transcode.threads', 4)
@@ -531,7 +526,7 @@ describe('TeamService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
-        profile: { quality: 'compact', speed: 'slower' },
+        profile: { quality: 'compact' },
         videoProxyMode: 'h264_hevc',
         threads: 4,
         hlsEnabled: true,

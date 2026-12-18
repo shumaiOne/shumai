@@ -1,6 +1,0 @@
-{
-  "grids": [
-    {"video":["light","mixed","coarse","moving","wall_hd"],"encoder":["libx265"],"preset":["veryfast","slow"],"crf":[16],"detail":["dark"],"rate_scale":[3]},
-    {"video":["light","mixed","coarse","moving","wall_hd"],"encoder":["libx265"],"preset":["slow"],"crf":[18],"detail":["dark"],"rate_scale":[3]}
-  ]
-}

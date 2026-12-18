@@ -345,7 +345,7 @@ th[aria-sort='descending'] button:after {
   <td>
     {% if loop.last %}<a class="case-name" href="#case-{{row.case}}">{{row.case}}</a>{% else %}Baseline{% endif %}
     <small>{{item.encoder|default('External file')}}{% if item.hardwareFallback %} · software fallback{% endif %}{% if baseline and not prev %} · unpaired{% endif %}</small>
-    {% if item.quality %}<small>Quality {{item.quality}} · Speed {{item.speed}}</small>{% endif %}
+    {% if item.quality %}<small>Quality {{item.quality}}</small>{% endif %}
   </td>
   {% for m in metrics %}
   {% set value=item.get(m.key) %}

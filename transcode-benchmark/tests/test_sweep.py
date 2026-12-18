@@ -31,6 +31,12 @@ class SweepTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(expand({"grids": [grid]}, {}))
 
+    def test_speed_overrides_are_not_sweep_axes(self):
+        for key in ("speed", "preset", "prio_speed", "realtime"):
+            grid = {"video": ["a"], "encoder": ["libx264"], key: ["faster"]}
+            with self.assertRaisesRegex(ValueError, "Invalid grid fields"):
+                list(expand({"grids": [grid]}, {"a": {"id": "a", "tags": ""}}))
+
     def test_matched_frontier(self):
         row = {
             "source": "a",

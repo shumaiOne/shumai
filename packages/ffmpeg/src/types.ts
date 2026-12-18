@@ -56,10 +56,7 @@ export interface EncoderTuning {
   detail?: 'grain' | 'dark'
   rateScale?: number
   crf?: number
-  preset?: string
   bufsize?: string
-  prioritizeSpeed?: boolean
-  realtime?: boolean
 }
 
 export interface VideoEncodingOptions {

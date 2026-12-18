@@ -31,15 +31,11 @@ def expand(plan, videos):
             "video",
             "encoder",
             "quality",
-            "speed",
             "resolution",
             "rate_scale",
             "crf",
             "detail",
-            "preset",
             "threads",
-            "prio_speed",
-            "realtime",
             "bufsize",
         }:
             raise ValueError("Invalid grid fields")

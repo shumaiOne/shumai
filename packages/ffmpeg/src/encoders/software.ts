@@ -11,7 +11,7 @@ export function software(codec: VideoProxyCodec): EncoderConfig {
   if (codec === 'h264') {
     const preset = (t?: EncoderTuning) => [
       '-preset',
-      t?.preset ?? 'fast',
+      'fast',
       '-crf',
       String(t?.crf ?? 23),
       '-bf',
@@ -27,19 +27,12 @@ export function software(codec: VideoProxyCodec): EncoderConfig {
       ],
     }
   }
-  const preset = (t?: EncoderTuning) => [
-    '-preset',
-    t?.preset ?? 'medium',
-    '-profile:v',
-    'main10',
-    '-forced-idr',
-    '1',
-  ]
+  const presetArgs = ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1']
   return {
     name: 'libx265',
-    presetArgs: preset(),
+    presetArgs,
     outputArgs: ({ limits, params }) => [
-      ...preset(params.tuning),
+      ...presetArgs,
       ...detailArgs(codec, params.tuning),
       '-crf',
       String(params.tuning?.crf ?? 25),

@@ -83,15 +83,15 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(row["sizeRatio"], "1.1")
             self.assertEqual(row["options"], "detail=grain")
 
-    def test_equivalent_production_defaults_share_a_single_comparison(self):
+    def test_repeated_quality_runs_share_a_single_comparison(self):
         rows = list(
             storage_rows(
                 [
                     sample("a", 100),
                     sample("a", 110, quality="balanced"),
-                    sample("a", 130, speed="balanced"),
+                    sample("a", 130, quality="balanced", id="repeat"),
                     sample("b", 150),
-                    sample("b", 150, quality="balanced", speed="balanced"),
+                    sample("b", 150, quality="balanced"),
                 ]
             )
         )

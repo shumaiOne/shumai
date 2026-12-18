@@ -68,7 +68,7 @@ def report(folder, baseline=None):
             **read(path),
         }
         if profile := row.pop("profile", None):
-            row.update(quality=profile["quality"], speed=profile["speed"])
+            row["quality"] = profile["quality"]
         source = sources.get(
             dest.name,
             "External file" if dest.name == "standalone" else row["sha256"][:12],

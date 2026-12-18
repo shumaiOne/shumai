@@ -296,7 +296,7 @@ describe('transcodeVideoWorkflow', () => {
         projectId: 'proj-1',
         transcode: {
           videoStrategy: 'best_match',
-          profile: { quality: 'compact', speed: 'slower' },
+          profile: { quality: 'compact' },
           hardwareAcceleration: 'auto',
           threads: 8,
         },
@@ -354,7 +354,7 @@ describe('transcodeVideoWorkflow', () => {
       expect.objectContaining({
         assetKey: 'video.mp4',
         filePath: '/tmp/video.mp4',
-        profile: { quality: 'compact', speed: 'slower' },
+        profile: { quality: 'compact' },
         hardwareAcceleration: 'auto',
         sourceVideoBitrate: 850000,
         threads: 8,

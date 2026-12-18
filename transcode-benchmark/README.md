@@ -48,19 +48,19 @@ Analysis requires exactly one non-cover video stream in each file. Use short cli
 
 ## Try production profiles
 
-Both `run` and `transcode` accept `--quality compact|balanced|high` and `--speed faster|balanced|slower`. Each defaults to `balanced`. These choices use the worker’s encoder profiles. They do not change which cases are selected. VideoToolbox uses automatic speed, and uncalibrated hardware keeps its encoder defaults.
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. Other hardware keeps its encoder defaults.
 
 ```sh
 uv run benchmark run --group quick --run-dir results/balanced
-uv run benchmark run --group quick --quality high --speed slower --run-dir results/high
+uv run benchmark run --group quick --quality high --run-dir results/high
 uv run benchmark compare --baseline results/balanced --current results/high
-uv run benchmark transcode --video nocturne_dark_wall_sdr --quality compact --speed faster --run-dir results/compact
+uv run benchmark transcode --video nocturne_dark_wall_sdr --quality compact --run-dir results/compact
 uv run benchmark run --resume --run-dir results/compact
 ```
 
-The runner saves both choices in `config/production.json` inside the run directory. Resume and analysis reuse them for every case. Start a new run to change them. HTML, CSV and JSON show the requested quality and speed alongside the actual encoder.
+The runner saves the quality in `config/production.json` inside the run directory. Resume and analysis reuse the saved choice. Start a new run to change quality. HTML, CSV and JSON show the requested quality alongside the actual encoder.
 
-`--profile` filters by a CSV profile ID. Rows with explicit CRF, preset, maxrate or buffer settings use those raw parameters when both production flags are omitted. Passing either flag rejects the entire selection if it contains a raw profile, including `wall_quality` in the full group. Use `--case wall` for the production HDR case.
+`--profile` filters by a CSV profile ID. Rows with explicit CRF, maxrate or buffer settings use those raw parameters when `--quality` is omitted. Passing `--quality` rejects the entire selection if it contains a raw profile, including `wall_quality` in the full group. Use `--case wall` for the production HDR case.
 
 ## Local encoder
 
@@ -69,10 +69,10 @@ From the repository root, run the Bun entry point or use the corresponding insta
 ```sh
 bun apps/transcode/src/index.ts benchmark --input source.mov --output default.mp4 --json
 bun apps/transcode/src/index.ts benchmark --input source.mov --output trial.mp4 \
-  --codec hevc --resolution 2160p --crf 18 --preset medium --maxrate 60000k --json
+  --codec hevc --resolution 2160p --crf 18 --maxrate 60000k --json
 ```
 
-The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget (--maxrate, minimum 50k) uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51), preset and --bufsize require software mode. Run benchmark --help for the complete syntax.
+The default is one H.264 best-match rendition with hardware off and automatic threads. Use --codec hevc on eligible 10-bit or higher sources. As in the worker, PQ/HLG sources are tone-mapped for H.264 and preserved for HEVC. An explicit incompatible HEVC request fails. Use --hardware-acceleration auto to probe production hardware support. Check the reported encoder and fallback before comparing. The rate budget (--maxrate, minimum 50k) uses positive integer kilobits with a k suffix and is mapped by each encoder. Some hardware uses it as target bitrate. Software defaults to twice that budget for the buffer. CRF (0–51) and --bufsize require software mode. Run benchmark --help for the complete syntax.
 
 ## Extend the CSV manifests
 
@@ -126,13 +126,13 @@ uv run python -m benchmark.frontier results/screen
 
 A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox and hevc_videotoolbox. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
-Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. For VideoToolbox, prio_speed and realtime accept 0 or 1. Software supports crf, preset, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
+Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 
 Open frontier.html for trade-offs and report.html for individual frames. The frontier compares matched sources, encoder, dimensions, transfer, frame timing, model and grain window within the sweep. It uses median bytes, successful-attempt FPS, mean and P5 VMAF, mean and P95 full-reference CAMBI, and distance from unit strength, fine strength and signed gain when all candidates have at least 10% grain coverage. This coverage cutoff is exploratory. Signed gain measures projection onto the source. It can penalize perceptually similar replacement grain. Inspect crops before deciding. Missing VMAF or CAMBI leaves a trial unscored. Use an HDR model for HDR VMAF and a separate matched reference for tone-mapped SDR. End-to-end FPS includes hardware probes and retries. Timing ranges on short clips are sensitive to startup cost and system load.
 
-Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. For a speed-only change, screen for no more than 2 mean and 3 P5 VMAF points lost, no more than 1 additional mean CAMBI point, and at most 10% more bytes than the same quality baseline. These are selection heuristics, not perceptual guarantees. Check grain and outliers separately. Check the playback bandwidth of High independently.
+Use the frontier to shortlist candidates. Check held-out clips and repeats before adopting a profile. Treat changes below 10% throughput or inside overlapping timing ranges as inconclusive. Check grain and outliers separately. Check the playback bandwidth of High independently.
 
-Use the quality and speed grid axes to replay the production resolver. Omitted axes default to Balanced when either is present. For example, run `uv run python -m benchmark.sweep config/replay.json results/replay`. Named profiles cannot be mixed with tuning overrides. See [calibration results](CALIBRATION.md) for the selection rationale.
+Use the quality axis to replay the production resolver. For example, run `uv run python -m benchmark.sweep config/replay.json results/replay`. Named profiles cannot be mixed with tuning overrides. See [calibration results](CALIBRATION.md) for the selection rationale.
 
 ### Compare storage and grain
 
@@ -147,7 +147,7 @@ for res in hd uhd; do
     -vf "$filter,format=yuv420p10le" -strict -1 videos/netflix/wall-$res.y4m || exit 1
 done
 uv run python -m benchmark.sweep config/detail-production.json results/storage --encode-only
-uv run python -m benchmark.sweep config/detail-speed.json results/speed
+uv run python -m benchmark.sweep config/replay.json results/replay
 ```
 
-Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave both quality and speed off the reference grid and omit all tuning overrides (an explicit rate_scale of 1 also works). The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.
+Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave quality off the reference grid and omit all tuning overrides (an explicit rate_scale of 1 also works). The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.
