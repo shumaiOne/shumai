@@ -43,6 +43,7 @@ export type ShareLinkMinAggregateOutputType = {
   password: string | null
   isDisabled: boolean | null
   allowDownload: boolean | null
+  latestVersionOnly: boolean | null
   defaultSortOrder: string | null
   viewMode: string | null
   views: number | null
@@ -63,6 +64,7 @@ export type ShareLinkMaxAggregateOutputType = {
   password: string | null
   isDisabled: boolean | null
   allowDownload: boolean | null
+  latestVersionOnly: boolean | null
   defaultSortOrder: string | null
   viewMode: string | null
   views: number | null
@@ -83,6 +85,7 @@ export type ShareLinkCountAggregateOutputType = {
   password: number
   isDisabled: number
   allowDownload: number
+  latestVersionOnly: number
   defaultSortOrder: number
   viewMode: number
   fieldVisibility: number
@@ -114,6 +117,7 @@ export type ShareLinkMinAggregateInputType = {
   password?: true
   isDisabled?: true
   allowDownload?: true
+  latestVersionOnly?: true
   defaultSortOrder?: true
   viewMode?: true
   views?: true
@@ -134,6 +138,7 @@ export type ShareLinkMaxAggregateInputType = {
   password?: true
   isDisabled?: true
   allowDownload?: true
+  latestVersionOnly?: true
   defaultSortOrder?: true
   viewMode?: true
   views?: true
@@ -154,6 +159,7 @@ export type ShareLinkCountAggregateInputType = {
   password?: true
   isDisabled?: true
   allowDownload?: true
+  latestVersionOnly?: true
   defaultSortOrder?: true
   viewMode?: true
   fieldVisibility?: true
@@ -262,6 +268,7 @@ export type ShareLinkGroupByOutputType = {
   password: string | null
   isDisabled: boolean
   allowDownload: boolean
+  latestVersionOnly: boolean
   defaultSortOrder: string | null
   viewMode: string | null
   fieldVisibility:PrismaJson.ShareLinkFieldVisibility | null
@@ -306,6 +313,7 @@ export type ShareLinkWhereInput = {
   password?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   isDisabled?: Prisma.BoolFilter<"ShareLink"> | boolean
   allowDownload?: Prisma.BoolFilter<"ShareLink"> | boolean
+  latestVersionOnly?: Prisma.BoolFilter<"ShareLink"> | boolean
   defaultSortOrder?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   viewMode?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   fieldVisibility?: Prisma.JsonNullableFilter<"ShareLink">
@@ -332,6 +340,7 @@ export type ShareLinkOrderByWithRelationInput = {
   password?: Prisma.SortOrderInput | Prisma.SortOrder
   isDisabled?: Prisma.SortOrder
   allowDownload?: Prisma.SortOrder
+  latestVersionOnly?: Prisma.SortOrder
   defaultSortOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   viewMode?: Prisma.SortOrderInput | Prisma.SortOrder
   fieldVisibility?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -362,6 +371,7 @@ export type ShareLinkWhereUniqueInput = Prisma.AtLeast<{
   password?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   isDisabled?: Prisma.BoolFilter<"ShareLink"> | boolean
   allowDownload?: Prisma.BoolFilter<"ShareLink"> | boolean
+  latestVersionOnly?: Prisma.BoolFilter<"ShareLink"> | boolean
   defaultSortOrder?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   viewMode?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   fieldVisibility?: Prisma.JsonNullableFilter<"ShareLink">
@@ -387,6 +397,7 @@ export type ShareLinkOrderByWithAggregationInput = {
   password?: Prisma.SortOrderInput | Prisma.SortOrder
   isDisabled?: Prisma.SortOrder
   allowDownload?: Prisma.SortOrder
+  latestVersionOnly?: Prisma.SortOrder
   defaultSortOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   viewMode?: Prisma.SortOrderInput | Prisma.SortOrder
   fieldVisibility?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -416,6 +427,7 @@ export type ShareLinkScalarWhereWithAggregatesInput = {
   password?: Prisma.StringNullableWithAggregatesFilter<"ShareLink"> | string | null
   isDisabled?: Prisma.BoolWithAggregatesFilter<"ShareLink"> | boolean
   allowDownload?: Prisma.BoolWithAggregatesFilter<"ShareLink"> | boolean
+  latestVersionOnly?: Prisma.BoolWithAggregatesFilter<"ShareLink"> | boolean
   defaultSortOrder?: Prisma.StringNullableWithAggregatesFilter<"ShareLink"> | string | null
   viewMode?: Prisma.StringNullableWithAggregatesFilter<"ShareLink"> | string | null
   fieldVisibility?: Prisma.JsonNullableWithAggregatesFilter<"ShareLink">
@@ -437,6 +449,7 @@ export type ShareLinkCreateInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -459,6 +472,7 @@ export type ShareLinkUncheckedCreateInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -481,6 +495,7 @@ export type ShareLinkUpdateInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -503,6 +518,7 @@ export type ShareLinkUncheckedUpdateInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -525,6 +541,7 @@ export type ShareLinkCreateManyInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -546,6 +563,7 @@ export type ShareLinkUpdateManyMutationInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -563,6 +581,7 @@ export type ShareLinkUncheckedUpdateManyInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -594,6 +613,7 @@ export type ShareLinkCountOrderByAggregateInput = {
   password?: Prisma.SortOrder
   isDisabled?: Prisma.SortOrder
   allowDownload?: Prisma.SortOrder
+  latestVersionOnly?: Prisma.SortOrder
   defaultSortOrder?: Prisma.SortOrder
   viewMode?: Prisma.SortOrder
   fieldVisibility?: Prisma.SortOrder
@@ -619,6 +639,7 @@ export type ShareLinkMaxOrderByAggregateInput = {
   password?: Prisma.SortOrder
   isDisabled?: Prisma.SortOrder
   allowDownload?: Prisma.SortOrder
+  latestVersionOnly?: Prisma.SortOrder
   defaultSortOrder?: Prisma.SortOrder
   viewMode?: Prisma.SortOrder
   views?: Prisma.SortOrder
@@ -639,6 +660,7 @@ export type ShareLinkMinOrderByAggregateInput = {
   password?: Prisma.SortOrder
   isDisabled?: Prisma.SortOrder
   allowDownload?: Prisma.SortOrder
+  latestVersionOnly?: Prisma.SortOrder
   defaultSortOrder?: Prisma.SortOrder
   viewMode?: Prisma.SortOrder
   views?: Prisma.SortOrder
@@ -857,6 +879,7 @@ export type ShareLinkCreateWithoutCreatorInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -878,6 +901,7 @@ export type ShareLinkUncheckedCreateWithoutCreatorInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -928,6 +952,7 @@ export type ShareLinkScalarWhereInput = {
   password?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   isDisabled?: Prisma.BoolFilter<"ShareLink"> | boolean
   allowDownload?: Prisma.BoolFilter<"ShareLink"> | boolean
+  latestVersionOnly?: Prisma.BoolFilter<"ShareLink"> | boolean
   defaultSortOrder?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   viewMode?: Prisma.StringNullableFilter<"ShareLink"> | string | null
   fieldVisibility?: Prisma.JsonNullableFilter<"ShareLink">
@@ -949,6 +974,7 @@ export type ShareLinkCreateWithoutProjectInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -970,6 +996,7 @@ export type ShareLinkUncheckedCreateWithoutProjectInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1017,6 +1044,7 @@ export type ShareLinkCreateWithoutActivitiesInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1038,6 +1066,7 @@ export type ShareLinkUncheckedCreateWithoutActivitiesInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1075,6 +1104,7 @@ export type ShareLinkUpdateWithoutActivitiesInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1096,6 +1126,7 @@ export type ShareLinkUncheckedUpdateWithoutActivitiesInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1117,6 +1148,7 @@ export type ShareLinkCreateWithoutWatermarkConfigInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1138,6 +1170,7 @@ export type ShareLinkUncheckedCreateWithoutWatermarkConfigInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1185,6 +1218,7 @@ export type ShareLinkCreateWithoutRootFolderInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1206,6 +1240,7 @@ export type ShareLinkUncheckedCreateWithoutRootFolderInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1243,6 +1278,7 @@ export type ShareLinkUpdateWithoutRootFolderInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1264,6 +1300,7 @@ export type ShareLinkUncheckedUpdateWithoutRootFolderInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1285,6 +1322,7 @@ export type ShareLinkCreateManyCreatorInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1305,6 +1343,7 @@ export type ShareLinkUpdateWithoutCreatorInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1326,6 +1365,7 @@ export type ShareLinkUncheckedUpdateWithoutCreatorInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1347,6 +1387,7 @@ export type ShareLinkUncheckedUpdateManyWithoutCreatorInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1367,6 +1408,7 @@ export type ShareLinkCreateManyProjectInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1387,6 +1429,7 @@ export type ShareLinkUpdateWithoutProjectInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1408,6 +1451,7 @@ export type ShareLinkUncheckedUpdateWithoutProjectInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1429,6 +1473,7 @@ export type ShareLinkUncheckedUpdateManyWithoutProjectInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1449,6 +1494,7 @@ export type ShareLinkCreateManyWatermarkConfigInput = {
   password?: string | null
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: string | null
   viewMode?: string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1469,6 +1515,7 @@ export type ShareLinkUpdateWithoutWatermarkConfigInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1490,6 +1537,7 @@ export type ShareLinkUncheckedUpdateWithoutWatermarkConfigInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1511,6 +1559,7 @@ export type ShareLinkUncheckedUpdateManyWithoutWatermarkConfigInput = {
   password?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isDisabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   allowDownload?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  latestVersionOnly?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultSortOrder?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   viewMode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   fieldVisibility?:PrismaJson.ShareLinkFieldVisibility | Prisma.NullableJsonNullValueInput
@@ -1562,6 +1611,7 @@ export type ShareLinkSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   password?: boolean
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: boolean
   viewMode?: boolean
   fieldVisibility?: boolean
@@ -1589,6 +1639,7 @@ export type ShareLinkSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   password?: boolean
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: boolean
   viewMode?: boolean
   fieldVisibility?: boolean
@@ -1614,6 +1665,7 @@ export type ShareLinkSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   password?: boolean
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: boolean
   viewMode?: boolean
   fieldVisibility?: boolean
@@ -1639,6 +1691,7 @@ export type ShareLinkSelectScalar = {
   password?: boolean
   isDisabled?: boolean
   allowDownload?: boolean
+  latestVersionOnly?: boolean
   defaultSortOrder?: boolean
   viewMode?: boolean
   fieldVisibility?: boolean
@@ -1653,7 +1706,7 @@ export type ShareLinkSelectScalar = {
   watermarkStatus?: boolean
 }
 
-export type ShareLinkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "expireAt" | "password" | "isDisabled" | "allowDownload" | "defaultSortOrder" | "viewMode" | "fieldVisibility" | "views" | "lastViewedAt" | "createdAt" | "updatedAt" | "projectId" | "rootFolderId" | "creatorId" | "watermarkConfigId" | "watermarkStatus", ExtArgs["result"]["shareLink"]>
+export type ShareLinkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "expireAt" | "password" | "isDisabled" | "allowDownload" | "latestVersionOnly" | "defaultSortOrder" | "viewMode" | "fieldVisibility" | "views" | "lastViewedAt" | "createdAt" | "updatedAt" | "projectId" | "rootFolderId" | "creatorId" | "watermarkConfigId" | "watermarkStatus", ExtArgs["result"]["shareLink"]>
 export type ShareLinkInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
   rootFolder?: boolean | Prisma.AssetDefaultArgs<ExtArgs>
@@ -1691,6 +1744,7 @@ export type $ShareLinkPayload<ExtArgs extends runtime.Types.Extensions.InternalA
     password: string | null
     isDisabled: boolean
     allowDownload: boolean
+    latestVersionOnly: boolean
     defaultSortOrder: string | null
     viewMode: string | null
     /**
@@ -2140,6 +2194,7 @@ export interface ShareLinkFieldRefs {
   readonly password: Prisma.FieldRef<"ShareLink", 'String'>
   readonly isDisabled: Prisma.FieldRef<"ShareLink", 'Boolean'>
   readonly allowDownload: Prisma.FieldRef<"ShareLink", 'Boolean'>
+  readonly latestVersionOnly: Prisma.FieldRef<"ShareLink", 'Boolean'>
   readonly defaultSortOrder: Prisma.FieldRef<"ShareLink", 'String'>
   readonly viewMode: Prisma.FieldRef<"ShareLink", 'String'>
   readonly fieldVisibility: Prisma.FieldRef<"ShareLink", 'Json'>

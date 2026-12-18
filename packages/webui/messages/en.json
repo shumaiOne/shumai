@@ -204,6 +204,8 @@
   "expiration_date": "Expiration Date",
   "allow_download": "Allow download",
   "allow_download_description": "Visitors can download files from this share link",
+  "latest_version_only": "Latest version only",
+  "latest_version_only_description": "Visitors can only view the latest version of each file.",
   "appearance": "Appearance",
   "grid": "Grid",
   "list": "List",

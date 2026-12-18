@@ -47,6 +47,7 @@ interface PublicShareInfo {
   isExpired: boolean
   hasPassword: boolean
   allowDownload: boolean
+  latestVersionOnly: boolean
   rootFolderId: string
   projectId: string
   viewMode?: string | null
@@ -58,7 +59,7 @@ export function PublicShareManager({
   initialFolderId,
   initialFileId,
   startTime,
-  versionId,
+  versionId: requestedVersionId,
   compare,
   compareLeftId,
   compareRightId,
@@ -66,7 +67,6 @@ export function PublicShareManager({
 }: PublicShareManagerProps) {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
-  const isCompareMode = !!compare && !!compareLeftId && !!compareRightId
   const [password, setPassword] = useState(() => {
     return localStorage.getItem(`share_pwd_${shareId}`) || ''
   })
@@ -104,6 +104,9 @@ export function PublicShareManager({
     retry: false,
   })
 
+  const latestVersionOnly = shareInfo?.latestVersionOnly === true
+  const versionId = latestVersionOnly ? undefined : requestedVersionId
+  const isCompareMode = !latestVersionOnly && !!compare && !!compareLeftId && !!compareRightId
   const currentFolderId = initialFolderId || shareInfo?.rootFolderId
   const viewingFileId = initialFileId || null
   // The stack asset is always fetched by the route file id; when a version is
@@ -201,7 +204,14 @@ export function PublicShareManager({
     isFetchingNextPage: isFetchingNextFilesPage,
     isLoading: isFilesLoading,
   } = useInfiniteQuery<AssetInfoPaginatedList>({
-    queryKey: ['public-share-children', shareId, currentFolderId, 'file', password],
+    queryKey: [
+      'public-share-children',
+      shareId,
+      currentFolderId,
+      'file',
+      password,
+      latestVersionOnly,
+    ],
     queryFn: async ({ pageParam }) => {
       const res = await client.api.shares[':shareId'].folders[':folderId'].children.$get(
         {
@@ -248,8 +258,14 @@ export function PublicShareManager({
     enabled: !!shareInfo,
   })
 
-  const { data: stackFileData, isLoading: isStackFileLoading } = useQuery({
-    queryKey: ['public-share-file', shareId, viewingFileId, password],
+  const { data: stackFile, isLoading: isStackFileLoading } = useQuery({
+    queryKey: [
+      'public-share-file',
+      shareId,
+      viewingFileId,
+      password,
+      ...(latestVersionOnly ? ['latest'] : []),
+    ],
     queryFn: async () => {
       const res = await client.api.shares[':shareId'].files[':fileId'].$get(
         {
@@ -288,6 +304,14 @@ export function PublicShareManager({
     enabled: !!versionId && !!shareInfo,
   })
 
+  const stackFileData = useMemo(
+    () =>
+      latestVersionOnly && stackFile?.versionStack
+        ? { ...stackFile, versionStack: null }
+        : stackFile,
+    [latestVersionOnly, stackFile],
+  )
+
   // The stack asset provides the version list; the active asset (version child
   // or the stack itself) is what we actually display.
   const viewingFileData = versionId ? versionFileData : stackFileData
@@ -310,10 +334,10 @@ export function PublicShareManager({
     () => foldersData?.pages.flatMap((page) => page.data ?? []) ?? [],
     [foldersData],
   )
-  const files = useMemo(
-    () => filesData?.pages.flatMap((page) => page.data ?? []) ?? [],
-    [filesData],
-  )
+  const files = useMemo(() => {
+    const items = filesData?.pages.flatMap((page) => page.data ?? []) ?? []
+    return latestVersionOnly ? items.map((item) => ({ ...item, versionStack: null })) : items
+  }, [filesData, latestVersionOnly])
 
   const totalFolders = foldersData?.pages[0]?.pageInfo?.total
   const totalFiles = filesData?.pages[0]?.pageInfo?.total

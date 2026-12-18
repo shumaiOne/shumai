@@ -155,7 +155,7 @@ export function ShareLinkCreatedDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md overflow-hidden">
+      <DialogContent className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto">
         <DialogHeader className="min-w-0">
           {isEditingName ? (
             <>

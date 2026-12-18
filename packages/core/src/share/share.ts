@@ -12,6 +12,7 @@ import {
 } from '@shumai/dtos'
 import { PaginatedData, paginateQuery } from '@shumai/core/src/pagination'
 import { getAvatarUrl } from '@shumai/core/src/user/avatar'
+import { hiddenVersionEntries } from '../asset/version-visibility'
 import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import {
   ShareLinkNotFoundError,
@@ -79,6 +80,7 @@ export class ShareService {
           password: req.password,
           isDisabled: req.isDisabled ?? false,
           allowDownload: req.allowDownload ?? true,
+          latestVersionOnly: req.latestVersionOnly,
           defaultSortOrder: req.defaultSortOrder,
           viewMode: req.viewMode,
           projectId: projectId,
@@ -107,6 +109,7 @@ export class ShareService {
         password: req.password,
         isDisabled: req.isDisabled,
         allowDownload: req.allowDownload,
+        latestVersionOnly: req.latestVersionOnly,
         defaultSortOrder: req.defaultSortOrder,
         viewMode: req.viewMode,
         fieldVisibility: (req.fieldVisibility as PrismaJson.ShareLinkFieldVisibility) ?? undefined,
@@ -239,6 +242,7 @@ export class ShareService {
     shareLinkId: string,
     assetId: string | undefined,
     providedPassword?: string,
+    access: 'read' | 'listChildren' = 'read',
   ): Promise<Prisma.ShareLinkGetPayload<true>> {
     const shareLink = await prisma.shareLink.findUnique({
       where: { id: shareLinkId },
@@ -262,11 +266,15 @@ export class ShareService {
 
     const targetId = assetId ?? shareLink.rootFolderId
 
+    const versionFilter = shareLink.latestVersionOnly
+      ? Prisma.sql`AND NOT EXISTS (${hiddenVersionEntries({ assetId: targetId, listChildren: access === 'listChildren' })})`
+      : Prisma.empty
+
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE 
       -- Trace ancestors in the real asset tree
       real_ancestors AS (
-        SELECT id, parent_id, type::text, target_id FROM assets WHERE id = ${targetId} AND is_deleted = false
+        SELECT id, parent_id, type::text, target_id FROM assets WHERE id = ${targetId} AND is_deleted = false ${versionFilter}
         UNION ALL
         SELECT a.id, a.parent_id, a.type::text, a.target_id FROM assets a
         INNER JOIN real_ancestors ra ON ra.parent_id = a.id
@@ -362,6 +370,7 @@ export class ShareService {
       expireAt: l.expireAt?.toISOString(),
       isDisabled: l.isDisabled,
       allowDownload: l.allowDownload,
+      latestVersionOnly: l.latestVersionOnly,
       hasPassword: !!l.password,
       password: l.password,
       defaultSortOrder: l.defaultSortOrder ?? undefined,

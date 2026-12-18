@@ -171,6 +171,18 @@ export function ShareSecuritySettings({
           <p className="text-xs text-muted-foreground">{m.allow_download_description()}</p>
         </div>
 
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="text-xs">{m.latest_version_only()}</Label>
+            <Switch
+              aria-label={m.latest_version_only()}
+              checked={shareLink.latestVersionOnly}
+              onCheckedChange={(checked) => updateShare({ latestVersionOnly: checked })}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{m.latest_version_only_description()}</p>
+        </div>
+
         <div className="space-y-2 pt-2 border-t border-border/50">
           <div className="flex items-center justify-between">
             <Label className="text-xs">{m.watermark()}</Label>

@@ -44,6 +44,7 @@ const shareLink: ShareLinkInfo = {
   name: 'Client review',
   isDisabled: false,
   allowDownload: true,
+  latestVersionOnly: false,
   hasPassword: true,
   password: 'saved-secret',
   rootFolderId: 'folder-1',
@@ -93,6 +94,18 @@ describe('ShareSettingsSidebar password', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('can turn off the latest version restriction on an existing link', async () => {
+    renderSidebar({ ...shareLink, latestVersionOnly: true })
+    openSecuritySection()
+    fireEvent.click(screen.getByRole('switch', { name: m.latest_version_only() }))
+    await waitFor(() => {
+      expect(client.api.shares[':shareId'].$put).toHaveBeenCalledWith({
+        param: { shareId: 'share-1' },
+        json: { latestVersionOnly: false },
+      })
+    })
   })
 
   it('shows the saved password when password protection is enabled', () => {
