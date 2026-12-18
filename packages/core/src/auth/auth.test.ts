@@ -20,10 +20,10 @@ describe('Auth Signup Locale Hook', () => {
     vi.restoreAllMocks()
   })
 
-  it.each(['zh', 'ko'])(
+  it.each(['zh', 'ko', 'pt-BR'])(
     'should save %s locale metadata for the user upon signup',
     async (locale) => {
-      const email = `signup-locale-${locale}-${Date.now()}@example.com`
+      const email = `signup-locale-${locale.toLowerCase()}-${Date.now()}@example.com`
 
       const body = {
         email,
