@@ -204,7 +204,7 @@ export const auth = betterAuth({
             }
 
             const locale = body.locale
-            if (locale === 'en' || locale === 'zh' || locale === 'ko') {
+            if (locale === 'en' || locale === 'zh' || locale === 'ko' || locale === 'pt-BR') {
               const joinedTeams = await prisma.teamMember.findMany({
                 where: { userId: user.id },
                 select: { teamId: true },

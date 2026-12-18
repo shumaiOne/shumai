@@ -200,7 +200,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
           await fetchMetadata(teamId)
           const savedLocale = getStringMetadata('locale')
           if (
-            (savedLocale === 'en' || savedLocale === 'zh' || savedLocale === 'ko') &&
+            (savedLocale === 'en' ||
+              savedLocale === 'zh' ||
+              savedLocale === 'ko' ||
+              savedLocale === 'pt-BR') &&
             savedLocale !== getLocale()
           ) {
             setLocale(savedLocale, { reload: false })

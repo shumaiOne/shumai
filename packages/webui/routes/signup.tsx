@@ -31,12 +31,14 @@ function SignupPage() {
   const inviteCode = search.inviteCode
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [locale, setLocaleState] = useState<'en' | 'zh' | 'ko'>(() => {
+  const [locale, setLocaleState] = useState<'en' | 'zh' | 'ko' | 'pt-BR'>(() => {
     const activeLocale = getLocale()
-    return activeLocale === 'zh' || activeLocale === 'ko' ? activeLocale : 'en'
+    return activeLocale === 'zh' || activeLocale === 'ko' || activeLocale === 'pt-BR'
+      ? activeLocale
+      : 'en'
   })
 
-  const handleLocaleChange = (newLocale: 'en' | 'zh' | 'ko') => {
+  const handleLocaleChange = (newLocale: 'en' | 'zh' | 'ko' | 'pt-BR') => {
     setLocaleState(newLocale)
     setLocale(newLocale)
   }
@@ -289,6 +291,16 @@ function SignupPage() {
             }`}
           >
             한국어
+          </button>
+          <span className="text-zinc-300 dark:text-zinc-850">/</span>
+          <button
+            type="button"
+            onClick={() => handleLocaleChange('pt-BR')}
+            className={`cursor-pointer hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors ${
+              locale === 'pt-BR' ? 'font-bold text-rose-500 dark:text-rose-400' : ''
+            }`}
+          >
+            Português
           </button>
         </div>
       </div>
