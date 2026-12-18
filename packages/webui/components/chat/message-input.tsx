@@ -1100,7 +1100,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
                   />
                   <Button
                     onClick={() => fileInputRef.current?.click()}
-                    className="p-2 rounded-full cursor-pointer shrink-0"
+                    className="p-2 rounded-full cursor-pointer shrink-0 pointer-coarse:size-11"
                     variant="ghost"
                     size="icon"
                     title={m.attach_files()}
@@ -1116,7 +1116,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
                     onClick={() => setIsTimestampEnabled(!isTimestampEnabled)}
                     variant={isTimestampEnabled ? 'secondary' : 'ghost'}
                     size="icon"
-                    className={`p-2 rounded-full cursor-pointer shrink-0 ${isTimestampEnabled ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' : ''}`}
+                    className={`p-2 rounded-full cursor-pointer shrink-0 pointer-coarse:size-11 ${isTimestampEnabled ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' : ''}`}
                     title={isTimestampEnabled ? m.disable_timestamp() : m.enable_timestamp()}
                   >
                     <Clock className="w-4 h-4" />
@@ -1131,7 +1131,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
                     }}
                     variant="ghost"
                     size="icon"
-                    className="p-2 rounded-full cursor-pointer shrink-0"
+                    className="p-2 rounded-full cursor-pointer shrink-0 pointer-coarse:size-11"
                     title={m.toggle_annotation()}
                   >
                     <DrawAnnotation className="w-4 h-4" />
@@ -1145,7 +1145,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
                             disabled
                             variant="ghost"
                             size="icon"
-                            className="p-2 rounded-full opacity-40 cursor-not-allowed pointer-events-none"
+                            className="p-2 rounded-full opacity-40 cursor-not-allowed pointer-events-none pointer-coarse:size-11"
                           >
                             <DrawAnnotation className="w-4 h-4" />
                           </Button>
@@ -1185,7 +1185,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
               <button
                 onClick={handleSend}
                 disabled={!canSend || isUploading}
-                className={`h-7 w-7 rounded-full transition-all duration-200 flex items-center justify-center shrink-0 ${
+                className={`h-7 w-7 pointer-coarse:size-11 rounded-full transition-all duration-200 flex items-center justify-center shrink-0 ${
                   canSend && !isUploading
                     ? 'bg-blue-600 text-white shadow-md hover:bg-blue-700 hover:shadow-lg transform hover:-translate-y-0.5 cursor-pointer'
                     : 'bg-gray-400 cursor-not-allowed opacity-50'
