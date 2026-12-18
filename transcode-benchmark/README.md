@@ -48,7 +48,7 @@ Analysis requires exactly one non-cover video stream in each file. Use short cli
 
 ## Try production profiles
 
-Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. VA-API uses compression level 4 for both codecs. Other hardware keeps its encoder defaults.
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. VA-API uses compression level 4 and Intel Quick Sync uses fast for both codecs. Other hardware keeps its encoder defaults.
 
 ```sh
 uv run benchmark run --group quick --run-dir results/balanced
@@ -124,14 +124,21 @@ uv run python -m benchmark.sweep config/uhd.json results/uhd
 uv run python -m benchmark.frontier results/screen
 ```
 
-For [VA-API calibration](VAAPI.md), use a Linux host where automatic selection picks VA-API. Prepare the standard fixtures and the HD Nocturne crop described below. Only the screening plan needs the crop.
+For [VA-API calibration](VAAPI.md), use a Linux host with VA-API support. Prepare the standard fixtures and the HD Nocturne crop described below. Only the screening plan needs the crop.
 
 ```sh
 uv run python -m benchmark.sweep config/vaapi-screen.json results/va-screen
 uv run python -m benchmark.sweep config/vaapi.json results/va-final
 ```
 
-A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi and hevc_vaapi. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+For [Intel Quick Sync calibration](QSV.md), use a host with a working QSV runtime. The screening plan uses the same HD crop. The replay compares the original `-global_quality 26` settings with three variable bitrate profiles. For QSV, an explicit `rate_scale` selects variable bitrate even at 1. Omit the scale and quality to measure the original settings.
+
+```sh
+uv run python -m benchmark.sweep config/qsv-screen.json results/q-screen
+uv run python -m benchmark.sweep config/qsv.json results/q-final
+```
+
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi, hevc_vaapi, h264_qsv and hevc_qsv. The encoder determines codec and acceleration. The benchmark restricts hardware detection to the requested encoder and fails the trial on software fallback. Normal worker detection order is unchanged. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
 Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 
@@ -157,4 +164,4 @@ uv run python -m benchmark.sweep config/detail-production.json results/storage -
 uv run python -m benchmark.sweep config/replay.json results/replay
 ```
 
-Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave quality off the reference grid and omit all tuning overrides (an explicit rate_scale of 1 also works). The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.
+Sweeps write `storage.csv` when comparing tuned profiles against an untuned grid in the same plan. Leave quality off the reference grid and omit all tuning overrides. The runner matches source ID and hash, encoder, output dimensions, frame count, frame rate and threads. It takes median MP4 bytes for repeats, divides the sum of tuned bytes by the matching reference total and reports the largest individual ratio. Check pair counts and failures.json for missing comparisons. Use `--encode-only` to skip quality analysis, then rerun the same command with `--resume` in place of `--encode-only` for full metrics.

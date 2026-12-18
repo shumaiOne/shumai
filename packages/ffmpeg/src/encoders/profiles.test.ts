@@ -71,3 +71,29 @@ it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
     }
   },
 )
+
+it.each([
+  { encoder: H264_ENCODER_CONFIGS.h264_qsv, compact: [1035, 1500], balanced: [2156, 3125] },
+  { encoder: HEVC_ENCODER_CONFIGS.hevc_qsv, compact: [1380, 2000], balanced: [2587, 3750] },
+])('uses bounded VBR for $encoder.name profiles', ({ encoder, compact, balanced }) => {
+  for (const output of [{ outputFile: 'a.mp4' }, { outputDir: 'hls' }]) {
+    const input = { ...output, inputFile: 'a', height: 720, width: 1280 }
+    const original = buildEncoderArgs(encoder, input, () => 2500000)
+    expect(original.join(' ')).toContain('-global_quality 26')
+    for (const [quality, [target, max]] of [
+      ['compact', compact],
+      ['balanced', balanced],
+      ['high', encoder.name === 'hevc_qsv' ? [6897, 10000] : [5173, 7500]],
+    ] as const) {
+      const args = buildEncoderArgs(
+        encoder,
+        { ...input, profile: { quality } },
+        (_h, _w, _s, _fps, scale = 1) => 2500000 * scale,
+      )
+      expect(args).not.toContain('-global_quality')
+      expect(args.join(' ')).toContain(`-b:v ${target}k -maxrate ${max}k`)
+      expect(args.includes('main10')).toBe(encoder.name === 'hevc_qsv')
+      expect(args.join(' ').includes('-idr_interval 0')).toBe('outputDir' in output)
+    }
+  }
+})

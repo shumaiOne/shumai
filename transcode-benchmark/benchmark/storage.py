@@ -16,9 +16,10 @@ PROFILE_METADATA = {
 }
 
 
-def tuning_options(profile):
+def tuning_options(profile, encoder):
     overrides = {k: v for k, v in profile.items() if k not in PROFILE_METADATA}
-    if float(overrides.get("rate_scale", 1)) == 1:
+    # QSV switches from constant quantization to VBR even at an explicit 1x.
+    if not encoder.endswith("_qsv") and float(overrides.get("rate_scale", 1)) == 1:
         overrides.pop("rate_scale", None)
     return tuple(sorted(overrides.items()))
 
@@ -26,7 +27,7 @@ def tuning_options(profile):
 def storage_rows(samples):
     buckets = defaultdict(list)
     for source, enc in samples:
-        options = tuning_options(enc["input"]["profile"])
+        options = tuning_options(enc["input"]["profile"], enc["encoder"])
         key = (
             enc["input"]["sha256"],
             enc["width"],

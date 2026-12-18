@@ -52,6 +52,8 @@ describe('local benchmark', () => {
     ['--rate-scale', '0.5', '--maxrate', '5000k'],
     ['--encoder', 'libx265'],
     ['--encoder', 'h264_vaapi'],
+    ['--encoder', 'h264_qsv'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'hevc_qsv'],
     ['--hardware-acceleration', 'auto', '--encoder', 'hevc_vaapi'],
     ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'h264_vaapi'],
     ['--prio-speed', '1'],
@@ -201,6 +203,27 @@ describe('local benchmark', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+  it.each(['h264', 'hevc'] as const)(
+    'pins %s QSV ahead of VA-API only for the benchmark',
+    async (codec) => {
+      const name = codec + '_qsv'
+      const options = [...args, '--codec', codec, '--hardware-acceleration', 'auto']
+      const pinned = [...options, '--encoder', name]
+      const available = new Set([codec + '_vaapi', name])
+      vi.spyOn(VideoTranscoder.prototype, 'getAvailableEncoders').mockResolvedValue(available)
+      const runner = new BenchmarkEncoder(parseBenchmark(pinned))
+      const probe = vi.spyOn(runner, 'isEncoderUsable').mockResolvedValue(true)
+      expect((await runner.selectVideoEncoder(codec, 'auto', 'linux')).name).toBe(name)
+      expect(probe).toHaveBeenCalledExactlyOnceWith(name)
+      const auto = new BenchmarkEncoder(parseBenchmark(options))
+      vi.spyOn(auto, 'isEncoderUsable').mockResolvedValue(true)
+      expect((await auto.selectVideoEncoder(codec, 'auto', 'linux')).name).toBe(codec + '_vaapi')
+      available.delete(name)
+      expect(await runner.getAvailableEncoders()).toEqual(new Set())
+      expect(parseBenchmark(pinned).tuning.rateScale).toBeUndefined()
+      expect(parseBenchmark([...pinned, '--rate-scale', '1']).tuning.rateScale).toBe(1)
+    },
+  )
   it('pins hardware and rejects silent software fallback', async () => {
     const settings = parseBenchmark([
       ...args,

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **transcode**: Choose Compact, Balanced or High quality for new browser video proxies with software encoding, Apple VideoToolbox or VA-API.
+- **transcode**: Choose Compact, Balanced or High quality for new browser video proxies with software encoding, Apple VideoToolbox, VA-API or Intel Quick Sync.
 
 - **transcode**: Benchmark local video files without starting a server, compare encoding settings and measure proxy quality, banding and grain preservation.
 

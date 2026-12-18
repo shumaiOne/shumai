@@ -60,7 +60,9 @@ export function parseBenchmark(args: string[]) {
     throw new Error('Detail, CRF and buffer overrides require software encoding')
   const software = codec === 'h264' ? 'libx264' : 'libx265'
   const candidates =
-    hardwareAcceleration === 'auto' ? [codec + '_videotoolbox', codec + '_vaapi'] : [software]
+    hardwareAcceleration === 'auto'
+      ? [codec + '_videotoolbox', codec + '_vaapi', codec + '_qsv']
+      : [software]
   if (v.encoder && !candidates.includes(v.encoder))
     throw new Error('Encoder must match codec and acceleration mode')
   const profile =
@@ -87,7 +89,7 @@ export function parseBenchmark(args: string[]) {
     maxrate,
     tuning: {
       detail,
-      rateScale,
+      rateScale: v['rate-scale'] === undefined && !maxrate ? undefined : rateScale,
       crf: integer(v.crf, 'CRF', 51),
       bufsize: rate(v.bufsize),
     },
@@ -141,6 +143,12 @@ export class BenchmarkEncoder extends VideoTranscoder {
         ? () => Number(settings.maxrate?.slice(0, -1)) * 1000
         : calculateEffectiveBitrateBps,
     )
+  }
+  override async getAvailableEncoders() {
+    const available = await super.getAvailableEncoders()
+    const pinned = this.settings.encoder
+    if (!pinned) return available
+    return new Set(available.has(pinned) ? [pinned] : [])
   }
   protected override async executeEncode(
     args: string[],

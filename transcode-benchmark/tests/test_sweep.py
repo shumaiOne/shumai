@@ -26,12 +26,12 @@ class SweepTests(unittest.TestCase):
             all(c["grain"] == "true" and p["codec"] == "hevc" for c, _, p in rows)
         )
 
-    def test_vaapi_trials_pin_matching_codecs(self):
+    def test_intel_trials_pin_matching_codecs(self):
         plan = {
             "grids": [
                 {
                     "video": ["a"],
-                    "encoder": ["h264_vaapi", "hevc_vaapi"],
+                    "encoder": ["h264_vaapi", "hevc_vaapi", "h264_qsv", "hevc_qsv"],
                     "quality": ["high"],
                 }
             ]
@@ -45,6 +45,8 @@ class SweepTests(unittest.TestCase):
             [
                 ("h264_vaapi", "h264", "auto", "high"),
                 ("hevc_vaapi", "hevc", "auto", "high"),
+                ("h264_qsv", "h264", "auto", "high"),
+                ("hevc_qsv", "hevc", "auto", "high"),
             ],
         )
 
