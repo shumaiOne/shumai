@@ -48,7 +48,7 @@ Analysis requires exactly one non-cover video stream in each file. Use short cli
 
 ## Try production profiles
 
-Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. Other hardware keeps its encoder defaults.
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. VA-API uses compression level 4 for both codecs. Other hardware keeps its encoder defaults.
 
 ```sh
 uv run benchmark run --group quick --run-dir results/balanced
@@ -124,7 +124,14 @@ uv run python -m benchmark.sweep config/uhd.json results/uhd
 uv run python -m benchmark.frontier results/screen
 ```
 
-A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox and hevc_videotoolbox. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+For [VA-API calibration](VAAPI.md), use a Linux host where automatic selection picks VA-API. Prepare the standard fixtures and the HD Nocturne crop described below. Only the screening plan needs the crop.
+
+```sh
+uv run python -m benchmark.sweep config/vaapi-screen.json results/va-screen
+uv run python -m benchmark.sweep config/vaapi.json results/va-final
+```
+
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi and hevc_vaapi. The encoder determines codec and acceleration. An unexpected encoder fails the trial. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
 Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 

@@ -26,6 +26,28 @@ class SweepTests(unittest.TestCase):
             all(c["grain"] == "true" and p["codec"] == "hevc" for c, _, p in rows)
         )
 
+    def test_vaapi_trials_pin_matching_codecs(self):
+        plan = {
+            "grids": [
+                {
+                    "video": ["a"],
+                    "encoder": ["h264_vaapi", "hevc_vaapi"],
+                    "quality": ["high"],
+                }
+            ]
+        }
+        trials = expand(plan, {"a": {"id": "a", "tags": "sdr"}})
+        self.assertEqual(
+            [
+                (p["encoder"], p["codec"], p["hardware_acceleration"], p["quality"])
+                for _, _, p in trials
+            ],
+            [
+                ("h264_vaapi", "h264", "auto", "high"),
+                ("hevc_vaapi", "hevc", "auto", "high"),
+            ],
+        )
+
     def test_invalid_axes(self):
         for grid in [{"input": ["unsafe"]}, {"video": ["a"], "encoder": []}]:
             with self.assertRaises(ValueError):

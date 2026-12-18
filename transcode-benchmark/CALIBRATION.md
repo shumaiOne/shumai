@@ -4,12 +4,14 @@ The default is Balanced quality. Compare its total MP4 bytes against the origina
 
 ## Production profiles
 
-The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target.
+The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target. VA-API uses variable bitrate with the scaled value as its maximum. Its target is the maximum divided by 1.45 and rounded up to whole kbps.
 
 | Encoder | Compact / Balanced / High | Encoder preset | CRF by quality |
 | --- | --- | --- | --- |
 | x264 | 60% / 115% / 300% | fast | 26 / 22 / 20 |
 | x265 | 60% / 110% / 300% | medium | 27 / 24 / 16 |
+| H.264 VA-API | 60% / 115% / 300% | compression level 4 | — |
+| HEVC VA-API | 60% / 110% / 300% | compression level 4 | — |
 | H.264 VideoToolbox | 65% / 115% / 300% | automatic | — |
 | HEVC VideoToolbox | 60% / 115% / 200% | automatic | — |
 
@@ -39,4 +41,6 @@ done
 
 Use detail.json, detail-uhd.json and detail-hardware.json to screen rates, detail-cost.json and detail-default.json for byte counts, detail-hevc.json for grain tuning, and detail-banding.json, detail-high.json and detail-vt.json for the final trade-offs. Use detail-production.json and replay.json to replay named profiles. Raw footage, logs and HTML reports stay local.
 
-Measurements used Apple silicon, macOS 26.7.3, FFmpeg 8.1 and VMAF 3.2.0. The suite includes short synthetic clips and two masters of one 4K scene. It does not establish an optimum for every title or hardware implementation.
+See the [Intel VA-API results](VAAPI.md) for the separate Linux measurements.
+
+The original measurements used Apple silicon, macOS 26.7.3, FFmpeg 8.1 and VMAF 3.2.0. The suite includes short synthetic clips and two masters of one 4K scene. It does not establish an optimum for every title or hardware implementation.

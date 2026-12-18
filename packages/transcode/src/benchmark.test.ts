@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import {
   H264_ENCODER_CONFIGS,
+  HEVC_ENCODER_CONFIGS,
   MediaProbe,
   VideoTranscoder,
   type MediaMetadata,
@@ -50,6 +51,9 @@ describe('local benchmark', () => {
     ['--detail', 'dark', '--hardware-acceleration', 'auto'],
     ['--rate-scale', '0.5', '--maxrate', '5000k'],
     ['--encoder', 'libx265'],
+    ['--encoder', 'h264_vaapi'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'hevc_vaapi'],
+    ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'h264_vaapi'],
     ['--prio-speed', '1'],
     ['--hardware-acceleration', 'auto', '--encoder', 'h264_videotoolbox', '--realtime', '1'],
     ['--threads', '-1'],
@@ -152,6 +156,50 @@ describe('local benchmark', () => {
     vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
     await runner.transcodeVideo(proxyOptions(source, settings))
     expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 7200k')
+  })
+  it.each([
+    { codec: 'h264', encoder: H264_ENCODER_CONFIGS.h264_vaapi },
+    { codec: 'hevc', encoder: HEVC_ENCODER_CONFIGS.hevc_vaapi },
+  ])('pins $codec VAAPI and rejects software fallback', async ({ codec, encoder }) => {
+    const settings = parseBenchmark([
+      ...args,
+      '--hardware-acceleration',
+      'auto',
+      '--codec',
+      codec,
+      '--encoder',
+      encoder.name,
+      '--rate-scale',
+      '1.15',
+    ])
+    const runner = new BenchmarkEncoder(settings)
+    vi.spyOn(runner, 'getDriDevice').mockReturnValue('/dev/dri/renderD128')
+    const select = vi
+      .spyOn(runner, codec === 'h264' ? 'selectH264Encoder' : 'selectHevcEncoder')
+      .mockResolvedValue(encoder)
+    const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+    const options = proxyOptions({ ...source, isHdr: false, hdrType: undefined }, settings)
+    await runner.transcodeVideo(options)
+    expect(runner.args.join(' ')).toContain('-c:v ' + encoder.name)
+    expect(runner.args.join(' ')).toContain('-rc_mode 3 -b:v 9518k -maxrate 13800k')
+    const software = codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265
+    select.mockResolvedValue(software)
+    await expect(runner.transcodeVideo(options)).rejects.toThrow(
+      'Expected ' + encoder.name + ', got ' + software.name,
+    )
+    expect(execute).toHaveBeenCalledOnce()
+
+    const dir = await mkdtemp(join(tmpdir(), 'bench-vaapi-'))
+    try {
+      select.mockResolvedValue(encoder)
+      execute.mockClear().mockRejectedValue(new Error('VA-API encode failed'))
+      await expect(
+        runner.transcodeVideo({ ...options, sourceRotation: 90, outputFile: join(dir, 'out.mp4') }),
+      ).rejects.toThrow('Expected ' + encoder.name + ', got ' + software.name)
+      expect(execute).toHaveBeenCalledOnce()
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
   it('pins hardware and rejects silent software fallback', async () => {
     const settings = parseBenchmark([

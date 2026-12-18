@@ -59,8 +59,9 @@ export function parseBenchmark(args: string[]) {
   if (hardwareAcceleration === 'auto' && [detail, v.crf, v.bufsize].some((x) => x !== undefined))
     throw new Error('Detail, CRF and buffer overrides require software encoding')
   const software = codec === 'h264' ? 'libx264' : 'libx265'
-  const vt = codec + '_videotoolbox'
-  if (v.encoder && v.encoder !== (hardwareAcceleration === 'auto' ? vt : software))
+  const candidates =
+    hardwareAcceleration === 'auto' ? [codec + '_videotoolbox', codec + '_vaapi'] : [software]
+  if (v.encoder && !candidates.includes(v.encoder))
     throw new Error('Encoder must match codec and acceleration mode')
   const profile =
     v.quality === undefined ? undefined : proxyProfileSchema.parse({ quality: v.quality })

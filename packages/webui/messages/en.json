@@ -350,7 +350,7 @@
   "ffmpeg_threads": "FFmpeg Threads",
   "ffmpeg_threads_description": "Maximum number of CPU threads used by FFmpeg during transcoding. Set to 0 for Auto.",
   "proxy_quality": "Proxy quality",
-  "proxy_quality_description": "Applies to new MP4 and HLS proxies encoded with software or Apple VideoToolbox. Higher quality uses more storage and playback bandwidth. Other hardware encoders use their defaults.",
+  "proxy_quality_description": "Applies to new MP4 and HLS proxies encoded with software, Apple VideoToolbox or VA-API. Higher quality uses more storage and playback bandwidth. Other hardware encoders use their defaults.",
   "proxy_compact": "Compact",
   "proxy_balanced": "Balanced",
   "proxy_high": "High",

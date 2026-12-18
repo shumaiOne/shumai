@@ -17,6 +17,8 @@ from .storage import report_storage
 ENCODERS = {
     "libx264": ("h264", "off"),
     "libx265": ("hevc", "off"),
+    "h264_vaapi": ("h264", "auto"),
+    "hevc_vaapi": ("hevc", "auto"),
     "h264_videotoolbox": ("h264", "auto"),
     "hevc_videotoolbox": ("hevc", "auto"),
 }

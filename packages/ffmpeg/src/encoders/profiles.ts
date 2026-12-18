@@ -22,6 +22,10 @@ export function resolveTuning(
         detail: quality === 'high' ? 'dark' : undefined,
         rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality],
       }
+    case 'h264_vaapi':
+      return { rateScale: { compact: 0.6, balanced: 1.15, high: 3 }[quality] }
+    case 'hevc_vaapi':
+      return { rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality] }
     case 'h264_videotoolbox':
       return { rateScale: { compact: 0.65, balanced: 1.15, high: 3 }[quality] }
     case 'hevc_videotoolbox':
