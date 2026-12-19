@@ -1,5 +1,7 @@
 # Proxy bitrate and review quality
 
+The Compact figures below predate the [updated Compact budgets](COMPACT.md).
+
 Shumai starts with a budget for the output resolution, encoder and quality. Below 24 fps it reduces that budget. If the source video bitrate is known, Shumai takes the smaller of the adjusted budget and 95% of the source video bitrate, subject to the existing 50 or 100 kbps safety minimum. The same rule applies to web downloads and camera originals. Encoders use this budget differently. VideoToolbox targets an average and x264 uses a rate limit with quality-based encoding. Audio, container overhead and encoder variation can take a file above the original size.
 
 For Apple H.264 at 1080p and at least 24 fps, Compact now targets 4.2 Mbps instead of 2.925. Other encoders and resolutions retain their calibrated presets. With a 5 Mbps source, the resulting budgets are 4.2, 4.75 and 4.75 Mbps. At 4K all three budgets for that source converge at 4.75 Mbps. The high-bitrate 4K Nocturne clips stay below the source limit at every setting.

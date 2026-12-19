@@ -80,10 +80,10 @@ describe('browser proxy rate budget', () => {
 describe('shared source limit', () => {
   it.each([
     { source: 5_000_000, targets: [4750, 4750, 4750] },
-    { source: 10_000_000, targets: [7800, 9500, 9500] },
-    { source: 28_894_185, targets: [7800, 13800, 27449] },
-    { source: 100_000_000, targets: [7800, 13800, 36000] },
-    { source: undefined, targets: [7800, 13800, 36000] },
+    { source: 10_000_000, targets: [9500, 9500, 9500] },
+    { source: 28_894_185, targets: [10000, 13800, 27449] },
+    { source: 100_000_000, targets: [10000, 13800, 36000] },
+    { source: undefined, targets: [10000, 13800, 36000] },
   ])('caps 4K H.264 VideoToolbox at the lower budget for $source bps', ({ source, targets }) => {
     for (const [i, quality] of (['compact', 'balanced', 'high'] as const).entries()) {
       const args = buildEncoderArgs(
@@ -128,10 +128,11 @@ describe('H.264 VideoToolbox review target', () => {
   it.each([
     { width: 1920, height: 1080, source: 8e6, fps: 60, targets: [4200, 5175, 7600] },
     { width: 1080, height: 1920, source: 5e6, fps: 30, targets: [4200, 4750, 4750] },
+    { width: 1280, height: 1280, source: 8e6, fps: 30, targets: [4200, 5175, 7600] },
     { width: 1920, height: 800, source: 3e6, fps: 24, targets: [2850, 2850, 2850] },
     { width: 1920, height: 1080, source: 8e6, fps: 12, targets: [2100, 2588, 6750] },
-    { width: 1280, height: 720, source: 8e6, fps: 60, targets: [1625, 2875, 7500] },
-    { width: 2560, height: 1440, source: 40e6, fps: 60, targets: [5200, 9200, 24000] },
+    { width: 1280, height: 720, source: 8e6, fps: 60, targets: [2000, 2875, 7500] },
+    { width: 2560, height: 1440, source: 40e6, fps: 60, targets: [6500, 9200, 24000] },
   ])(
     'applies the ladder before the caps at $width × $height and $fps fps',
     ({ width, height, source, fps, targets }) => {
@@ -155,4 +156,36 @@ describe('H.264 VideoToolbox review target', () => {
       }
     },
   )
+})
+
+describe('Compact budgets by encoder', () => {
+  it.each([
+    { encoder: H264_ENCODER_CONFIGS.libx264, rates: [2000, 4200, 6500, 10000] },
+    { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [2000, 4200, 6500, 10000] },
+    { encoder: H264_ENCODER_CONFIGS.h264_vaapi, rates: [2000, 4200, 4800, 7200] },
+    { encoder: H264_ENCODER_CONFIGS.h264_qsv, rates: [2000, 4200, 4800, 7200] },
+    { encoder: HEVC_ENCODER_CONFIGS.libx265, rates: [1500, 3200, 5000, 8000] },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_videotoolbox, rates: [1500, 3200, 5000, 8000] },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_vaapi, rates: [1500, 3200, 4800, 7200] },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_qsv, rates: [2000, 3600, 6400, 9600] },
+  ])('uses the calibrated budget for $encoder.name', ({ encoder, rates }) => {
+    for (const [i, height] of [720, 1080, 1440, 2160].entries()) {
+      for (const output of [{ outputFile: 'file.mp4' }, { outputDir: 'hls' }]) {
+        const args = buildEncoderArgs(
+          encoder,
+          {
+            inputFile: 'in',
+            ...output,
+            height,
+            width: (height * 16) / 9,
+            profile: { quality: 'compact' },
+          },
+          calculateEffectiveBitrateBps,
+          30,
+        )
+        const flag = encoder.name.endsWith('_videotoolbox') ? '-b:v' : '-maxrate'
+        expect(args.join(' ')).toContain(`${flag} ${rates[i]}k`)
+      }
+    }
+  })
 })

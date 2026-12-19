@@ -157,7 +157,7 @@ describe('local benchmark', () => {
     const runner = new BenchmarkEncoder(settings)
     vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
     await runner.transcodeVideo(proxyOptions(source, settings))
-    expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 7200k')
+    expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 10000k')
   })
   it.each([
     { codec: 'h264', encoder: H264_ENCODER_CONFIGS.h264_vaapi },

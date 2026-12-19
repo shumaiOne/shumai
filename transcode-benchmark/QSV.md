@@ -1,5 +1,7 @@
 # Intel Quick Sync proxy calibration
 
+The Compact figures below predate the [updated Compact budgets](COMPACT.md).
+
 These measurements predate the [95% source limit and expanded standard suite](SOURCE-BUDGETS.md).
 
 The original QSV settings produced very large proxies on this Intel system. On ten seconds of 4K SDR Nocturne, H.264 averaged 137 Mbps and HEVC Main10 averaged 649 Mbps, despite a requested maximum of 12 Mbps. FFmpeg reported constant quantization (CQP) with `-global_quality 26` in verbose probes for both codecs.

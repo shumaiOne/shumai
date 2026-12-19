@@ -1,5 +1,7 @@
 # Intel VA-API proxy calibration
 
+The Compact figures below predate the [updated Compact budgets](COMPACT.md).
+
 These measurements predate the [95% source limit and expanded standard suite](SOURCE-BUDGETS.md).
 
 Balanced improved average VMAF, added banding and all three texture measurements for each codec, using 16.3% more storage for H.264 and 9.4% more for HEVC. High improved all five averages again and used 3.13 times the pre-PR bytes overall.

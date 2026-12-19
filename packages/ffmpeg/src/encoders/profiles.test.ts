@@ -7,15 +7,15 @@ it.each([
     encoder: H264_ENCODER_CONFIGS.libx264,
     preset: 'fast',
     crfs: [26, 22, 20],
-    rates: [1500, 2875, 7500],
+    rates: [2000, 2875, 7500],
   },
   {
     encoder: HEVC_ENCODER_CONFIGS.libx265,
     preset: 'medium',
-    crfs: [27, 24, 16],
+    crfs: [25, 24, 16],
     rates: [1500, 2750, 7500],
   },
-  { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [1625, 2875, 7500] },
+  { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [2000, 2875, 7500] },
   { encoder: HEVC_ENCODER_CONFIGS.hevc_videotoolbox, rates: [1500, 2875, 5000] },
 ])(
   'applies browser profiles to MP4 and HLS for $encoder.name',
@@ -26,7 +26,7 @@ it.each([
         const args = buildEncoderArgs(
           encoder,
           { ...output, inputFile: 'a', height: 720, width: 1280, profile: { quality } },
-          (_h, _w, _s, _fps, scale = 1) => 2500000 * scale,
+          (_h, _w, _s, _fps, scale = 1, overrides) => overrides?.[2_500_000] ?? 2_500_000 * scale,
         )
         expect(args.join(' ')).toContain((preset ? '-maxrate ' : '-b:v ') + rates[i] + 'k')
         expect(args).not.toContain('-tune')
@@ -53,7 +53,7 @@ it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
   (encoder) => {
     const hevc = encoder.name === 'hevc_vaapi'
     for (const [quality, target, max, min] of [
-      ['compact', 1035, 1500, 518],
+      ['compact', hevc ? 1035 : 1380, hevc ? 1500 : 2000, hevc ? 518 : 690],
       ['balanced', hevc ? 1897 : 1983, hevc ? 2750 : 2875, hevc ? 949 : 992],
       ['high', 5173, 7500, 2587],
     ] as const) {
@@ -61,7 +61,7 @@ it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
         const args = buildEncoderArgs(
           encoder,
           { ...output, inputFile: 'a', height: 720, width: 1280, profile: { quality } },
-          (_h, _w, _s, _fps, scale = 1) => 2500000 * scale,
+          (_h, _w, _s, _fps, scale = 1, overrides) => overrides?.[2_500_000] ?? 2_500_000 * scale,
         )
         expect(args.join(' ')).toContain(
           `-rc_mode 3 -b:v ${target}k -maxrate ${max}k -minrate ${min}k`,
@@ -73,7 +73,7 @@ it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
 )
 
 it.each([
-  { encoder: H264_ENCODER_CONFIGS.h264_qsv, compact: [1035, 1500], balanced: [2156, 3125] },
+  { encoder: H264_ENCODER_CONFIGS.h264_qsv, compact: [1380, 2000], balanced: [2156, 3125] },
   { encoder: HEVC_ENCODER_CONFIGS.hevc_qsv, compact: [1380, 2000], balanced: [2587, 3750] },
 ])('uses bounded VBR for $encoder.name profiles', ({ encoder, compact, balanced }) => {
   for (const output of [{ outputFile: 'a.mp4' }, { outputDir: 'hls' }]) {
@@ -88,7 +88,7 @@ it.each([
       const args = buildEncoderArgs(
         encoder,
         { ...input, profile: { quality } },
-        (_h, _w, _s, _fps, scale = 1) => 2500000 * scale,
+        (_h, _w, _s, _fps, scale = 1, overrides) => overrides?.[2_500_000] ?? 2_500_000 * scale,
       )
       expect(args).not.toContain('-global_quality')
       expect(args.join(' ')).toContain(`-b:v ${target}k -maxrate ${max}k`)

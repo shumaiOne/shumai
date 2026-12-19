@@ -55,7 +55,7 @@ export interface MediaMetadata {
 export interface EncoderTuning {
   detail?: 'grain' | 'dark'
   rateScale?: number
-  rateOverride?: { referenceBps: number; targetBps: number }
+  rateOverrides?: Readonly<Partial<Record<number, number>>>
   crf?: number
   bufsize?: string
 }

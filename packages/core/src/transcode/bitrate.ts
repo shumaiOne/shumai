@@ -26,13 +26,10 @@ export function calculateEffectiveBitrateBps(
   sourceVideoBitrate?: number,
   targetFps?: number | string,
   rateScale = 1,
-  rateOverride?: EncoderTuning['rateOverride'],
+  rateOverrides?: EncoderTuning['rateOverrides'],
 ): number {
   const referenceBps = getDefaultBitrateBps(targetHeight, targetWidth)
-  let configuredMaxBps =
-    rateOverride?.referenceBps === referenceBps
-      ? rateOverride.targetBps
-      : Math.round(referenceBps * rateScale)
+  let configuredMaxBps = rateOverrides?.[referenceBps] ?? Math.round(referenceBps * rateScale)
 
   // If frame rate is downsampled (e.g. 180p preview with < 24 fps), scale the bitrate ceiling proportionally
   if (targetFps) {

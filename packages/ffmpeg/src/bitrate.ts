@@ -24,7 +24,7 @@ export type BitrateBudget = (
   sourceBitrate?: number,
   frameRate?: number | string,
   rateScale?: number,
-  rateOverride?: EncoderTuning['rateOverride'],
+  rateOverrides?: EncoderTuning['rateOverrides'],
 ) => number
 
 export function bitrateLimits(budgetBps: number, overrideKbps?: number) {
