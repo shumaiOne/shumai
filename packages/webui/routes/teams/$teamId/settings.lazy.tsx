@@ -270,7 +270,7 @@ export function TeamSettingsPage() {
   const currentLocale = getStringMetadata('locale') || getLocale()
 
   const handleLanguageChange = async (newLocale: string) => {
-    if (newLocale === 'en' || newLocale === 'zh' || newLocale === 'ko') {
+    if (newLocale === 'en' || newLocale === 'zh' || newLocale === 'ko' || newLocale === 'pt-BR') {
       try {
         await setMetadata(teamId, 'locale', newLocale)
         setLocale(newLocale)
@@ -983,6 +983,7 @@ export function TeamSettingsPage() {
                             <SelectItem value="en">{m.english()}</SelectItem>
                             <SelectItem value="zh">{m.chinese()}</SelectItem>
                             <SelectItem value="ko">{m.korean()}</SelectItem>
+                            <SelectItem value="pt-BR">{m.portuguese()}</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>

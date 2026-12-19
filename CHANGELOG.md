@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **i18n**: Add Brazilian Portuguese (`pt-BR`) as a display language. It can be picked on the sign-up page and in team settings, and the choice is saved like the other languages.
+
 - **transcode**: Choose Compact, Balanced or High quality for new browser video proxies with software encoding, Apple VideoToolbox, NVIDIA NVENC, AMD AMF, VA-API or Intel Quick Sync. Rockchip RKMPP also supports these settings for H.264, pending hardware verification. Compact gives detailed footage more room at higher resolutions. All three settings allow 20% more bitrate at 50 fps and above while respecting the source bitrate limit.
 
 - **transcode**: Benchmark local video files without starting a server, compare encoding settings and measure proxy quality, banding and grain preservation.
