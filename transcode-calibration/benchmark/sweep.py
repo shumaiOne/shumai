@@ -85,10 +85,13 @@ def sweep(plan_path, folder, resume, encode_only=False):
     config = folder / "config"
     env = environment()
     if resume:
-        if plan != json.loads((folder / "plan.json").read_text()) or env != json.loads(
+        saved_plan = json.loads((folder / "plan.json").read_text())
+        if plan != saved_plan or env != json.loads(
             (folder / "environment.json").read_text()
         ):
             raise ValueError("Plan or environment changed. Start a new sweep.")
+        # JSON equality ignores axis order, but the Cartesian product assigns IDs in that order.
+        plan = saved_plan
     else:
         folder.mkdir(parents=True, exist_ok=False)
         shutil.copytree(ROOT / "config", config)

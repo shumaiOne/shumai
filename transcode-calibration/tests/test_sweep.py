@@ -1,13 +1,41 @@
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from benchmark.common import ROOT
 from benchmark.fixtures import read
 from benchmark.frontier import summarize
-from benchmark.sweep import expand
+from benchmark.sweep import expand, sweep
 
 
 class SweepTests(unittest.TestCase):
+    def test_resume_uses_saved_grid_order(self):
+        plan = json.loads((ROOT / "config/replay.json").read_text())
+        reordered = {"grids": [dict(reversed(list(g.items()))) for g in plan["grids"]]}
+        with (
+            TemporaryDirectory() as tmp,
+            patch("benchmark.sweep.environment", return_value={}),
+            patch("benchmark.sweep.prepare", return_value="hash"),
+            patch("benchmark.sweep.process") as process,
+            patch("benchmark.sweep.report_storage"),
+        ):
+            folder = Path(tmp)
+            (folder / "config").mkdir()
+            (folder / "config/videos.csv").write_bytes(
+                (ROOT / "config/videos.csv").read_bytes()
+            )
+            (folder / "plan.json").write_text(json.dumps(plan))
+            (folder / "environment.json").write_text("{}")
+            path = folder / "reordered.json"
+            path.write_text(json.dumps(reordered))
+            sweep(path, folder, True, encode_only=True)
+            actual = [call.args[2:5] for call in process.call_args_list]
+            self.assertEqual(
+                actual, list(expand(plan, read("videos", ROOT / "config")))
+            )
+
     def test_interleave_pinned_trials(self):
         grid = {
             "video": ["a"],
