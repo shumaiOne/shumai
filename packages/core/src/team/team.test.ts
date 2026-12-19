@@ -22,6 +22,35 @@ describe('TeamService', () => {
     expect(after.settings).toEqual(team.settings)
   })
 
+  it('keeps overlapping quality, MP4 and HLS resolution updates', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    await Promise.all([
+      teamService.updateSettings(team.id, 'transcode.profile', { quality: 'high' }),
+      teamService.updateSettings(team.id, 'transcode.videoResolutions', ['1080p']),
+      teamService.updateSettings(team.id, 'transcode.hlsResolutions', ['720p']),
+    ])
+    const saved = await teamService.getSettings(team.id)
+    expect(saved.transcode).toMatchObject({
+      profile: { quality: 'high' },
+      videoResolutions: ['1080p'],
+      hlsResolutions: ['720p'],
+    })
+  })
+
+  it('reports a conflict if repeated concurrent writes prevent saving', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    const conflict = vi.spyOn(prisma.team, 'updateMany').mockResolvedValue({ count: 0 })
+    try {
+      await expect(
+        teamService.updateSettings(team.id, 'transcode.profile', { quality: 'high' }),
+      ).rejects.toMatchObject({ status: 409 })
+      const saved = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
+      expect(saved.settings).toEqual(team.settings)
+    } finally {
+      conflict.mockRestore()
+    }
+  })
+
   it('should ensure default team', async () => {
     const team = await teamService.ensureDefaultTeam()
     expect(team).toBeDefined()
