@@ -41,6 +41,21 @@ describe('local benchmark', () => {
   })
   it.each([
     ['--crf', '52'],
+    ['--cq', '20'],
+    ['--encoder', 'h264_nvenc'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'hevc_nvenc'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_qsv', '--cq', '20'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_nvenc', '--cq', '52'],
+    [
+      '--hardware-acceleration',
+      'auto',
+      '--encoder',
+      'h264_nvenc',
+      '--cq',
+      '20',
+      '--quality',
+      'high',
+    ],
     ['--speed', 'faster'],
     ['--quality', 'high', '--crf', '20'],
     ['--rate-scale', '0'],
@@ -222,6 +237,41 @@ describe('local benchmark', () => {
       expect(await runner.getAvailableEncoders()).toEqual(new Set())
       expect(parseBenchmark(pinned).tuning.rateScale).toBeUndefined()
       expect(parseBenchmark([...pinned, '--rate-scale', '1']).tuning.rateScale).toBe(1)
+    },
+  )
+  it.each(['h264', 'hevc'] as const)(
+    'pins %s NVENC and applies CQ during sweeps',
+    async (codec) => {
+      const name = codec + '_nvenc'
+      const options = [
+        ...args,
+        '--codec',
+        codec,
+        '--hardware-acceleration',
+        'auto',
+        '--encoder',
+        name,
+      ]
+      const settings = parseBenchmark([...options, '--cq', '18', '--rate-scale', '3'])
+      const runner = new BenchmarkEncoder(settings)
+      vi.spyOn(VideoTranscoder.prototype, 'getAvailableEncoders').mockResolvedValue(
+        new Set([name, codec + '_vaapi']),
+      )
+      vi.spyOn(runner, 'isEncoderUsable').mockResolvedValue(true)
+      const pinned = await runner.selectVideoEncoder(codec, 'auto', 'linux')
+      expect(pinned.name).toBe(name)
+      const select = vi
+        .spyOn(runner, codec === 'h264' ? 'selectH264Encoder' : 'selectHevcEncoder')
+        .mockResolvedValue(pinned)
+      const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+      const opts = proxyOptions(source, settings)
+      await runner.transcodeVideo(opts)
+      expect(runner.args.join(' ')).toContain('-cq:v 18 -b:v 0 -maxrate 36000k')
+      select.mockResolvedValue(
+        codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265,
+      )
+      await expect(runner.transcodeVideo(opts)).rejects.toThrow('Expected ' + name)
+      expect(execute).toHaveBeenCalledOnce()
     },
   )
   it('pins hardware and rejects silent software fallback', async () => {

@@ -67,4 +67,4 @@ No new Intel encodes were run. We matched archived clips by source hash within e
 | H.264 VA-API | 5 | 60% → 100% | 58.63 → 66.12 | 6.699 → 3.497 | 0.234 → 0.318 |
 | HEVC VA-API | 3 | 60% → 100% | 52.97 → 57.32 | 0.435 → 0.411 | 0.242 → 0.350 |
 
-The new H.264 maxima of 2 and 4.2 Mbps fall within that range. The 1080p HEVC VA-API maximum rises to 3.2 Mbps based on limited evidence, including one 1080p case. These Intel changes need hardware verification. The VBR targets are lower than the maxima, about 2.90 Mbps for a 4.2 Mbps maximum. QSV HEVC already exceeds the proposed budgets, so it retains its previous settings. Intel 1440p and 4K settings are unchanged. NVENC remains uncalibrated.
+The new H.264 maxima of 2 and 4.2 Mbps fall within that range. The 1080p HEVC VA-API maximum rises to 3.2 Mbps based on limited evidence, including one 1080p case. These Intel changes need hardware verification. The VBR targets are lower than the maxima, about 2.90 Mbps for a 4.2 Mbps maximum. QSV HEVC already exceeds the proposed budgets, so it retains its previous settings. Intel 1440p and 4K settings are unchanged. See the subsequent [NVIDIA NVENC results](NVENC.md).

@@ -160,6 +160,8 @@ describe('H.264 VideoToolbox review target', () => {
 
 describe('Compact budgets by encoder', () => {
   it.each([
+    { encoder: H264_ENCODER_CONFIGS.h264_nvenc, rates: [2000, 4200, 6500, 10000] },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_nvenc, rates: [2000, 3600, 6400, 9600] },
     { encoder: H264_ENCODER_CONFIGS.libx264, rates: [2000, 4200, 6500, 10000] },
     { encoder: H264_ENCODER_CONFIGS.h264_videotoolbox, rates: [2000, 4200, 6500, 10000] },
     { encoder: H264_ENCODER_CONFIGS.h264_vaapi, rates: [2000, 4200, 4800, 7200] },

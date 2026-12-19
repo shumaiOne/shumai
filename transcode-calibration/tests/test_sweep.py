@@ -1,5 +1,8 @@
+import json
 import unittest
 
+from benchmark.common import ROOT
+from benchmark.fixtures import read
 from benchmark.frontier import summarize
 from benchmark.sweep import expand
 
@@ -49,6 +52,35 @@ class SweepTests(unittest.TestCase):
                 ("hevc_qsv", "hevc", "auto", "high"),
             ],
         )
+
+    def test_nvenc_plans_pin_encoders_and_keep_the_baseline(self):
+        videos = read("videos", ROOT / "config")
+        for name, count in (
+            ("nvenc-screen", 96),
+            ("nvenc-natural", 36),
+            ("nvenc-refine", 70),
+            ("nvenc-hevc", 18),
+            ("nvenc", 96),
+        ):
+            with self.subTest(name=name):
+                plan = json.loads((ROOT / "config" / f"{name}.json").read_text())
+                trials = list(expand(plan, videos))
+                self.assertEqual(len(trials), count)
+                for _, _, profile in trials:
+                    self.assertEqual(profile["hardware_acceleration"], "auto")
+                    self.assertEqual(profile["encoder"], profile["codec"] + "_nvenc")
+                    if name != "nvenc":
+                        self.assertIn(int(profile["cq"]), range(18, 31))
+                if name == "nvenc":
+                    for quality in (None, "compact", "balanced", "high"):
+                        self.assertEqual(
+                            {
+                                (v["id"], p["encoder"])
+                                for _, v, p in trials
+                                if p.get("quality") == quality
+                            },
+                            {(v["id"], p["encoder"]) for _, v, p in trials[:24]},
+                        )
 
     def test_invalid_axes(self):
         for grid in [{"input": ["unsafe"]}, {"video": ["a"], "encoder": []}]:

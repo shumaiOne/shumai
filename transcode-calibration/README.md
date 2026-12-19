@@ -56,7 +56,7 @@ Analysis requires exactly one non-cover video stream in each file. Use short cli
 
 ## Try production profiles
 
-Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. VA-API uses compression level 4 and Intel Quick Sync uses fast for both codecs. Other hardware keeps its encoder defaults.
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. NVIDIA NVENC uses preset p4. VA-API uses compression level 4 and Intel Quick Sync uses fast for both codecs. Other hardware keeps its encoder defaults.
 
 ```sh
 uv run benchmark run --group quick --run-dir results/balanced
@@ -146,7 +146,17 @@ uv run python -m benchmark.sweep config/qsv-screen.json results/q-screen
 uv run python -m benchmark.sweep config/qsv.json results/q-final
 ```
 
-A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi, hevc_vaapi, h264_qsv and hevc_qsv. The encoder determines codec and acceleration. The benchmark restricts hardware detection to the requested encoder and fails the trial on software fallback. Normal worker detection order is unchanged. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+For [NVENC calibration](NVENC.md), use a machine with H.264 and HEVC Main10 NVENC support and prepare all standard fixtures including both web clips. The first four plans screen settings. The last compares the original MP4 defaults with the three named profiles. Use a `cq` axis (0–51) only with a pinned NVENC encoder. Zero selects automatic quality. The worker accepts the equivalent `--cq` option. Named profiles cannot be combined with raw overrides.
+
+```sh
+uv run python -m benchmark.sweep config/nvenc-screen.json results/nvenc-screen
+uv run python -m benchmark.sweep config/nvenc-natural.json results/nvenc-natural
+uv run python -m benchmark.sweep config/nvenc-refine.json results/nvenc-refine
+uv run python -m benchmark.sweep config/nvenc-hevc.json results/nvenc-hevc
+uv run python -m benchmark.sweep config/nvenc.json results/nvenc
+```
+
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi, hevc_vaapi, h264_qsv, hevc_qsv, h264_nvenc and hevc_nvenc. The encoder determines codec and acceleration. The benchmark restricts hardware detection to the requested encoder and fails the trial on software fallback. Normal worker detection order is unchanged. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
 Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 

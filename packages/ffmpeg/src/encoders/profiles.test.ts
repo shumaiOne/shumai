@@ -45,7 +45,7 @@ it.each([
   },
 )
 it('leaves uncalibrated hardware on its own defaults', () => {
-  expect(resolveTuning('hevc_nvenc', { quality: 'high' })).toBeUndefined()
+  expect(resolveTuning('hevc_amf', { quality: 'high' })).toBeUndefined()
 })
 
 it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
@@ -94,6 +94,33 @@ it.each([
       expect(args.join(' ')).toContain(`-b:v ${target}k -maxrate ${max}k`)
       expect(args.includes('main10')).toBe(encoder.name === 'hevc_qsv')
       expect(args.join(' ').includes('-idr_interval 0')).toBe('outputDir' in output)
+    }
+  }
+})
+
+it.each([
+  { encoder: H264_ENCODER_CONFIGS.h264_nvenc, highCq: 20 },
+  { encoder: HEVC_ENCODER_CONFIGS.hevc_nvenc, highCq: 19 },
+])('sets NVENC CQ and VBR limits once per $encoder.name rendition', ({ encoder, highCq }) => {
+  for (const [quality, cq, kbps] of [
+    ['compact', 26, 2000],
+    ['balanced', 25, 2875],
+    ['high', highCq, 7500],
+  ] as const) {
+    for (const output of [{ outputFile: 'file.mp4' }, { outputDir: 'hls' }]) {
+      const args = buildEncoderArgs(
+        encoder,
+        { inputFile: 'in', ...output, height: 720, width: 1280, profile: { quality } },
+        (_h, _w, _s, _fps, scale = 1) => 2_500_000 * scale,
+      )
+      expect(args.join(' ')).toContain(
+        `-rc:v vbr -cq:v ${cq} -b:v 0 -maxrate ${kbps}k -bufsize ${kbps * 2}k`,
+      )
+      expect(args.filter((arg) => arg === '-cq:v')).toHaveLength(1)
+      expect(args.includes('main10')).toBe(encoder.name === 'hevc_nvenc')
+      for (const flag of ['-spatial-aq', '-temporal-aq', '-forced-idr']) {
+        expect(args.includes(flag)).toBe('outputDir' in output)
+      }
     }
   }
 })

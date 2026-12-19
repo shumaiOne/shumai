@@ -1,0 +1,16 @@
+{
+  "grids": [
+    {
+      "video": ["mixed", "light", "fine", "coarse", "moving", "linear", "radial"],
+      "encoder": ["h264_nvenc", "hevc_nvenc"],
+      "cq": [24, 25],
+      "rate_scale": [1.15]
+    },
+    {
+      "video": ["mixed", "light", "fine", "coarse", "moving", "linear", "radial"],
+      "encoder": ["h264_nvenc", "hevc_nvenc"],
+      "cq": [19, 20, 21],
+      "rate_scale": [3]
+    }
+  ]
+}

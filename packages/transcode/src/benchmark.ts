@@ -39,6 +39,7 @@ export function parseBenchmark(args: string[]) {
       'rate-scale': string,
       detail: string,
       crf: string,
+      cq: string,
       maxrate: string,
       bufsize: string,
       json: { type: 'boolean' },
@@ -61,15 +62,17 @@ export function parseBenchmark(args: string[]) {
   const software = codec === 'h264' ? 'libx264' : 'libx265'
   const candidates =
     hardwareAcceleration === 'auto'
-      ? [codec + '_videotoolbox', codec + '_vaapi', codec + '_qsv']
+      ? [codec + '_videotoolbox', codec + '_vaapi', codec + '_qsv', codec + '_nvenc']
       : [software]
   if (v.encoder && !candidates.includes(v.encoder))
     throw new Error('Encoder must match codec and acceleration mode')
+  if (v.cq !== undefined && !v.encoder?.endsWith('_nvenc'))
+    throw new Error('CQ requires a pinned NVENC encoder')
   const profile =
     v.quality === undefined ? undefined : proxyProfileSchema.parse({ quality: v.quality })
   if (
     profile &&
-    [detail, v.crf, v.bufsize, v.maxrate, v['rate-scale']].some((x) => x !== undefined)
+    [detail, v.crf, v.cq, v.bufsize, v.maxrate, v['rate-scale']].some((x) => x !== undefined)
   )
     throw new Error('Production profiles cannot be mixed with tuning overrides')
   const rateScale = Number(v['rate-scale'] ?? 1)
@@ -90,6 +93,7 @@ export function parseBenchmark(args: string[]) {
     tuning: {
       detail,
       rateScale: v['rate-scale'] === undefined && !maxrate ? undefined : rateScale,
+      cq: integer(v.cq, 'CQ', 51),
       crf: integer(v.crf, 'CRF', 51),
       bufsize: rate(v.bufsize),
     },
@@ -168,7 +172,7 @@ export class BenchmarkEncoder extends VideoTranscoder {
 export async function benchmark(args: string[]) {
   if (args.includes('--help')) {
     console.log(
-      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--threads N] [--crf 0..51] [--maxrate 12000k] [--bufsize 24000k] [--json]',
+      'benchmark --input FILE --output NEW.mp4 [--codec h264|hevc] [--resolution 480p|720p|1080p|1440p|2160p] [--hardware-acceleration off|auto] [--quality compact|balanced|high] [--encoder NAME] [--rate-scale 0.75] [--detail grain|dark] [--threads N] [--crf 0..51] [--cq 0..51] [--maxrate 12000k] [--bufsize 24000k] [--json]',
     )
     return
   }
@@ -213,6 +217,7 @@ export async function benchmark(args: string[]) {
       threads: settings.threads,
       hardwareFallback: settings.hardwareAcceleration === 'auto' && encoder?.startsWith('libx'),
       preset: value('-preset'),
+      cq: value('-cq:v') === undefined ? undefined : Number(value('-cq:v')),
       crf: value('-crf') === undefined ? undefined : Number(value('-crf')),
       maxrate: value('-maxrate'),
       bufsize: value('-bufsize'),

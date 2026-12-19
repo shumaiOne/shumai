@@ -56,6 +56,7 @@ export interface EncoderTuning {
   detail?: 'grain' | 'dark'
   rateScale?: number
   rateOverrides?: Readonly<Partial<Record<number, number>>>
+  cq?: number
   crf?: number
   bufsize?: string
 }

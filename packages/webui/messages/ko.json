@@ -339,7 +339,7 @@
   "ffmpeg_threads": "FFmpeg 스레드",
   "ffmpeg_threads_description": "트랜스코딩 중 FFmpeg가 사용할 최대 CPU 스레드 수입니다. 0으로 설정하면 자동입니다.",
   "proxy_quality": "프록시 화질",
-  "proxy_quality_description": "소프트웨어 인코더, Apple VideoToolbox, VA-API 또는 Intel Quick Sync로 새로 만드는 MP4 및 HLS 프록시에 적용됩니다. 화질이 높을수록 더 많은 저장 공간과 재생 대역폭이 필요합니다. 다른 하드웨어 인코더는 기본값을 사용합니다.",
+  "proxy_quality_description": "소프트웨어 인코더, Apple VideoToolbox, NVIDIA NVENC, VA-API 또는 Intel Quick Sync로 새로 만드는 MP4 및 HLS 프록시에 적용됩니다. 화질이 높을수록 더 많은 저장 공간과 재생 대역폭이 필요합니다. 다른 하드웨어 인코더는 기본값을 사용합니다.",
   "proxy_compact": "용량 절약",
   "proxy_balanced": "균형",
   "proxy_high": "고화질",

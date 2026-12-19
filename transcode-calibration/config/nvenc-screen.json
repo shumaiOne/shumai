@@ -1,0 +1,10 @@
+{
+  "grids": [
+    {
+      "video": ["coarse", "mixed", "light", "moving"],
+      "encoder": ["h264_nvenc", "hevc_nvenc"],
+      "cq": [30, 26, 22, 18],
+      "rate_scale": [0.8, 1.15, 3]
+    }
+  ]
+}
