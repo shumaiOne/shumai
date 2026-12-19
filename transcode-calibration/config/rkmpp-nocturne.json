@@ -1,0 +1,13 @@
+{
+  "grids": [
+    {
+      "video": ["wall_hd", "wall_uhd"],
+      "encoder": ["h264_rkmpp"]
+    },
+    {
+      "video": ["wall_hd", "wall_uhd"],
+      "encoder": ["h264_rkmpp"],
+      "quality": ["compact", "balanced", "high"]
+    }
+  ]
+}

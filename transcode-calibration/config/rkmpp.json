@@ -1,0 +1,13 @@
+{
+  "grids": [
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed", "johnny", "westwindeasy", "drivingpov", "glasshalf", "life"],
+      "encoder": ["h264_rkmpp"]
+    },
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed", "johnny", "westwindeasy", "drivingpov", "glasshalf", "life"],
+      "encoder": ["h264_rkmpp"],
+      "quality": ["compact", "balanced", "high"]
+    }
+  ]
+}

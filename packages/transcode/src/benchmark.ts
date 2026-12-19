@@ -64,6 +64,7 @@ export function parseBenchmark(args: string[]) {
     hardwareAcceleration === 'auto'
       ? [codec + '_videotoolbox', codec + '_vaapi', codec + '_qsv', codec + '_nvenc']
       : [software]
+  if (hardwareAcceleration === 'auto' && codec === 'h264') candidates.push('h264_rkmpp')
   if (v.encoder && !candidates.includes(v.encoder))
     throw new Error('Encoder must match codec and acceleration mode')
   if (v.cq !== undefined && !v.encoder?.endsWith('_nvenc'))

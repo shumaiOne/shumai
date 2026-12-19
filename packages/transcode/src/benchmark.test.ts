@@ -43,6 +43,10 @@ describe('local benchmark', () => {
     ['--crf', '52'],
     ['--cq', '20'],
     ['--encoder', 'h264_nvenc'],
+    ['--encoder', 'h264_rkmpp'],
+    ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'hevc_rkmpp'],
+    ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'h264_rkmpp'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_rkmpp', '--cq', '20'],
     ['--hardware-acceleration', 'auto', '--encoder', 'hevc_nvenc'],
     ['--hardware-acceleration', 'auto', '--encoder', 'h264_qsv', '--cq', '20'],
     ['--hardware-acceleration', 'auto', '--encoder', 'h264_nvenc', '--cq', '52'],
@@ -274,33 +278,34 @@ describe('local benchmark', () => {
       expect(execute).toHaveBeenCalledOnce()
     },
   )
-  it('pins hardware and rejects silent software fallback', async () => {
-    const settings = parseBenchmark([
-      ...args,
-      '--hardware-acceleration',
-      'auto',
-      '--encoder',
-      'h264_videotoolbox',
-      '--rate-scale',
-      '0.5',
-    ])
-    const runner = new BenchmarkEncoder(settings)
-    const select = vi
-      .spyOn(runner, 'selectH264Encoder')
-      .mockResolvedValue(H264_ENCODER_CONFIGS.h264_videotoolbox)
-    const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
-    const options = proxyOptions(source, settings)
-    await runner.transcodeVideo(options)
-    expect(runner.args.join(' ')).toContain('-b:v 6000k')
-    expect(runner.args).not.toContain('-prio_speed')
-    expect(runner.args).not.toContain('-realtime')
-    expect(runner.attempts).toBe(1)
-    select.mockResolvedValue(H264_ENCODER_CONFIGS.libx264)
-    await expect(runner.transcodeVideo(options)).rejects.toThrow(
-      'Expected h264_videotoolbox, got libx264',
-    )
-    expect(execute).toHaveBeenCalledOnce()
-  })
+  it.each([H264_ENCODER_CONFIGS.h264_videotoolbox, H264_ENCODER_CONFIGS.h264_rkmpp])(
+    'pins $name and rejects silent software fallback',
+    async (encoder) => {
+      const settings = parseBenchmark([
+        ...args,
+        '--hardware-acceleration',
+        'auto',
+        '--encoder',
+        encoder.name,
+        '--rate-scale',
+        '0.5',
+      ])
+      const runner = new BenchmarkEncoder(settings)
+      const select = vi.spyOn(runner, 'selectH264Encoder').mockResolvedValue(encoder)
+      const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+      const options = proxyOptions(source, settings)
+      await runner.transcodeVideo(options)
+      expect(runner.args.join(' ')).toContain('-b:v 6000k')
+      expect(runner.args).not.toContain('-prio_speed')
+      expect(runner.args).not.toContain('-realtime')
+      expect(runner.attempts).toBe(1)
+      select.mockResolvedValue(H264_ENCODER_CONFIGS.libx264)
+      await expect(runner.transcodeVideo(options)).rejects.toThrow(
+        'Expected ' + encoder.name + ', got libx264',
+      )
+      expect(execute).toHaveBeenCalledOnce()
+    },
+  )
   it('removes partial files on encoder failure', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'bench-fail-'))
     vi.spyOn(MediaProbe.prototype, 'getVideoInfo').mockResolvedValue(source)

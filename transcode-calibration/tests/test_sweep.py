@@ -82,6 +82,31 @@ class SweepTests(unittest.TestCase):
                             {(v["id"], p["encoder"]) for _, v, p in trials[:24]},
                         )
 
+    def test_rkmpp_plans_use_h264_and_separate_local_inputs(self):
+        videos = read("videos", ROOT / "config")
+        for name, count in (("rkmpp", 12), ("rkmpp-web", 2), ("rkmpp-nocturne", 2)):
+            with self.subTest(name=name):
+                plan = json.loads((ROOT / "config" / f"{name}.json").read_text())
+                trials = list(expand(plan, videos))
+                self.assertEqual(len(trials), 4 * count)
+                inputs = {video["id"] for _, video, _ in trials}
+                self.assertEqual(len(inputs), count)
+                for _, video, profile in trials:
+                    self.assertEqual(bool(video["source_url"]), name == "rkmpp")
+                    if name == "rkmpp-nocturne":
+                        self.assertIn(video["id"], {"wall_hd", "wall_uhd"})
+                        self.assertNotIn("resolution", profile)
+                    if name == "rkmpp-web":
+                        self.assertIn("web", video["tags"].split("|"))
+                    self.assertEqual(profile["encoder"], "h264_rkmpp")
+                    self.assertEqual(profile["codec"], "h264")
+                    self.assertEqual(profile["hardware_acceleration"], "auto")
+                for quality in (None, "compact", "balanced", "high"):
+                    self.assertEqual(
+                        {v["id"] for _, v, p in trials if p.get("quality") == quality},
+                        inputs,
+                    )
+
     def test_invalid_axes(self):
         for grid in [{"input": ["unsafe"]}, {"video": ["a"], "encoder": []}]:
             with self.assertRaises(ValueError):

@@ -16,6 +16,7 @@ The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) uses the Com
 | HEVC QSV | 80% / 150% / 400% | fast | — |
 | H.264 VA-API | 60% / 115% / 300% | compression level 4 | — |
 | HEVC VA-API | 60% / 110% / 300% | compression level 4 | — |
+| [H.264 RKMPP](RKMPP.md) (provisional) | 65% / 115% / 300% | AVBR | — |
 | H.264 VideoToolbox | 65% / 115% / 300% | automatic | — |
 | HEVC VideoToolbox | 60% / 115% / 200% | automatic | — |
 
@@ -25,7 +26,7 @@ These columns assume 16:9 or 9:16 output. Shumai uses the existing dimension thr
 
 | Encoder | 720p | 1080p | 1440p | 2160p |
 | --- | ---: | ---: | ---: | ---: |
-| x264, H.264 VideoToolbox and H.264 NVENC | 2 | 4.2 | 6.5 | 10 |
+| x264, H.264 VideoToolbox, H.264 NVENC and H.264 RKMPP | 2 | 4.2 | 6.5 | 10 |
 | x265 and HEVC VideoToolbox | 1.5 | 3.2 | 5 | 8 |
 | H.264 VA-API and QSV | 2 | 4.2 | 4.8 | 7.2 |
 | HEVC VA-API | 1.5 | 3.2 | 4.8 | 7.2 |

@@ -58,6 +58,8 @@ export function resolveTuning(
         rateOverrides: quality === 'compact' ? compactHevcHd : undefined,
         rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality],
       }
+    // RKMPP provisionally shares the VideoToolbox H.264 budgets pending device measurements.
+    case 'h264_rkmpp':
     case 'h264_videotoolbox':
       return {
         rateOverrides: quality === 'compact' ? compactH264 : undefined,

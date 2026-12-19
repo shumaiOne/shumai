@@ -124,3 +124,19 @@ it.each([
     }
   }
 })
+
+it('keeps RKMPP AVBR and level 5.1 for MP4 and HLS with or without a profile', () => {
+  for (const output of [{ outputFile: 'file.mp4' }, { outputDir: 'hls' }]) {
+    const input = { inputFile: 'in', ...output, height: 1080, width: 1920 }
+    const encoder = H264_ENCODER_CONFIGS.h264_rkmpp
+    const base = ['-c:v', 'h264_rkmpp', '-level', '51', '-rc_mode', 'AVBR', '-b:v']
+    expect(buildEncoderArgs(encoder, input, () => 4_500_000)).toEqual([...base, '4500k'])
+    expect(
+      buildEncoderArgs(
+        encoder,
+        { ...input, profile: { quality: 'high' } },
+        (_h, _w, _s, _fps, scale = 1) => 4_500_000 * scale,
+      ),
+    ).toEqual([...base, '13500k'])
+  }
+})

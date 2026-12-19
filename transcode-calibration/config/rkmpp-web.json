@@ -1,0 +1,13 @@
+{
+  "grids": [
+    {
+      "video": ["web_test1", "web_test2"],
+      "encoder": ["h264_rkmpp"]
+    },
+    {
+      "video": ["web_test1", "web_test2"],
+      "encoder": ["h264_rkmpp"],
+      "quality": ["compact", "balanced", "high"]
+    }
+  ]
+}
