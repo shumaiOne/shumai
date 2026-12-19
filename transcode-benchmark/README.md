@@ -18,8 +18,16 @@ Open the printed report.html locally. Each new run has its own directory in resu
 | Group | Included cases | Resources |
 | --- | --- | --- |
 | quick | Four synthetic gradient and grain encodes | Local generation, roughly 1 GB of working space |
-| standard (default) | 24 encodes across seven synthetic sources, two Nocturne masters and five AOM clips | About 3.6 GiB of prepared footage. Allow 55 GiB free |
-| full or --all | 28 encodes including a higher quality setting, two more Nocturne excerpts and another AOM clip | Allow at least 90 GiB free and substantial CPU time |
+| standard (default) | 28 encodes across seven synthetic sources, two Nocturne masters, five AOM clips and two local web clips | Allow 100 GiB free including decoded references |
+| full or --all | 32 encodes including a higher quality setting, two more Nocturne excerpts and another AOM clip | Allow at least 135 GiB free and substantial CPU time |
+
+### Web fixtures
+
+Place both H.264 MP4s under `videos/web/` for the full standard comparison. The suite uses a 60-second excerpt of `test1.mp4` (1080p60, 4.85 Mbps video) and all of `test2.mp4` (10 seconds, 720p24, 5.16 Mbps video). The first starts at 00:21:29.255 of the original. Copy the prepared clips when moving to another machine. The media stays outside Git. The hashes in `config/videos.csv` identify the exact inputs.
+
+Run `uv run benchmark run --tag web --quality high` to check the four cases. Each clip runs once in software and once with automatic hardware selection. VMAF and full-reference CAMBI use all frames. These clips have no annotated grain regions. Group runs warn and skip absent local web clips, leaving 24 standard cases if both are missing. Explicit selections and saved runs require their selected inputs. A checksum mismatch always fails the case.
+
+### Selecting cases
 
 Each level includes the previous level. Filters select matching enabled cases across all groups. Use --video nocturne_dark_wall_sdr for the four-way comparison. The same 10-bit SDR input goes to software H.264 and HEVC plus both codecs with hardware detection. Check the actual encoder on each row. Auto can fall back to software. Use --case wall for HDR HEVC alone. The former --video wall is now --video nocturne_dark_wall_hdr and includes the experimental high bitrate profile.
 

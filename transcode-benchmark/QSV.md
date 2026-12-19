@@ -1,5 +1,7 @@
 # Intel Quick Sync proxy calibration
 
+These measurements predate the [95% source limit and expanded standard suite](SOURCE-BUDGETS.md).
+
 The original QSV settings produced very large proxies on this Intel system. On ten seconds of 4K SDR Nocturne, H.264 averaged 137 Mbps and HEVC Main10 averaged 649 Mbps, despite a requested maximum of 12 Mbps. FFmpeg reported constant quantization (CQP) with `-global_quality 26` in verbose probes for both codecs.
 
 The new profiles use variable bitrate (VBR) for MP4 and HLS. Balanced used 51.1 MB across the suite, compared with 1,485.9 MB before the PR. This reduction comes with lower quality on demanding material. High improved average VMAF and CAMBI over the original settings across both codecs combined, while retaining less texture. The HEVC baseline alone still scored better than HEVC High on all five averages.

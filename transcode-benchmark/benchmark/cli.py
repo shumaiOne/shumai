@@ -242,6 +242,20 @@ def main():
         return report(folder)
     config = ROOT / "config" if new or not folder else folder / "config"
     cases = list(select(args, config))
+    # Local web fixtures are not distributed. Keep saved runs and explicit
+    # selections strict so that missing inputs cannot change a comparison.
+    if (new or not folder) and not any((args.case, args.video, args.tag, args.profile)):
+        missing = {
+            file_for(v)
+            for _, v, _ in cases
+            if "web" in v["tags"].split("|")
+            and not v["source_url"]
+            and not file_for(v).is_file()
+        }
+        if missing:
+            for path in sorted(missing):
+                print(f"Skipping missing local web fixture {path}", file=sys.stderr)
+            cases = [row for row in cases if file_for(row[1]) not in missing]
     if not cases:
         parser.error("No enabled cases matched")
     if not new and folder:

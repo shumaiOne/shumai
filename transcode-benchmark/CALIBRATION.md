@@ -17,9 +17,13 @@ The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) multiplies t
 | H.264 VideoToolbox | 65% / 115% / 300% | automatic | — |
 | HEVC VideoToolbox | 60% / 115% / 200% | automatic | — |
 
+Compact H.264 VideoToolbox uses 4.2 Mbps on the 1080p rung in place of the usual 65% multiplier. Other rungs retain the multiplier. Low frame rates can reduce these budgets.
+
+All quality levels share a limit of 95% of the source video bitrate when known. Shumai uses the lower of this limit and the adjusted resolution budget, subject to the existing minimum bitrate. Compact, Balanced and High can converge on compressed material. Audio, container overhead and rate control can still make a proxy larger than the original. See the [source bitrate comparisons](SOURCE-BUDGETS.md).
+
 At High, the 1080p and 4K rates are 13.5 and 36 Mbps respectively, with two exceptions. HEVC VideoToolbox targets 9 and 24 Mbps. HEVC Quick Sync uses maxima of 18 and 48 Mbps with targets of 12.41 and 33.10 Mbps. Sustaining 36 Mbps costs about 270 decimal MB per minute for one video stream. Short files can exceed this average. Allow for audio, muxing and additional renditions, formats or codecs. HLS reports bandwidth measured from the actual segments.
 
-The worker resolves settings per encoder attempt, including fallback to software. Other hardware retains its existing settings. The 180p preview is unchanged.
+The worker resolves settings per encoder attempt, including fallback to software. Other hardware retains its existing settings. The 180p preview keeps its own ladder and uses the same source limit.
 
 ## Selection
 

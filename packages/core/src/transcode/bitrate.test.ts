@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import {
+  buildEncoderArgs,
+  H264_ENCODER_CONFIGS,
+  HEVC_ENCODER_CONFIGS,
+} from '@shumai/ffmpeg/src/encoders'
 import { calculateEffectiveBitrateBps } from './bitrate'
 
 describe('browser proxy rate budget', () => {
@@ -37,7 +42,7 @@ describe('browser proxy rate budget', () => {
       source: 5000000,
       fps: 24,
       scale: 3,
-      expected: 6000000,
+      expected: 4750000,
     },
     { name: '4K', width: 3840, height: 2160, source: 100e6, fps: 60, scale: 1, expected: 12e6 },
     {
@@ -47,7 +52,7 @@ describe('browser proxy rate budget', () => {
       source: 1e6,
       fps: 24,
       scale: 0.5,
-      expected: 1200000,
+      expected: 950000,
     },
     {
       name: 'low frame rate',
@@ -70,4 +75,84 @@ describe('browser proxy rate budget', () => {
   ])('$name', ({ width, height, source, fps, scale, expected }) => {
     expect(calculateEffectiveBitrateBps(height, width, source, fps, scale)).toBe(expected)
   })
+})
+
+describe('shared source limit', () => {
+  it.each([
+    { source: 5_000_000, targets: [4750, 4750, 4750] },
+    { source: 10_000_000, targets: [7800, 9500, 9500] },
+    { source: 28_894_185, targets: [7800, 13800, 27449] },
+    { source: 100_000_000, targets: [7800, 13800, 36000] },
+    { source: undefined, targets: [7800, 13800, 36000] },
+  ])('caps 4K H.264 VideoToolbox at the lower budget for $source bps', ({ source, targets }) => {
+    for (const [i, quality] of (['compact', 'balanced', 'high'] as const).entries()) {
+      const args = buildEncoderArgs(
+        H264_ENCODER_CONFIGS.h264_videotoolbox,
+        {
+          inputFile: 'input',
+          outputFile: 'file.mp4',
+          width: 3840,
+          height: 2160,
+          sourceVideoBitrate: source,
+          profile: { quality },
+        },
+        calculateEffectiveBitrateBps,
+        60,
+      )
+      expect(args.join(' ')).toContain(`-b:v ${targets[i]}k`)
+    }
+  })
+
+  it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_qsv])(
+    'keeps the existing VBR target below the maximum for $name',
+    (encoder) => {
+      const args = buildEncoderArgs(
+        encoder,
+        {
+          inputFile: 'input',
+          outputDir: 'hls',
+          width: 3840,
+          height: 2160,
+          sourceVideoBitrate: 5_000_000,
+          profile: { quality: 'high' },
+        },
+        calculateEffectiveBitrateBps,
+        60,
+      )
+      expect(args.join(' ')).toContain('-b:v 3276k -maxrate 4750k')
+    },
+  )
+})
+
+describe('H.264 VideoToolbox review target', () => {
+  it.each([
+    { width: 1920, height: 1080, source: 8e6, fps: 60, targets: [4200, 5175, 7600] },
+    { width: 1080, height: 1920, source: 5e6, fps: 30, targets: [4200, 4750, 4750] },
+    { width: 1920, height: 800, source: 3e6, fps: 24, targets: [2850, 2850, 2850] },
+    { width: 1920, height: 1080, source: 8e6, fps: 12, targets: [2100, 2588, 6750] },
+    { width: 1280, height: 720, source: 8e6, fps: 60, targets: [1625, 2875, 7500] },
+    { width: 2560, height: 1440, source: 40e6, fps: 60, targets: [5200, 9200, 24000] },
+  ])(
+    'applies the ladder before the caps at $width × $height and $fps fps',
+    ({ width, height, source, fps, targets }) => {
+      for (const [i, quality] of (['compact', 'balanced', 'high'] as const).entries()) {
+        for (const output of [{ outputFile: 'file.mp4' }, { outputDir: 'hls' }]) {
+          const args = buildEncoderArgs(
+            H264_ENCODER_CONFIGS.h264_videotoolbox,
+            {
+              inputFile: 'input',
+              ...output,
+              width,
+              height,
+              sourceVideoBitrate: source,
+              profile: { quality },
+            },
+            calculateEffectiveBitrateBps,
+            fps,
+          )
+          expect(args.join(' ')).toContain(`-b:v ${targets[i]}k`)
+        }
+      }
+    },
+  )
 })

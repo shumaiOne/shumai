@@ -44,6 +44,7 @@ export function buildEncoderArgs(
       params.sourceVideoBitrate,
       frameRate,
       params.tuning?.rateScale,
+      params.tuning?.rateOverride,
     ),
     main10Software && !requested ? undefined : requested,
   )

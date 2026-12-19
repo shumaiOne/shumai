@@ -1,5 +1,7 @@
 # Standard proxy benchmarks
 
+These measurements predate the [95% source limit and expanded standard suite](SOURCE-BUDGETS.md).
+
 All 24 standard cases at each setting, including the original encoder defaults. Each case contributes equally to each available metric. VMAF uses 23 SDR cases, full-reference CAMBI uses all 24, and the three grain columns use the 13 annotated cases. Strength measures texture amplitude, Fine measures high-frequency amplitude and Gain measures projection onto source grain. Values closer to 1 are better for all three. File size sums actual MP4 bytes in decimal MB.
 
 ## Findings

@@ -36,6 +36,59 @@ class ProductionProfileTests(unittest.TestCase):
         self.assertEqual(exc.exception.code, 2)
         return err.getvalue()
 
+    def test_standard_web_inputs_and_saved_selection(self):
+        media = self.root / "media"
+        web = media / "web"
+        web.mkdir(parents=True)
+        run = self.root / "with-web"
+        for name in ("test1.mp4", "test2.mp4"):
+            (web / name).touch()
+        with patch("benchmark.fixtures.VIDEOS", media):
+            self.invoke(run, "transcode", "--group", "standard")
+            web_rows = [
+                call.args
+                for call in self.process.call_args_list
+                if "web" in call.args[3]["tags"].split("|")
+            ]
+            self.assertCountEqual(
+                [
+                    (v["path"], p["codec"], p["hardware_acceleration"])
+                    for _, _, _, v, p, *_ in web_rows
+                ],
+                [
+                    (f"web/test{i}.mp4", "h264", hw)
+                    for i in (1, 2)
+                    for hw in ("off", "auto")
+                ],
+            )
+            for _, _, c, v, *_ in web_rows:
+                self.assertEqual(
+                    (c["vmaf"], c["cambi"], c["grain"]), ("true", "true", "false")
+                )
+                self.assertEqual(len(v["sha256"]), 64)
+            (web / "test1.mp4").unlink()
+            self.process.reset_mock()
+            with redirect_stderr(io.StringIO()) as err:
+                self.invoke(self.root / "partial", "transcode")
+            self.assertIn("test1.mp4", err.getvalue())
+            self.assertEqual(
+                sum(
+                    call.args[3]["id"] == "web_test1"
+                    for call in self.process.call_args_list
+                ),
+                0,
+            )
+            for flags in [("transcode", "--resume"), ("analyze", "--tag", "web")]:
+                self.process.reset_mock()
+                self.invoke(run, *flags)
+                self.assertEqual(
+                    sum(
+                        call.args[3]["id"] == "web_test1"
+                        for call in self.process.call_args_list
+                    ),
+                    2,
+                )
+
     def test_defaults_and_single_flags(self):
         for quality, flags in [
             ("balanced", []),

@@ -31,7 +31,13 @@ export function resolveTuning(
     case 'hevc_vaapi':
       return { rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality] }
     case 'h264_videotoolbox':
-      return { rateScale: { compact: 0.65, balanced: 1.15, high: 3 }[quality] }
+      if (quality === 'compact') {
+        return {
+          rateScale: 0.65,
+          rateOverride: { referenceBps: 4_500_000, targetBps: 4_200_000 },
+        }
+      }
+      return { rateScale: quality === 'balanced' ? 1.15 : 3 }
     case 'hevc_videotoolbox':
       return { rateScale: { compact: 0.6, balanced: 1.15, high: 2 }[quality] }
   }

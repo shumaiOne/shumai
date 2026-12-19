@@ -1,3 +1,5 @@
+import type { EncoderTuning } from './types'
+
 export function parseBitrateKbps(bitrate: string | number): number {
   if (typeof bitrate === 'number') {
     return Math.round(bitrate / 1000)
@@ -22,6 +24,7 @@ export type BitrateBudget = (
   sourceBitrate?: number,
   frameRate?: number | string,
   rateScale?: number,
+  rateOverride?: EncoderTuning['rateOverride'],
 ) => number
 
 export function bitrateLimits(budgetBps: number, overrideKbps?: number) {
