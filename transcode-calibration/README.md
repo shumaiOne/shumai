@@ -1,4 +1,4 @@
-# Transcode quality benchmark
+# Transcode calibration
 
 Run this suite manually on the machine that will encode the video. It operates on local files. It uses Shumai's production MP4 encoder, probing, best-match ladder and bitrate policy. It skips the queue, database, object storage, playlists and team settings. Docker and a running server are unnecessary.
 
@@ -7,7 +7,7 @@ Run this suite manually on the machine that will encode the video. It operates o
 Install the repository's Bun dependencies at the root. Install uv, FFmpeg and ffprobe with software x264, x265, FFV1, zscale and tonemap support, plus the standalone [Netflix vmaf CLI](https://github.com/Netflix/vmaf) with full-reference CAMBI. The FFmpeg filter alone is insufficient. Tested with FFmpeg 8.1 and vmaf 3.2.0. Use Python 3.12 or 3.13.
 
 ```sh
-cd transcode-benchmark
+cd transcode-calibration
 uv sync --locked
 uv run benchmark setup
 uv run benchmark run --group quick

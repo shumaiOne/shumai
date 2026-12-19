@@ -10,7 +10,7 @@ const compactH264 = { ...compactH264Hd, 8_000_000: 6_500_000, 12_000_000: 10_000
 const compactHevcHd = { 4_500_000: 3_200_000 }
 const compactHevc = { ...compactHevcHd, 8_000_000: 5_000_000, 12_000_000: 8_000_000 }
 
-// Calibrated against the browser bitrate ladder. See transcode-benchmark/CALIBRATION.md.
+// Calibrated against the browser bitrate ladder. See transcode-calibration/CALIBRATION.md.
 // Resolve per attempt so a software retry always gets its own CRF and preset.
 export function resolveTuning(
   encoder: string,
