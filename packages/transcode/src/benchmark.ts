@@ -62,7 +62,13 @@ export function parseBenchmark(args: string[]) {
   const software = codec === 'h264' ? 'libx264' : 'libx265'
   const candidates =
     hardwareAcceleration === 'auto'
-      ? [codec + '_videotoolbox', codec + '_vaapi', codec + '_qsv', codec + '_nvenc']
+      ? [
+          codec + '_videotoolbox',
+          codec + '_vaapi',
+          codec + '_qsv',
+          codec + '_nvenc',
+          codec + '_amf',
+        ]
       : [software]
   if (hardwareAcceleration === 'auto' && codec === 'h264') candidates.push('h264_rkmpp')
   if (v.encoder && !candidates.includes(v.encoder))

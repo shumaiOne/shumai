@@ -56,7 +56,7 @@ Analysis requires exactly one non-cover video stream in each file. Use short cli
 
 ## Try production profiles
 
-Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. NVIDIA NVENC uses preset p4. VA-API uses compression level 4 and Intel Quick Sync uses fast for both codecs. Rockchip RKMPP uses provisional H.264 bitrate settings. Other hardware keeps its encoder defaults.
+Both `run` and `transcode` accept `--quality compact|balanced|high` and default to `balanced`. This selects the worker’s encoder settings without changing the selected cases. Software uses x264 fast or x265 medium. VideoToolbox handles speed automatically. NVIDIA NVENC uses preset p4. AMD AMF uses balanced peak VBR. VA-API uses compression level 4 and Intel Quick Sync uses fast for both codecs. Rockchip RKMPP uses provisional H.264 bitrate settings. Other hardware keeps its encoder defaults.
 
 ```sh
 uv run benchmark run --group quick --run-dir results/balanced
@@ -156,13 +156,20 @@ uv run python -m benchmark.sweep config/nvenc-hevc.json results/nvenc-hevc
 uv run python -m benchmark.sweep config/nvenc.json results/nvenc
 ```
 
+For [AMD AMF calibration](AMF.md), prepare the two native HD crops described there alongside the standard fixtures and web clips. An explicit `rate_scale` of 1 enables peak VBR for H.264 AMF. Omit the axis for the original H.264 QVBR comparison. HEVC always uses peak VBR.
+
+```bash
+uv run python -m benchmark.sweep config/amf-screen.json results/amf-screen
+uv run python -m benchmark.sweep config/amf.json results/amf
+```
+
 For [Rockchip RKMPP verification](RKMPP.md), run the H.264 plan on a device with a working `h264_rkmpp` encoder. The public plan works without the local web clips.
 
 ```sh
 uv run python -m benchmark.sweep config/rkmpp.json results/rkmpp
 ```
 
-A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi, hevc_vaapi, h264_qsv, hevc_qsv, h264_nvenc, hevc_nvenc and h264_rkmpp. The encoder determines codec and acceleration. The benchmark restricts hardware detection to the requested encoder and fails the trial on software fallback. Normal worker detection order is unchanged. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
+A plan contains a list of grids. Every field is an array. Each grid expands to the Cartesian product of its fields. Supply video IDs from videos.csv and encoder names from libx264, libx265, h264_videotoolbox, hevc_videotoolbox, h264_vaapi, hevc_vaapi, h264_qsv, hevc_qsv, h264_nvenc, hevc_nvenc, h264_amf, hevc_amf and h264_rkmpp. The encoder determines codec and acceleration. The benchmark restricts hardware detection to the requested encoder and fails the trial on software fallback. Normal worker detection order is unchanged. Exact duplicate input combinations are skipped. The optional top-level repeat count alternates forward and reverse order. Add --resume to the original sweep command after interruption. Keep the plan and code unchanged when resuming.
 
 Use `rate_scale` in (0, 4] to multiply the reference bitrate before source and frame-rate constraints. The untuned 1.0 reference uses 2.5 Mbps at 720p, 4.5 Mbps at 1080p and 12 Mbps at 2160p for video. This is a rate-control input. A short file can exceed that average due to buffering and hardware behavior. Inspect actual bytes, including audio and container overhead. Unconstrained constant quality and the standalone absolute --maxrate override are excluded from sweeps. Software supports crf, bufsize and detail. Use `detail: ["grain"]` for grain tuning or `detail: ["dark"]` for adaptive quantization mode 3.
 

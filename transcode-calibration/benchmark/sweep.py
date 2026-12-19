@@ -18,6 +18,8 @@ ENCODERS = {
     "libx264": ("h264", "off"),
     "libx265": ("hevc", "off"),
     "h264_rkmpp": ("h264", "auto"),
+    "h264_amf": ("h264", "auto"),
+    "hevc_amf": ("hevc", "auto"),
     "h264_nvenc": ("h264", "auto"),
     "hevc_nvenc": ("hevc", "auto"),
     "h264_qsv": ("h264", "auto"),

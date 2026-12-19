@@ -43,6 +43,9 @@ describe('local benchmark', () => {
     ['--crf', '52'],
     ['--cq', '20'],
     ['--encoder', 'h264_nvenc'],
+    ['--encoder', 'h264_amf'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'hevc_amf'],
+    ['--hardware-acceleration', 'auto', '--encoder', 'h264_amf', '--cq', '20'],
     ['--encoder', 'h264_rkmpp'],
     ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'hevc_rkmpp'],
     ['--hardware-acceleration', 'auto', '--codec', 'hevc', '--encoder', 'h264_rkmpp'],
@@ -271,6 +274,42 @@ describe('local benchmark', () => {
       const opts = proxyOptions(source, settings)
       await runner.transcodeVideo(opts)
       expect(runner.args.join(' ')).toContain('-cq:v 18 -b:v 0 -maxrate 36000k')
+      select.mockResolvedValue(
+        codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265,
+      )
+      await expect(runner.transcodeVideo(opts)).rejects.toThrow('Expected ' + name)
+      expect(execute).toHaveBeenCalledOnce()
+    },
+  )
+  it.each(['h264', 'hevc'] as const)(
+    'pins %s AMF ahead of VA-API only in a benchmark',
+    async (codec) => {
+      const name = codec + '_amf'
+      const options = [
+        ...args,
+        '--codec',
+        codec,
+        '--hardware-acceleration',
+        'auto',
+        '--encoder',
+        name,
+      ]
+      const settings = parseBenchmark([...options, '--rate-scale', '1'])
+      const runner = new BenchmarkEncoder(settings)
+      vi.spyOn(VideoTranscoder.prototype, 'getAvailableEncoders').mockResolvedValue(
+        new Set([name, codec + '_vaapi']),
+      )
+      vi.spyOn(runner, 'isEncoderUsable').mockResolvedValue(true)
+      const pinned = await runner.selectVideoEncoder(codec, 'auto', 'linux')
+      expect(pinned.name).toBe(name)
+      const select = vi
+        .spyOn(runner, codec === 'h264' ? 'selectH264Encoder' : 'selectHevcEncoder')
+        .mockResolvedValue(pinned)
+      const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
+      const opts = proxyOptions(source, settings)
+      await runner.transcodeVideo(opts)
+      expect(runner.args.join(' ')).toContain('-rc vbr_peak')
+      expect(runner.args.join(' ')).toContain('-maxrate 12000k -bufsize 24000k')
       select.mockResolvedValue(
         codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265,
       )

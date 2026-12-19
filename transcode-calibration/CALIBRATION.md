@@ -4,12 +4,14 @@ The default is Balanced quality. Compare its total MP4 bytes against the origina
 
 ## Production profiles
 
-The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) uses the Compact budgets below where listed. For other resolutions and quality levels it multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target. [NVIDIA NVENC](NVENC.md) uses variable bitrate with a target quality (CQ) and maximum bitrate. VA-API and Intel Quick Sync use variable bitrate with the scaled value as its maximum. The target is the maximum divided by 1.45 and rounded up to whole kbps.
+The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) uses the Compact budgets below where listed. For other resolutions and quality levels it multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target. [NVIDIA NVENC](NVENC.md) uses variable bitrate with a target quality (CQ) and maximum bitrate. VA-API and Intel Quick Sync use variable bitrate with the scaled value as its maximum. The target is the maximum divided by 1.45 and rounded up to whole kbps. [AMD AMF](AMF.md) targets 95% of the adjusted maximum, rounded to the nearest kbps.
 
 | Encoder | Compact fallback / Balanced / High | Encoder preset | CRF or CQ by quality |
 | --- | --- | --- | --- |
 | x264 | 60% / 115% / 300% | fast | 26 / 22 / 20 |
 | x265 | 60% / 110% / 300% | medium | 25 / 24 / 16 |
+| H.264 AMF | 80% / 150% / 300% | balanced | Peak VBR |
+| HEVC AMF | 60% / 115% / 300% | balanced | Peak VBR |
 | H.264 NVENC | 80% / 115% / 300% | p4 | CQ 26 / 25 / 20 |
 | HEVC NVENC | 80% / 115% / 300% | p4 | CQ 26 / 25 / 19 |
 | H.264 QSV | 60% / 125% / 300% | fast | — |
@@ -26,8 +28,8 @@ These columns assume 16:9 or 9:16 output. Shumai uses the existing dimension thr
 
 | Encoder | 720p | 1080p | 1440p | 2160p |
 | --- | ---: | ---: | ---: | ---: |
-| x264, H.264 VideoToolbox, H.264 NVENC and H.264 RKMPP | 2 | 4.2 | 6.5 | 10 |
-| x265 and HEVC VideoToolbox | 1.5 | 3.2 | 5 | 8 |
+| x264, H.264 VideoToolbox, H.264 NVENC, H.264 AMF and H.264 RKMPP | 2 | 4.2 | 6.5 | 10 |
+| x265, HEVC VideoToolbox and HEVC AMF | 1.5 | 3.2 | 5 | 8 |
 | H.264 VA-API and QSV | 2 | 4.2 | 4.8 | 7.2 |
 | HEVC VA-API | 1.5 | 3.2 | 4.8 | 7.2 |
 | HEVC QSV and HEVC NVENC | 2 | 3.6 | 6.4 | 9.6 |

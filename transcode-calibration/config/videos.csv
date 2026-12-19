@@ -20,3 +20,5 @@ wall_hd,netflix/wall-hd.y4m,,,,,sdr|grain|nocturne,640:192:1024:448,0,48,Netflix
 wall_uhd,netflix/wall-uhd.y4m,,,,,sdr|grain|nocturne,2560:192:1024:448|2560:960:1024:384,0,48,Netflix Nocturne · Wall · UHD 24p
 web_test1,web/test1.mp4,,,60,1538f6af1682fe579e61b017f9aa36095b4d5ee970b5b6f93a3051cde7a511c6,web|sdr,,,,Web · H.264 1080p60 · 4.85 Mbps
 web_test2,web/test2.mp4,,,10,131ee598a2a6db7f271e42fdd465b492eb3dc6c71569aab16f13acf2e2cfa593,web|sdr,,,,Web · H.264 720p24 · 5.16 Mbps
+amf_wall_sdr,netflix/amf-wall-sdr.mkv,,,,,sdr|grain|nocturne,640:192:1024:448,0,120,Netflix Nocturne · Wall · HD SDR 60p
+amf_wall_hdr,netflix/amf-wall-hdr.mkv,,,,,hdr|grain|nocturne,640:192:1024:448,0,120,Netflix Nocturne · Wall · HD HDR 60p

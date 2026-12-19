@@ -350,7 +350,7 @@
   "ffmpeg_threads": "FFmpeg 线程数",
   "ffmpeg_threads_description": "FFmpeg 转码时使用的最大 CPU 线程数。设置为 0 表示自动。",
   "proxy_quality": "代理视频质量",
-  "proxy_quality_description": "适用于使用软件编码、Apple VideoToolbox、NVIDIA NVENC、VA-API 或 Intel Quick Sync 新生成的 MP4 和 HLS 代理视频。质量越高，占用的存储空间和播放带宽越大。Rockchip RKMPP 的 H.264 代理也使用这些设置，尚待实机验证。其他硬件编码器使用默认设置。",
+  "proxy_quality_description": "适用于使用软件编码、Apple VideoToolbox、NVIDIA NVENC、AMD AMF、VA-API 或 Intel Quick Sync 新生成的 MP4 和 HLS 代理视频。质量越高，占用的存储空间和播放带宽越大。Rockchip RKMPP 的 H.264 代理也使用这些设置，尚待实机验证。其他硬件编码器使用默认设置。",
   "proxy_compact": "省空间",
   "proxy_balanced": "均衡",
   "proxy_high": "高质量",

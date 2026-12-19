@@ -30,6 +30,16 @@ export function resolveTuning(
         detail: quality === 'high' ? 'dark' : undefined,
         rateScale: { compact: 0.6, balanced: 1.1, high: 3 }[quality],
       }
+    case 'h264_amf':
+      return {
+        rateOverrides: quality === 'compact' ? compactH264 : undefined,
+        rateScale: { compact: 0.8, balanced: 1.5, high: 3 }[quality],
+      }
+    case 'hevc_amf':
+      return {
+        rateOverrides: quality === 'compact' ? compactHevc : undefined,
+        rateScale: { compact: 0.6, balanced: 1.15, high: 3 }[quality],
+      }
     case 'h264_nvenc':
       return {
         cq: { compact: 26, balanced: 25, high: 20 }[quality],

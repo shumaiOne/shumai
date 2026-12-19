@@ -23,17 +23,19 @@ def sample(source, size, encoder="libx264", width=1280, **options):
 
 
 class StorageTests(unittest.TestCase):
-    def test_qsv_explicit_unit_scale_is_a_vbr_candidate(self):
-        rows = list(
-            storage_rows(
-                [
-                    sample("a", 900, "hevc_qsv"),
-                    sample("a", 300, "hevc_qsv", rate_scale="1"),
-                ]
-            )
-        )
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["sizeRatio"], 1 / 3)
+    def test_explicit_unit_scale_can_switch_rate_control(self):
+        for encoder in ("hevc_qsv", "h264_qsv", "h264_amf"):
+            with self.subTest(encoder=encoder):
+                rows = list(
+                    storage_rows(
+                        [
+                            sample("a", 900, encoder),
+                            sample("a", 300, encoder, rate_scale="1"),
+                        ]
+                    )
+                )
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["sizeRatio"], 1 / 3)
 
     def test_compare_total_bytes_and_flag_outliers(self):
         rows = list(

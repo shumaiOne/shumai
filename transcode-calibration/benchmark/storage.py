@@ -18,8 +18,12 @@ PROFILE_METADATA = {
 
 def tuning_options(profile, encoder):
     overrides = {k: v for k, v in profile.items() if k not in PROFILE_METADATA}
-    # QSV switches from constant quantization to VBR even at an explicit 1x.
-    if not encoder.endswith("_qsv") and float(overrides.get("rate_scale", 1)) == 1:
+    # An explicit 1x switches QSV and H.264 AMF to peak-constrained VBR.
+    if (
+        encoder != "h264_amf"
+        and not encoder.endswith("_qsv")
+        and float(overrides.get("rate_scale", 1)) == 1
+    ):
         overrides.pop("rate_scale", None)
     return tuple(sorted(overrides.items()))
 

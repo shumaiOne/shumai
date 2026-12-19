@@ -103,25 +103,27 @@ describe('shared source limit', () => {
     }
   })
 
-  it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_qsv])(
-    'keeps the existing VBR target below the maximum for $name',
-    (encoder) => {
-      const args = buildEncoderArgs(
-        encoder,
-        {
-          inputFile: 'input',
-          outputDir: 'hls',
-          width: 3840,
-          height: 2160,
-          sourceVideoBitrate: 5_000_000,
-          profile: { quality: 'high' },
-        },
-        calculateEffectiveBitrateBps,
-        60,
-      )
-      expect(args.join(' ')).toContain('-b:v 3276k -maxrate 4750k')
-    },
-  )
+  it.each([
+    { encoder: H264_ENCODER_CONFIGS.h264_vaapi, target: 3276 },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_qsv, target: 3276 },
+    { encoder: H264_ENCODER_CONFIGS.h264_amf, target: 4513 },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_amf, target: 4513 },
+  ])('applies the $encoder.name VBR target after the source cap', ({ encoder, target }) => {
+    const args = buildEncoderArgs(
+      encoder,
+      {
+        inputFile: 'input',
+        outputDir: 'hls',
+        width: 3840,
+        height: 2160,
+        sourceVideoBitrate: 5_000_000,
+        profile: { quality: 'high' },
+      },
+      calculateEffectiveBitrateBps,
+      60,
+    )
+    expect(args.join(' ')).toContain(`-b:v ${target}k -maxrate 4750k`)
+  })
 })
 
 describe.each([H264_ENCODER_CONFIGS.h264_videotoolbox, H264_ENCODER_CONFIGS.h264_rkmpp])(
@@ -165,6 +167,8 @@ describe.each([H264_ENCODER_CONFIGS.h264_videotoolbox, H264_ENCODER_CONFIGS.h264
 
 describe('Compact budgets by encoder', () => {
   it.each([
+    { encoder: H264_ENCODER_CONFIGS.h264_amf, rates: [2000, 4200, 6500, 10000] },
+    { encoder: HEVC_ENCODER_CONFIGS.hevc_amf, rates: [1500, 3200, 5000, 8000] },
     { encoder: H264_ENCODER_CONFIGS.h264_nvenc, rates: [2000, 4200, 6500, 10000] },
     { encoder: HEVC_ENCODER_CONFIGS.hevc_nvenc, rates: [2000, 3600, 6400, 9600] },
     { encoder: H264_ENCODER_CONFIGS.libx264, rates: [2000, 4200, 6500, 10000] },

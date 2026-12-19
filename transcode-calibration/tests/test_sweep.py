@@ -82,6 +82,33 @@ class SweepTests(unittest.TestCase):
                             {(v["id"], p["encoder"]) for _, v, p in trials[:24]},
                         )
 
+    def test_amf_plans_pin_both_codecs(self):
+        videos = read("videos", ROOT / "config")
+        for name, count in (("amf-screen", 64), ("amf", 96)):
+            with self.subTest(name=name):
+                plan = json.loads((ROOT / "config" / f"{name}.json").read_text())
+                trials = list(expand(plan, videos))
+                self.assertEqual(len(trials), count)
+                for _, _, profile in trials:
+                    self.assertEqual(profile["hardware_acceleration"], "auto")
+                    self.assertEqual(profile["encoder"], profile["codec"] + "_amf")
+                if name == "amf":
+                    baseline = {
+                        (v["id"], p["encoder"])
+                        for _, v, p in trials
+                        if "quality" not in p
+                    }
+                    self.assertEqual(len(baseline), 24)
+                    for quality in ("compact", "balanced", "high"):
+                        self.assertEqual(
+                            {
+                                (v["id"], p["encoder"])
+                                for _, v, p in trials
+                                if p.get("quality") == quality
+                            },
+                            baseline,
+                        )
+
     def test_rkmpp_plans_use_h264_and_separate_local_inputs(self):
         videos = read("videos", ROOT / "config")
         for name, count in (("rkmpp", 12), ("rkmpp-web", 2), ("rkmpp-nocturne", 2)):

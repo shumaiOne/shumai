@@ -45,7 +45,7 @@ it.each([
   },
 )
 it('leaves uncalibrated hardware on its own defaults', () => {
-  expect(resolveTuning('hevc_amf', { quality: 'high' })).toBeUndefined()
+  expect(resolveTuning('unknown_encoder', { quality: 'high' })).toBeUndefined()
 })
 
 it.each([H264_ENCODER_CONFIGS.h264_vaapi, HEVC_ENCODER_CONFIGS.hevc_vaapi])(
@@ -138,5 +138,28 @@ it('keeps RKMPP AVBR and level 5.1 for MP4 and HLS with or without a profile', (
         (_h, _w, _s, _fps, scale = 1) => 4_500_000 * scale,
       ),
     ).toEqual([...base, '13500k'])
+  }
+})
+
+it.each([
+  { encoder: H264_ENCODER_CONFIGS.h264_amf, peaks: [2000, 3750, 7500] },
+  { encoder: HEVC_ENCODER_CONFIGS.hevc_amf, peaks: [1500, 2875, 7500] },
+])('applies peak VBR once for each $encoder.name profile', ({ encoder, peaks }) => {
+  for (const [i, quality] of (['compact', 'balanced', 'high'] as const).entries()) {
+    for (const output of [{ outputFile: 'a.mp4' }, { outputDir: 'hls' }]) {
+      const args = buildEncoderArgs(
+        encoder,
+        { ...output, inputFile: 'a', height: 720, width: 1280, profile: { quality } },
+        (_h, _w, _s, _fps, scale = 1, overrides) => overrides?.[2_500_000] ?? 2_500_000 * scale,
+      )
+      const peak = peaks[i]
+      expect(args.join(' ')).toContain(
+        `-rc vbr_peak -b:v ${Math.round(peak * 0.95)}k -maxrate ${peak}k -bufsize ${peak * 2}k`,
+      )
+      for (const flag of ['-rc', '-b:v', '-maxrate', '-bufsize'])
+        expect(args.filter((arg) => arg === flag)).toHaveLength(1)
+      expect(args).not.toContain('-qvbr_quality_level')
+      expect(args.includes('main10')).toBe(encoder.name === 'hevc_amf')
+    }
   }
 })
