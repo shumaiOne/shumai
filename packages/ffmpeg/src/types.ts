@@ -75,6 +75,8 @@ export interface VideoEncodingOptions {
   overlayFile?: string
   hardwareAcceleration?: 'off' | 'auto'
   videoBitrate?: string
+  /** Budget hint for encodes that preserve source timing without an fps filter. */
+  sourceFrameRate?: number
   sourceVideoBitrate?: number
   threads?: number
   signal?: AbortSignal

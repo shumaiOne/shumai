@@ -4,7 +4,7 @@ The default is Balanced quality. Compare its total MP4 bytes against the origina
 
 ## Production profiles
 
-The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) uses the Compact budgets below where listed. For other resolutions and quality levels it multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. Source bitrate and low frame rates can reduce the result. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target. [NVIDIA NVENC](NVENC.md) uses variable bitrate with a target quality (CQ) and maximum bitrate. VA-API and Intel Quick Sync use variable bitrate with the scaled value as its maximum. The target is the maximum divided by 1.45 and rounded up to whole kbps. [AMD AMF](AMF.md) targets 95% of the adjusted maximum, rounded to the nearest kbps.
+The [encoder resolver](../packages/ffmpeg/src/encoders/profiles.ts) uses the Compact budgets below where listed. For other resolutions and quality levels it multiplies the resolution reference by the selected quality factor. The references are 2.5 Mbps at 720p, 4.5 at 1080p, 8 at 1440p and 12 at 2160p. At 50 fps and above, multiply the selected budget by 1.2 before applying the source limit. Below 24 fps the budget scales down. Software uses capped CRF with a two-second buffer. VideoToolbox uses a bitrate target. [NVIDIA NVENC](NVENC.md) uses variable bitrate with a target quality (CQ) and maximum bitrate. VA-API and Intel Quick Sync use variable bitrate with the scaled value as its maximum. The target is the maximum divided by 1.45 and rounded up to whole kbps. [AMD AMF](AMF.md) targets 95% of the adjusted maximum, rounded to the nearest kbps.
 
 | Encoder | Compact fallback / Balanced / High | Encoder preset | CRF or CQ by quality |
 | --- | --- | --- | --- |
@@ -34,11 +34,11 @@ These columns assume 16:9 or 9:16 output. Shumai uses the existing dimension thr
 | HEVC VA-API | 1.5 | 3.2 | 4.8 | 7.2 |
 | HEVC QSV and HEVC NVENC | 2 | 3.6 | 6.4 | 9.6 |
 
-Low frame rates can reduce these budgets. The [Compact comparison](COMPACT.md) covers local measurements and provisional Intel changes. Intel 1440p and 2160p rates and all HEVC QSV rates are unchanged.
+The table shows base budgets for 24 ≤ fps < 50. For example, 1080p H.264 Compact increases from 4.2 to 5.04 Mbps at 50 fps. See the [high frame rate rerun](HIGH-FPS.md). Earlier hardware reports used the original budgets at 50 fps and above. The [Compact comparison](COMPACT.md) covers local measurements and provisional Intel changes. Intel 1440p and 2160p rates and all HEVC QSV rates are unchanged.
 
 All quality levels share a limit of 95% of the source video bitrate when known. Shumai uses the lower of this limit and the adjusted resolution budget, subject to the existing minimum bitrate. Compact, Balanced and High can converge on compressed material. Audio, container overhead and rate control can still make a proxy larger than the original. See the [source bitrate comparisons](SOURCE-BUDGETS.md).
 
-At High, the 1080p and 4K rates are 13.5 and 36 Mbps respectively, with two exceptions. HEVC VideoToolbox targets 9 and 24 Mbps. HEVC Quick Sync uses maxima of 18 and 48 Mbps with targets of 12.41 and 33.10 Mbps. Sustaining 36 Mbps costs about 270 decimal MB per minute for one video stream. Short files can exceed this average. Allow for audio, muxing and additional renditions, formats or codecs. HLS reports bandwidth measured from the actual segments.
+At High and 30 fps, the 1080p and 4K rates are 13.5 and 36 Mbps respectively, with two exceptions. HEVC VideoToolbox targets 9 and 24 Mbps. HEVC Quick Sync uses maxima of 18 and 48 Mbps with targets of 12.41 and 33.10 Mbps. Sustaining 36 Mbps costs about 270 decimal MB per minute for one video stream. Short files can exceed this average. Allow for audio, muxing and additional renditions, formats or codecs. HLS reports bandwidth measured from the actual segments.
 
 The worker resolves settings per encoder attempt, including fallback to software. Other hardware retains its existing settings. The 180p preview keeps its own ladder and uses the same source limit.
 

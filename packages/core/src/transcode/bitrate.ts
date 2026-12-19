@@ -31,7 +31,7 @@ export function calculateEffectiveBitrateBps(
   const referenceBps = getDefaultBitrateBps(targetHeight, targetWidth)
   let configuredMaxBps = rateOverrides?.[referenceBps] ?? Math.round(referenceBps * rateScale)
 
-  // If frame rate is downsampled (e.g. 180p preview with < 24 fps), scale the bitrate ceiling proportionally
+  // Apply output frame rate after the quality ladder and before the shared source cap.
   if (targetFps) {
     let parsedFps: number | undefined
     if (typeof targetFps === 'number') {
@@ -44,7 +44,9 @@ export function calculateEffectiveBitrateBps(
         parsedFps = parseFloat(targetFps)
       }
     }
-    if (Number.isFinite(parsedFps) && parsedFps > 0 && parsedFps < 24) {
+    if (Number.isFinite(parsedFps) && parsedFps >= 50) {
+      configuredMaxBps = Math.round(configuredMaxBps * 1.2)
+    } else if (parsedFps > 0 && parsedFps < 24) {
       const fpsRatio = Math.max(0.1, parsedFps / 24)
       configuredMaxBps = Math.max(50_000, Math.round(configuredMaxBps * fpsRatio))
     }

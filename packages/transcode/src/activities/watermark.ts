@@ -423,6 +423,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
           await transcodeService.transcodeVideo({
             inputFile: rawFilePath,
             outputFile: outFilePath,
+            sourceFrameRate: isVideo ? frameRate : undefined,
             width: targetWidth,
             height: targetHeight,
             disableAudio: !hasAudio,

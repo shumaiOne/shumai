@@ -169,7 +169,7 @@ describe('local benchmark', () => {
       vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
       await runner.transcodeVideo(proxyOptions(source, settings))
       expect(runner.args.join(' ')).toContain(expected)
-      expect(runner.args.join(' ')).toContain('-maxrate 48000k -bufsize 96000k')
+      expect(runner.args.join(' ')).toContain('-maxrate 57600k -bufsize 115200k')
       if (codec === 'hevc')
         expect(runner.args.filter((arg) => arg === '-x265-params')).toHaveLength(1)
     },
@@ -179,7 +179,7 @@ describe('local benchmark', () => {
     const runner = new BenchmarkEncoder(settings)
     vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
     await runner.transcodeVideo(proxyOptions(source, settings))
-    expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 10000k')
+    expect(runner.args.join(' ')).toContain('-preset fast -crf 26 -bf 0 -maxrate 12000k')
   })
   it.each([
     { codec: 'h264', encoder: H264_ENCODER_CONFIGS.h264_vaapi },
@@ -205,7 +205,7 @@ describe('local benchmark', () => {
     const options = proxyOptions({ ...source, isHdr: false, hdrType: undefined }, settings)
     await runner.transcodeVideo(options)
     expect(runner.args.join(' ')).toContain('-c:v ' + encoder.name)
-    expect(runner.args.join(' ')).toContain('-rc_mode 3 -b:v 9518k -maxrate 13800k')
+    expect(runner.args.join(' ')).toContain('-rc_mode 3 -b:v 11421k -maxrate 16560k')
     const software = codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265
     select.mockResolvedValue(software)
     await expect(runner.transcodeVideo(options)).rejects.toThrow(
@@ -273,7 +273,7 @@ describe('local benchmark', () => {
       const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
       const opts = proxyOptions(source, settings)
       await runner.transcodeVideo(opts)
-      expect(runner.args.join(' ')).toContain('-cq:v 18 -b:v 0 -maxrate 36000k')
+      expect(runner.args.join(' ')).toContain('-cq:v 18 -b:v 0 -maxrate 43200k')
       select.mockResolvedValue(
         codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265,
       )
@@ -309,7 +309,7 @@ describe('local benchmark', () => {
       const opts = proxyOptions(source, settings)
       await runner.transcodeVideo(opts)
       expect(runner.args.join(' ')).toContain('-rc vbr_peak')
-      expect(runner.args.join(' ')).toContain('-maxrate 12000k -bufsize 24000k')
+      expect(runner.args.join(' ')).toContain('-maxrate 14400k -bufsize 28800k')
       select.mockResolvedValue(
         codec === 'h264' ? H264_ENCODER_CONFIGS.libx264 : HEVC_ENCODER_CONFIGS.libx265,
       )
@@ -334,7 +334,7 @@ describe('local benchmark', () => {
       const execute = vi.spyOn(processRunner, 'runVideoEncode').mockResolvedValue(undefined)
       const options = proxyOptions(source, settings)
       await runner.transcodeVideo(options)
-      expect(runner.args.join(' ')).toContain('-b:v 6000k')
+      expect(runner.args.join(' ')).toContain('-b:v 7200k')
       expect(runner.args).not.toContain('-prio_speed')
       expect(runner.args).not.toContain('-realtime')
       expect(runner.attempts).toBe(1)

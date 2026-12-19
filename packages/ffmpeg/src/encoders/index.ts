@@ -35,7 +35,7 @@ export function buildEncoderArgs(
   const hls = 'outputDir' in params
   // libx265 treats zero as automatic and uses the requested rate before HLS defaults.
   const main10Software = encoder.name === 'libx265'
-  const frameRate = main10Software ? params.frameRate : fps
+  const frameRate = (main10Software ? params.frameRate : fps) ?? params.sourceFrameRate
   const requested = params.videoBitrate ? parseBitrateKbps(params.videoBitrate) : undefined
   const { kbps, maxrate, bufsize } = bitrateLimits(
     budget(

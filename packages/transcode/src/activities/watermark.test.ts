@@ -396,8 +396,8 @@ describe('Watermark Activities', () => {
         duration: 15,
         bitRate: 2000000,
         videoBitRate: 1800000,
-        frameRate: 24,
-        totalFrames: 360,
+        frameRate: 60,
+        totalFrames: 900,
         startTimecode: '00:00:00:00',
         hasAudio: false,
         mimeType: 'video/mp4',
@@ -420,6 +420,7 @@ describe('Watermark Activities', () => {
         expect.objectContaining({
           profile: { quality: 'high' },
           hardwareAcceleration: 'auto',
+          sourceFrameRate: 60,
           sourceVideoBitrate: 1800000,
           disableAudio: true,
           threads: 6,
