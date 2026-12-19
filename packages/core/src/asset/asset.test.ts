@@ -4013,6 +4013,71 @@ describe('AssetService — natural sort by name', () => {
   })
 
   describe('getDownloadUrl', () => {
+    beforeEach(() => {
+      vi.mocked(s3Service.presign).mockClear()
+    })
+
+    async function createDownloadStack(parentType: AssetType = AssetType.version_stack) {
+      const parent = await prisma.asset.create({
+        data: { name: 'Versions', type: parentType, status: AssetStatus.uploaded },
+      })
+      const addFile = (root: string, sortIndex: string) =>
+        prisma.asset.create({
+          data: {
+            name: root + '.mov',
+            type: AssetType.file,
+            status: AssetStatus.uploaded,
+            parent: { connect: { id: parent.id } },
+            sortIndex,
+            storageKey: { create: { key: `files/${root}/source.mov` } },
+          },
+        })
+      const latest = await addFile('latest', 'a0')
+      const older = await addFile('older', 'a1')
+      return { parent, latest, older }
+    }
+
+    it.each([
+      { codec: 'H.264', path: 'p1-balanced-off/source-720p.mp4', filename: 'older-720p.mp4' },
+      {
+        codec: 'HEVC',
+        path: 'p1-high-auto/source-1080p-hevc.mp4',
+        filename: 'older-1080p-hevc.mp4',
+      },
+      { codec: 'flat H.264', path: 'source-720p.mp4', filename: 'older-720p.mp4' },
+    ])('signs the selected older version’s $codec proxy', async ({ path, filename }) => {
+      const { parent, older } = await createDownloadStack()
+      const key = 'files/older/' + path
+      await expect(assetService.getDownloadUrlWithAsset(parent.id, key)).resolves.toEqual({
+        assetId: older.id,
+        url: 'http://mock-s3-url',
+      })
+      expect(s3Service.presign).toHaveBeenCalledWith(expect.any(String), key, 'GET', true, filename)
+    })
+
+    it('rejects unrelated, deleted and traversal keys without signing', async () => {
+      const { parent, older } = await createDownloadStack()
+      await prisma.asset.update({ where: { id: older.id }, data: { isDeleted: true } })
+      for (const key of [
+        'files/unrelated/p1-high-auto/source-720p.mp4',
+        'files/older/p1-high-auto/source-720p.mp4',
+        'files/latest/../older/source.mov',
+      ]) {
+        await expect(assetService.getDownloadUrl(parent.id, key)).rejects.toThrow(
+          'Key does not belong to this asset',
+        )
+      }
+      expect(s3Service.presign).not.toHaveBeenCalled()
+    })
+
+    it('does not treat adjacent files in an ordinary folder as versions', async () => {
+      const { latest } = await createDownloadStack(AssetType.folder)
+      await expect(
+        assetService.getDownloadUrl(latest.id, 'files/older/source.mov'),
+      ).rejects.toThrow('Key does not belong to this asset')
+      expect(s3Service.presign).not.toHaveBeenCalled()
+    })
+
     it('should return a presigned download URL for a key in the same directory', async () => {
       const asset = await prisma.asset.create({
         data: {
