@@ -6584,6 +6584,79 @@ describe('AssetService — natural sort by name', () => {
       ).toBe('processing')
     })
 
+    it('enqueues watermark transcoding for existing stack versions when moving a directly shared file into that stack', async () => {
+      const { project, user, rootFolder, wmConfig, shareLink, linkToShare } =
+        await seedWatermarkedShare()
+      const stack = await prisma.asset.create({
+        data: {
+          name: '',
+          type: AssetType.version_stack,
+          parentId: rootFolder.id,
+          projectId: project.id,
+          status: AssetStatus.uploaded,
+          fileCount: 2,
+        },
+      })
+      const existingV1 = await prisma.asset.create({
+        data: {
+          name: 'existing-v1.mp4',
+          type: AssetType.file,
+          mediaType: 'video/mp4',
+          parentId: stack.id,
+          projectId: project.id,
+          status: AssetStatus.processed,
+          sortIndex: 'a1',
+        },
+      })
+      const existingV2 = await prisma.asset.create({
+        data: {
+          name: 'existing-v2.mp4',
+          type: AssetType.file,
+          mediaType: 'video/mp4',
+          parentId: stack.id,
+          projectId: project.id,
+          status: AssetStatus.processed,
+          sortIndex: 'a0',
+        },
+      })
+
+      // Share initially points only to incoming, which already has a completed watermark.
+      const incoming = await prisma.asset.create({
+        data: {
+          name: 'shared-incoming.mp4',
+          type: AssetType.file,
+          mediaType: 'video/mp4',
+          parentId: rootFolder.id,
+          projectId: project.id,
+          status: AssetStatus.processed,
+        },
+      })
+      await prisma.watermarkFile.create({
+        data: { assetId: incoming.id, watermarkConfigId: wmConfig.id, status: 'completed' },
+      })
+      await linkToShare(incoming.id, incoming.name)
+
+      await assetService.reparentAssets({
+        newParentId: stack.id,
+        assetIds: [incoming.id],
+        creatorId: user.id,
+      })
+
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', projectId: project.id },
+      })
+      expect(tasks.map((t) => t.assetId).sort()).toEqual([existingV1.id, existingV2.id].sort())
+      for (const task of tasks) {
+        expect(task.payload?.watermark).toEqual({
+          watermarkConfigId: wmConfig.id,
+          shareLinkId: shareLink.id,
+        })
+      }
+      expect(
+        (await prisma.shareLink.findUnique({ where: { id: shareLink.id } }))?.watermarkStatus,
+      ).toBe('processing')
+    })
+
     it('enqueues watermark transcoding when dropping a file onto a shared file to form a stack', async () => {
       const { project, user, rootFolder, wmConfig, shareLink, linkToShare } =
         await seedWatermarkedShare()

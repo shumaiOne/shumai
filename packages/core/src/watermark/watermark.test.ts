@@ -1,6 +1,6 @@
 import { prisma } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
-import { watermarkService } from '@shumai/core/src/watermark/watermark'
+import { WatermarkService, watermarkService } from '@shumai/core/src/watermark/watermark'
 import { generateWatermarkSvg } from '@shumai/core/src/watermark/watermark-svg'
 import { shareService } from '@shumai/core/src/share/share'
 import { teamService } from '@shumai/core/src/team/team'
@@ -883,14 +883,24 @@ describe('WatermarkService', () => {
       expect(refreshed?.watermarkStatus).toBe('ready')
     })
 
-    it('skips already-failed WatermarkFile records without auto-retrying', async () => {
+    it('skips auto-retrying failed WatermarkFile records, marks the share failed, and allows explicit re-save to reclaim and retry them', async () => {
       const { project, stack, cfgA, makeShare } = await seedSharedTree()
       const share = await makeShare({
         name: 'Stack Share',
         targetId: stack.id,
         watermarkConfigId: cfgA.id,
       })
-      const asset = await prisma.asset.create({
+      const goodAsset = await prisma.asset.create({
+        data: {
+          name: 'good.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+        },
+      })
+      const badAsset = await prisma.asset.create({
         data: {
           name: 'bad.mp4',
           type: 'file',
@@ -901,17 +911,173 @@ describe('WatermarkService', () => {
         },
       })
       await prisma.watermarkFile.create({
-        data: { assetId: asset.id, watermarkConfigId: cfgA.id, status: 'failed' },
+        data: { assetId: goodAsset.id, watermarkConfigId: cfgA.id, status: 'completed' },
+      })
+      await prisma.watermarkFile.create({
+        data: { assetId: badAsset.id, watermarkConfigId: cfgA.id, status: 'failed' },
       })
 
-      expect(await watermarkService.syncWatermarksForAssets([asset.id])).toBe(0)
+      expect(await watermarkService.syncWatermarksForAssets([badAsset.id])).toBe(0)
       expect(
         await prisma.workflowTask.count({
-          where: { type: 'transcode_watermark', assetId: asset.id },
+          where: { type: 'transcode_watermark', assetId: badAsset.id },
         }),
       ).toBe(0)
-      const refreshed = await prisma.shareLink.findUnique({ where: { id: share.id } })
-      expect(refreshed?.watermarkStatus).toBe('ready')
+      const afterSync = await prisma.shareLink.findUnique({ where: { id: share.id } })
+      expect(afterSync?.watermarkStatus).toBe('failed')
+
+      // Explicit re-save of the identical watermark config reclaims only the failed record
+      // while preserving completed records, allowing a fresh retry.
+      const retried = await watermarkService.updateShareLinkWatermark(share.id, true, sampleConfig)
+      expect(retried.watermarkStatus).toBe('processing')
+      expect(
+        await prisma.watermarkFile.findUnique({
+          where: {
+            // eslint-disable-next-line @typescript-eslint/naming-convention
+            assetId_watermarkConfigId: { assetId: badAsset.id, watermarkConfigId: cfgA.id },
+          },
+        }),
+      ).toBeNull()
+      expect(
+        await prisma.watermarkFile.findUnique({
+          where: {
+            // eslint-disable-next-line @typescript-eslint/naming-convention
+            assetId_watermarkConfigId: { assetId: goodAsset.id, watermarkConfigId: cfgA.id },
+          },
+        }),
+      ).toMatchObject({ status: 'completed' })
+      expect(
+        await prisma.workflowTask.count({
+          where: { type: 'transcode_watermark', assetId: badAsset.id },
+        }),
+      ).toBe(1)
+    })
+
+    it('reconciles pre-existing missing watermarks in an affected share so the share returns to ready and stays editable', async () => {
+      const { project, stack, cfgA, makeShare } = await seedSharedTree()
+      const share = await makeShare({
+        name: 'Stale Share',
+        targetId: stack.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const olderMissing = await prisma.asset.create({
+        data: {
+          name: 'older-missing.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+          sortIndex: 'a1',
+        },
+      })
+      const newlyAdded = await prisma.asset.create({
+        data: {
+          name: 'new-v2.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+          sortIndex: 'a0',
+        },
+      })
+
+      // Only pass the newly added asset; reconciliation must also pick up olderMissing.
+      const count = await watermarkService.syncWatermarksForAssets([newlyAdded.id])
+      expect(count).toBe(2)
+
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', projectId: project.id },
+      })
+      expect(tasks.map((t) => t.assetId).sort()).toEqual([olderMissing.id, newlyAdded.id].sort())
+
+      // Once all queued tasks complete, the share returns to ready and can be edited/disabled.
+      for (const assetId of [olderMissing.id, newlyAdded.id]) {
+        await prisma.watermarkFile.create({
+          data: { assetId, watermarkConfigId: cfgA.id, status: 'completed' },
+        })
+      }
+      expect(await watermarkService.checkAndUpdateShareLinkStatus(share.id)).toBe('ready')
+      const disabled = await watermarkService.updateShareLinkWatermark(share.id, false)
+      expect(disabled.watermarkStatus).toBe('disabled')
+    })
+
+    it('rolls back processing status on task insert failure and still reconciles remaining shares independently', async () => {
+      const { project, stack, cfgA, cfgB, makeShare } = await seedSharedTree()
+      const share1 = await makeShare({
+        name: 'Share 1',
+        targetId: stack.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const share2 = await makeShare({
+        name: 'Share 2',
+        targetId: stack.id,
+        watermarkConfigId: cfgB.id,
+      })
+      const video = await prisma.asset.create({
+        data: {
+          name: 'cut.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+        },
+      })
+
+      // Simulate task insertion failure on the first share's transaction using a local
+      // client wrapper so the global transactional test client is never mutated.
+      let failedOnce = false
+      const wrappedPrisma = new Proxy(prisma, {
+        get(target, prop, receiver) {
+          if (prop === '$transaction') {
+            return async (fn: (tx: typeof prisma) => Promise<unknown>) =>
+              target.$transaction(async (tx) => {
+                if (!failedOnce) {
+                  failedOnce = true
+                  const failingTx = new Proxy(tx, {
+                    get(txTarget, txProp, txReceiver) {
+                      if (txProp === 'workflowTask') {
+                        return new Proxy(txTarget.workflowTask, {
+                          get(wtTarget, wtProp, wtReceiver) {
+                            if (wtProp === 'createManyAndReturn') {
+                              return async () => {
+                                throw new Error('simulated workflowTask insert failure')
+                              }
+                            }
+                            return Reflect.get(wtTarget, wtProp, wtReceiver)
+                          },
+                        })
+                      }
+                      return Reflect.get(txTarget, txProp, txReceiver)
+                    },
+                  })
+                  return await fn(failingTx as unknown as typeof prisma)
+                }
+                return await fn(tx as unknown as typeof prisma)
+              })
+          }
+          return Reflect.get(target, prop, receiver)
+        },
+      })
+      const serviceWithFailure = new WatermarkService(wrappedPrisma)
+
+      const dispatched = await serviceWithFailure.syncWatermarksForAssets([video.id])
+      expect(dispatched).toBe(1)
+
+      const refreshed1 = await prisma.shareLink.findUnique({ where: { id: share1.id } })
+      const refreshed2 = await prisma.shareLink.findUnique({ where: { id: share2.id } })
+      const statuses = [refreshed1?.watermarkStatus, refreshed2?.watermarkStatus].sort()
+      // One share rolled back to ready (not locked in processing), the other succeeded.
+      expect(statuses).toEqual(['processing', 'ready'])
+
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', assetId: video.id },
+      })
+      expect(tasks).toHaveLength(1)
+      const succeededShare = refreshed1?.watermarkStatus === 'processing' ? share1 : share2
+      expect(tasks[0].payload?.watermark?.shareLinkId).toBe(succeededShare.id)
     })
 
     it('checkAndUpdateShareLinkStatus ignores non-ready uploads so a share still reaches ready', async () => {

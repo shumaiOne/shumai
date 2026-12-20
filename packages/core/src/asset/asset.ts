@@ -410,14 +410,16 @@ export class AssetService {
       if (oldParent) {
         await this.dissolveStackIfEmpty(tx, oldParent)
       }
+
+      return newParent.type === AssetType.version_stack ? newParent.id : undefined
     }
 
     if (tx) {
       await runInTx(tx)
     } else {
-      const createdStackId = await this.prismaClient.$transaction(runInTx)
+      const syncStackId = await this.prismaClient.$transaction(runInTx)
       await watermarkService.syncWatermarksForAssetsBestEffort(
-        createdStackId ? [createdStackId] : req.assetIds,
+        syncStackId ? [syncStackId] : req.assetIds,
       )
     }
   }

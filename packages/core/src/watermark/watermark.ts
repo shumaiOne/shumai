@@ -1,6 +1,7 @@
 import {
   AssetStatus,
   AssetType,
+  notifyWorkflowTaskCreated,
   Prisma,
   prisma,
   WorkflowTaskStatus,
@@ -173,10 +174,11 @@ export class WatermarkService {
       const lockedRows = await tx.$queryRaw<
         {
           id: string
+          rootFolderId: string
           watermarkStatus: WatermarkStatus
           watermarkConfigId: string | null
         }[]
-      >`SELECT id, watermark_status AS "watermarkStatus", watermark_config_id AS "watermarkConfigId" FROM share_links WHERE id = ${shareLinkId} FOR UPDATE`
+      >`SELECT id, root_folder_id AS "rootFolderId", watermark_status AS "watermarkStatus", watermark_config_id AS "watermarkConfigId" FROM share_links WHERE id = ${shareLinkId} FOR UPDATE`
 
       if (lockedRows.length === 0) {
         throw new ShareLinkNotFoundError('Share link not found')
@@ -217,6 +219,22 @@ export class WatermarkService {
           watermarkStatus: WatermarkStatus.processing,
         },
       })
+
+      // Explicit save/re-save reclaims any previously failed WatermarkFiles for this
+      // share's assets so initWatermarkFileActivity runs a fresh transcode attempt.
+      const targetMediaAssets = await this.getMediaAssetIdsInShareLink(
+        lockedRows[0].rootFolderId,
+        tx,
+      )
+      if (targetMediaAssets.length > 0) {
+        await tx.watermarkFile.deleteMany({
+          where: {
+            assetId: { in: targetMediaAssets },
+            watermarkConfigId: watermarkConfig.id,
+            status: WatermarkFileStatus.failed,
+          },
+        })
+      }
 
       // Dispatch transcode tasks for all video/image assets in the sharelink
       await this.triggerWatermarkTranscodeForShareLink(shareLinkId, watermarkConfig.id, tx)
@@ -300,9 +318,12 @@ export class WatermarkService {
 
   /**
    * Finds all watermarked share links whose shared tree covers any of the given
-   * assets (files, folders, or version stacks) and enqueues `transcode_watermark`
-   * tasks for any ready media asset that does not yet have a terminal
-   * (`completed` or `failed`) WatermarkFile or an in-flight task for that share.
+   * assets (files, folders, or version stacks) and reconciles each affected share:
+   * - Enqueues `transcode_watermark` tasks for every ready media asset in that share
+   *   that lacks a terminal (`completed` or `failed`) WatermarkFile and an in-flight task,
+   *   committing the share's `processing` status and task rows atomically per share.
+   * - Updates a share to `failed` if it has no pending work but contains a `failed`
+   *   WatermarkFile (preserving the no-auto-retry policy without falsely reporting `ready`).
    */
   async syncWatermarksForAssets(assetIds: string[]): Promise<number> {
     const uniqueAssetIds = Array.from(new Set(assetIds.filter(Boolean)))
@@ -314,139 +335,182 @@ export class WatermarkService {
     )
     if (mediaAssetIds.length === 0) return 0
 
-    const matches = await this.prismaClient.$queryRaw<
+    const affectedShares = await this.prismaClient.$queryRaw<
       Array<{
-        assetId: string
         shareLinkId: string
         projectId: string
+        rootFolderId: string
         watermarkConfigId: string
+        watermarkStatus: WatermarkStatus
       }>
     >`
       WITH RECURSIVE
       real_ancestors AS (
-        SELECT id AS origin_id, id, parent_id
+        SELECT id, parent_id
         FROM assets
         WHERE id IN (${Prisma.join(mediaAssetIds)}) AND is_deleted = false
         UNION ALL
-        SELECT ra.origin_id, a.id, a.parent_id
+        SELECT a.id, a.parent_id
         FROM assets a
         INNER JOIN real_ancestors ra ON ra.parent_id = a.id
         WHERE a.is_deleted = false
       ),
       found_symlinks AS (
-        SELECT ra.origin_id, s.id, s.parent_id
+        SELECT s.id, s.parent_id
         FROM assets s
         INNER JOIN real_ancestors ra ON s.target_id = ra.id
         WHERE s.type = 'symlink' AND s.is_deleted = false
       ),
       search_starts AS (
-        SELECT origin_id, id, parent_id FROM real_ancestors
+        SELECT id, parent_id FROM real_ancestors
         UNION
-        SELECT origin_id, id, parent_id FROM found_symlinks
+        SELECT id, parent_id FROM found_symlinks
       ),
       share_trace AS (
-        SELECT origin_id, id, parent_id FROM search_starts
+        SELECT id, parent_id FROM search_starts
         UNION ALL
-        SELECT st.origin_id, a.id, a.parent_id
+        SELECT a.id, a.parent_id
         FROM assets a
         INNER JOIN share_trace st ON st.parent_id = a.id
         WHERE a.is_deleted = false
       )
       SELECT DISTINCT
-        st.origin_id AS "assetId",
         sl.id AS "shareLinkId",
         sl.project_id AS "projectId",
-        sl.watermark_config_id AS "watermarkConfigId"
+        sl.root_folder_id AS "rootFolderId",
+        sl.watermark_config_id AS "watermarkConfigId",
+        sl.watermark_status AS "watermarkStatus"
       FROM share_trace st
       INNER JOIN share_links sl ON sl.root_folder_id = st.id
       WHERE sl.watermark_config_id IS NOT NULL
     `
 
-    if (matches.length === 0) return 0
-
-    const matchedAssetIds = Array.from(new Set(matches.map((m) => m.assetId)))
-    const matchedConfigIds = Array.from(new Set(matches.map((m) => m.watermarkConfigId)))
-
-    // Skip pairs that already completed or failed (failed pairs require explicit re-save to retry).
-    const existingFiles = await this.prismaClient.watermarkFile.findMany({
-      where: {
-        assetId: { in: matchedAssetIds },
-        watermarkConfigId: { in: matchedConfigIds },
-        status: { in: [WatermarkFileStatus.completed, WatermarkFileStatus.failed] },
-      },
-      select: { assetId: true, watermarkConfigId: true },
-    })
-    const terminalPairs = new Set(
-      existingFiles.map((wf) => `${wf.assetId}:${wf.watermarkConfigId}`),
-    )
-
-    const pendingMatches = matches.filter(
-      (m) => !terminalPairs.has(`${m.assetId}:${m.watermarkConfigId}`),
-    )
-    if (pendingMatches.length === 0) return 0
-
-    // Avoid enqueuing duplicate tasks when a task for the same (asset, config, share) is already in flight.
-    const inFlightTasks = await this.prismaClient.workflowTask.findMany({
-      where: {
-        assetId: { in: Array.from(new Set(pendingMatches.map((m) => m.assetId))) },
-        type: WorkflowTaskType.transcode_watermark,
-        status: { in: [WorkflowTaskStatus.pending, WorkflowTaskStatus.processing] },
-      },
-      select: { assetId: true, payload: true },
-    })
-    const inFlightKeys = new Set<string>()
-    for (const task of inFlightTasks) {
-      const wm = task.payload?.watermark
-      if (wm?.watermarkConfigId && wm?.shareLinkId) {
-        inFlightKeys.add(`${task.assetId}:${wm.watermarkConfigId}:${wm.shareLinkId}`)
-      }
-    }
-
-    const toDispatch = pendingMatches.filter(
-      (m) => !inFlightKeys.has(`${m.assetId}:${m.watermarkConfigId}:${m.shareLinkId}`),
-    )
-    if (toDispatch.length === 0) return 0
-
-    const byShare = new Map<string, typeof toDispatch>()
-    for (const item of toDispatch) {
-      const list = byShare.get(item.shareLinkId) ?? []
-      list.push(item)
-      byShare.set(item.shareLinkId, list)
-    }
+    if (affectedShares.length === 0) return 0
 
     let dispatchedCount = 0
-    for (const [shareLinkId, items] of byShare) {
-      const watermarkConfigId = items[0].watermarkConfigId
-      const updated = await this.prismaClient.shareLink.updateMany({
-        where: { id: shareLinkId, watermarkConfigId },
-        data: { watermarkStatus: WatermarkStatus.processing },
-      })
-      if (updated.count === 0) continue
-
-      for (const item of items) {
-        // Deliberately one create() per task: the @shumai/db client extension that
-        // submits tasks to the workflow engine only hooks `workflowTask.create`,
-        // not `createMany`.
-        await this.prismaClient.workflowTask.create({
-          data: {
-            assetId: item.assetId,
-            type: WorkflowTaskType.transcode_watermark,
-            status: WorkflowTaskStatus.pending,
-            projectId: item.projectId,
-            payload: {
-              projectId: item.projectId,
-              watermark: {
-                watermarkConfigId: item.watermarkConfigId,
-                shareLinkId: item.shareLinkId,
-              },
-            },
-          },
-        })
-        dispatchedCount++
+    for (const share of affectedShares) {
+      try {
+        dispatchedCount += await this.reconcileShareWatermarks(share)
+      } catch (err) {
+        logger.error(
+          { shareLinkId: share.shareLinkId, err },
+          'Failed to reconcile watermarks for share link',
+        )
       }
     }
 
     return dispatchedCount
+  }
+
+  private async reconcileShareWatermarks(share: {
+    shareLinkId: string
+    projectId: string
+    rootFolderId: string
+    watermarkConfigId: string
+    watermarkStatus: WatermarkStatus
+  }): Promise<number> {
+    const shareMediaAssetIds = await this.getMediaAssetIdsInShareLink(share.rootFolderId)
+    if (shareMediaAssetIds.length === 0) return 0
+
+    // Skip pairs that already completed or failed (failed pairs require explicit re-save to retry).
+    const existingFiles = await this.prismaClient.watermarkFile.findMany({
+      where: {
+        assetId: { in: shareMediaAssetIds },
+        watermarkConfigId: share.watermarkConfigId,
+        status: { in: [WatermarkFileStatus.completed, WatermarkFileStatus.failed] },
+      },
+      select: { assetId: true, status: true },
+    })
+
+    const completedIds = new Set<string>()
+    const failedIds = new Set<string>()
+    for (const wf of existingFiles) {
+      if (wf.status === WatermarkFileStatus.completed) {
+        completedIds.add(wf.assetId)
+      } else if (wf.status === WatermarkFileStatus.failed) {
+        failedIds.add(wf.assetId)
+      }
+    }
+
+    const missingAssetIds = shareMediaAssetIds.filter(
+      (id) => !completedIds.has(id) && !failedIds.has(id),
+    )
+
+    const inFlightAssetIds = new Set<string>()
+    if (missingAssetIds.length > 0) {
+      const inFlightTasks = await this.prismaClient.workflowTask.findMany({
+        where: {
+          assetId: { in: missingAssetIds },
+          type: WorkflowTaskType.transcode_watermark,
+          status: { in: [WorkflowTaskStatus.pending, WorkflowTaskStatus.processing] },
+        },
+        select: { assetId: true, payload: true },
+      })
+      for (const task of inFlightTasks) {
+        const wm = task.payload?.watermark
+        if (
+          wm?.watermarkConfigId === share.watermarkConfigId &&
+          wm?.shareLinkId === share.shareLinkId
+        ) {
+          inFlightAssetIds.add(task.assetId)
+        }
+      }
+    }
+
+    const toDispatchAssetIds = missingAssetIds.filter((id) => !inFlightAssetIds.has(id))
+
+    if (toDispatchAssetIds.length === 0) {
+      // No new tasks to enqueue. If nothing is in flight and the share now covers a
+      // previously failed watermark file, mark the share failed instead of leaving it ready.
+      if (
+        failedIds.size > 0 &&
+        inFlightAssetIds.size === 0 &&
+        share.watermarkStatus !== WatermarkStatus.failed
+      ) {
+        await this.prismaClient.shareLink.updateMany({
+          where: { id: share.shareLinkId, watermarkConfigId: share.watermarkConfigId },
+          data: { watermarkStatus: WatermarkStatus.failed },
+        })
+      }
+      return 0
+    }
+
+    // Commit status change and task inserts atomically so a failed insert cannot leave
+    // the share stuck in `processing`, and notify DBOS only after commit.
+    const createdTasks = await this.prismaClient.$transaction(async (tx) => {
+      const updated = await tx.shareLink.updateMany({
+        where: { id: share.shareLinkId, watermarkConfigId: share.watermarkConfigId },
+        data: { watermarkStatus: WatermarkStatus.processing },
+      })
+      if (updated.count === 0) return []
+
+      return await tx.workflowTask.createManyAndReturn({
+        data: toDispatchAssetIds.map((assetId) => ({
+          assetId,
+          type: WorkflowTaskType.transcode_watermark,
+          status: WorkflowTaskStatus.pending,
+          projectId: share.projectId,
+          payload: {
+            projectId: share.projectId,
+            watermark: {
+              watermarkConfigId: share.watermarkConfigId,
+              shareLinkId: share.shareLinkId,
+            },
+          },
+        })),
+      })
+    })
+
+    for (const task of createdTasks) {
+      notifyWorkflowTaskCreated(task).catch((err) => {
+        logger.error(
+          { taskId: task.id, shareLinkId: share.shareLinkId, err },
+          'Failed to submit watermark workflow task',
+        )
+      })
+    }
+
+    return createdTasks.length
   }
 
   /**
