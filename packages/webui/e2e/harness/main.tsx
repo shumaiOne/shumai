@@ -301,6 +301,7 @@ function ShareDialogHarness(): ReactElement {
           name: shareName,
           isDisabled: false,
           allowDownload: true,
+          latestVersionOnly: false,
           hasPassword: false,
           password: null,
           rootFolderId: 'rf-1',

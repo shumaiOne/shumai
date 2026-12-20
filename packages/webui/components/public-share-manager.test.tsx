@@ -2,11 +2,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useTopNavStore } from '@/ui/stores/top-nav'
 import { PublicShareManager } from './public-share-manager'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const mockNavigate = vi.fn()
+
+vi.mock('./file-viewer-right-sidebar', () => ({ FileViewerRightSidebar: () => null }))
+vi.mock('./file-viewer', () => ({
+  FileViewer: ({ file }: { file: { name: string } }) => <div>Viewing {file.name}</div>,
+}))
+vi.mock('./compare/compare-viewer', () => ({ CompareViewer: () => <div>Comparing</div> }))
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -190,6 +197,63 @@ describe('PublicShareManager selection and card click behavior', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  const stack = {
+    ...mockFiles[0],
+    type: 'version_stack',
+    versionStack: {
+      id: 'f1',
+      versions: [
+        { id: 'latest', version: 2 },
+        { id: 'old', version: 1 },
+      ],
+    },
+  }
+
+  it.each([true, false])(
+    'renders the version badge according to latestVersionOnly=%s',
+    async (latestVersionOnly) => {
+      info.mockResolvedValue(Response.json({ rootFolderId: 'root', latestVersionOnly }))
+      children.mockImplementation(async ({ query }) =>
+        Response.json({ data: query.assetType === 'file' ? [stack] : [], pageInfo: { total: 1 } }),
+      )
+      render(
+        <QueryClientProvider client={queryClient}>
+          <PublicShareManager shareId="share-1" />
+        </QueryClientProvider>,
+      )
+      const card = await screen.findByTestId('file-card')
+      expect(card.textContent?.includes('v2')).toBe(!latestVersionOnly)
+    },
+  )
+
+  it('ignores version and compare deep links when only the latest version is shared', async () => {
+    info.mockResolvedValue(Response.json({ rootFolderId: 'root', latestVersionOnly: true }))
+    file.mockClear()
+    file.mockImplementation(async () => Response.json(stack))
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PublicShareManager
+          shareId="share-1"
+          initialFileId="f1"
+          versionId="old"
+          compare
+          compareLeftId="old"
+          compareRightId="latest"
+        />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('Viewing File 1.mov')).toBeDefined()
+    expect(screen.queryByText('Comparing')).toBeNull()
+    expect(file).not.toHaveBeenCalledWith(
+      expect.objectContaining({ param: { shareId: 'share-1', fileId: 'old' } }),
+      expect.anything(),
+    )
+    const state = useTopNavStore.getState().projectState
+    expect(state?.canCompareVersions).toBe(false)
+    expect(state?.versions).toBeUndefined()
+    expect(state?.currentAsset.version).toBeUndefined()
   })
 
   it.each([403, 404, 500] as const)(

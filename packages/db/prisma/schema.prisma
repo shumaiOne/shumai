@@ -476,6 +476,7 @@ model ShareLink {
   password         String?
   isDisabled       Boolean   @default(false) @map("is_disabled")
   allowDownload    Boolean   @default(true) @map("allow_download")
+  latestVersionOnly Boolean @default(false) @map("latest_version_only")
   defaultSortOrder String?   @map("default_sort_order")
   viewMode         String?   @map("view_mode")
   /// [ShareLinkFieldVisibility]
