@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **share**: Automatically generate watermarked proxies when new versions or files are added to an already-watermarked share link (including stacking files, uploading new versions, and moving, copying, or restoring items into a shared folder or version stack).
+
 ### Changed
 
 ## [0.7.5] - 2026-12-16

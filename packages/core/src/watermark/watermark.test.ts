@@ -590,4 +590,368 @@ describe('WatermarkService', () => {
     expect(map.get(asset1.id)?.imageTranscodes[0].key).toBe('watermarked.webp')
     expect(map.get(asset2.id)).toBeUndefined()
   })
+
+  describe('syncWatermarksForAssets', () => {
+    const secondConfig: WatermarkConfigSpec = {
+      blocks: [
+        {
+          id: 'block-2',
+          type: 'text',
+          x: 0.2,
+          y: 0.8,
+          opacity: 0.6,
+          rotation: 0,
+          text: 'CLIENT B',
+          size: 0.1,
+          color: '#00FF00',
+        },
+      ],
+    }
+
+    async function seedSharedTree() {
+      const team = await prisma.team.create({ data: { name: 'Sync WM Team' } })
+      const rootFolder = await prisma.asset.create({
+        data: { name: 'root', type: 'root', status: 'processed' },
+      })
+      const project = await prisma.project.create({
+        data: { name: 'Sync WM Project', teamId: team.id, rootFolderId: rootFolder.id },
+      })
+      const sharedFolder = await prisma.asset.create({
+        data: {
+          name: 'Shared Folder',
+          type: 'folder',
+          status: 'processed',
+          projectId: project.id,
+          parentId: rootFolder.id,
+        },
+      })
+      const stack = await prisma.asset.create({
+        data: {
+          name: '',
+          type: 'version_stack',
+          status: 'uploaded',
+          projectId: project.id,
+          parentId: rootFolder.id,
+        },
+      })
+      const cfgA = await watermarkService.upsertConfig(sampleConfig)
+      const cfgB = await watermarkService.upsertConfig(secondConfig)
+
+      const makeShare = async (opts: {
+        name: string
+        targetId: string
+        watermarkConfigId: string | null
+        isDisabled?: boolean
+        expireAt?: Date | null
+        latestVersionOnly?: boolean
+      }) => {
+        const shareFolder = await prisma.asset.create({
+          data: { name: opts.name, type: 'share', status: 'processed', projectId: project.id },
+        })
+        const share = await prisma.shareLink.create({
+          data: {
+            name: opts.name,
+            projectId: project.id,
+            rootFolderId: shareFolder.id,
+            watermarkConfigId: opts.watermarkConfigId,
+            watermarkStatus: opts.watermarkConfigId ? 'ready' : 'disabled',
+            isDisabled: opts.isDisabled ?? false,
+            expireAt: opts.expireAt ?? null,
+            latestVersionOnly: opts.latestVersionOnly ?? false,
+          },
+        })
+        await prisma.asset.create({
+          data: {
+            name: opts.name,
+            type: 'symlink',
+            status: 'processed',
+            projectId: project.id,
+            parentId: shareFolder.id,
+            targetId: opts.targetId,
+          },
+        })
+        return share
+      }
+
+      return { project, rootFolder, sharedFolder, stack, cfgA, cfgB, makeShare }
+    }
+
+    it('enqueues tasks for every watermarked share covering a stack (different configs, same config, disabled, expired, latestVersionOnly) and ignores unwatermarked shares', async () => {
+      const { project, stack, cfgA, cfgB, makeShare } = await seedSharedTree()
+
+      const shareA = await makeShare({
+        name: 'Share A',
+        targetId: stack.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const shareB = await makeShare({
+        name: 'Share B',
+        targetId: stack.id,
+        watermarkConfigId: cfgB.id,
+        latestVersionOnly: true,
+      })
+      const shareDisabled = await makeShare({
+        name: 'Disabled Share',
+        targetId: stack.id,
+        watermarkConfigId: cfgA.id,
+        isDisabled: true,
+      })
+      const shareExpired = await makeShare({
+        name: 'Expired Share',
+        targetId: stack.id,
+        watermarkConfigId: cfgB.id,
+        expireAt: new Date(Date.now() - 60_000),
+      })
+      const sharePlain = await makeShare({
+        name: 'Plain Share',
+        targetId: stack.id,
+        watermarkConfigId: null,
+      })
+
+      const v1 = await prisma.asset.create({
+        data: {
+          name: 'v1.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+          sortIndex: 'b',
+        },
+      })
+      const v2 = await prisma.asset.create({
+        data: {
+          name: 'v2.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+          sortIndex: 'a',
+        },
+      })
+
+      // v1 is already completed for cfgA only
+      await prisma.watermarkFile.create({
+        data: { assetId: v1.id, watermarkConfigId: cfgA.id, status: 'completed' },
+      })
+
+      const count = await watermarkService.syncWatermarksForAssets([stack.id])
+
+      // v1 needs cfgB (shareB, shareExpired) = 2; v2 needs cfgA (shareA, shareDisabled) + cfgB (shareB, shareExpired) = 4
+      expect(count).toBe(6)
+
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', projectId: project.id },
+      })
+      expect(tasks).toHaveLength(6)
+      const pairs = tasks
+        .map(
+          (t) =>
+            `${t.assetId}:${t.payload?.watermark?.watermarkConfigId}:${t.payload?.watermark?.shareLinkId}`,
+        )
+        .sort()
+      expect(pairs).toEqual(
+        [
+          `${v1.id}:${cfgB.id}:${shareB.id}`,
+          `${v1.id}:${cfgB.id}:${shareExpired.id}`,
+          `${v2.id}:${cfgA.id}:${shareA.id}`,
+          `${v2.id}:${cfgA.id}:${shareDisabled.id}`,
+          `${v2.id}:${cfgB.id}:${shareB.id}`,
+          `${v2.id}:${cfgB.id}:${shareExpired.id}`,
+        ].sort(),
+      )
+
+      // Calling again while tasks are in-flight must not create duplicates
+      expect(await watermarkService.syncWatermarksForAssets([stack.id])).toBe(0)
+
+      for (const share of [shareA, shareB, shareDisabled, shareExpired]) {
+        const refreshed = await prisma.shareLink.findUnique({ where: { id: share.id } })
+        expect(refreshed?.watermarkStatus).toBe('processing')
+      }
+      const plainRefreshed = await prisma.shareLink.findUnique({ where: { id: sharePlain.id } })
+      expect(plainRefreshed?.watermarkStatus).toBe('disabled')
+    })
+
+    it('syncs media nested inside a shared folder', async () => {
+      const { project, sharedFolder, cfgA, makeShare } = await seedSharedTree()
+      const share = await makeShare({
+        name: 'Folder Share',
+        targetId: sharedFolder.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const subFolder = await prisma.asset.create({
+        data: {
+          name: 'Sub',
+          type: 'folder',
+          status: 'processed',
+          projectId: project.id,
+          parentId: sharedFolder.id,
+        },
+      })
+      const photo = await prisma.asset.create({
+        data: {
+          name: 'still.png',
+          type: 'file',
+          mediaType: 'image/png',
+          status: 'processed',
+          projectId: project.id,
+          parentId: subFolder.id,
+        },
+      })
+
+      expect(await watermarkService.syncWatermarksForAssets([subFolder.id])).toBe(1)
+
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', assetId: photo.id },
+      })
+      expect(tasks).toHaveLength(1)
+      expect(tasks[0].payload?.watermark).toEqual({
+        watermarkConfigId: cfgA.id,
+        shareLinkId: share.id,
+      })
+    })
+
+    it.each([
+      {
+        label: 'uploading video',
+        status: 'uploading' as const,
+        mediaType: 'video/mp4',
+        isDeleted: false,
+      },
+      {
+        label: 'uploaded video',
+        status: 'uploaded' as const,
+        mediaType: 'video/mp4',
+        isDeleted: false,
+      },
+      {
+        label: 'processing video',
+        status: 'processing' as const,
+        mediaType: 'video/mp4',
+        isDeleted: false,
+      },
+      {
+        label: 'failed video',
+        status: 'failed' as const,
+        mediaType: 'video/mp4',
+        isDeleted: false,
+      },
+      {
+        label: 'deleted video',
+        status: 'processed' as const,
+        mediaType: 'video/mp4',
+        isDeleted: true,
+      },
+      {
+        label: 'PDF document',
+        status: 'processed' as const,
+        mediaType: 'application/pdf',
+        isDeleted: false,
+      },
+      {
+        label: 'audio file',
+        status: 'processed' as const,
+        mediaType: 'audio/mpeg',
+        isDeleted: false,
+      },
+    ])('skips ineligible asset: $label', async ({ status, mediaType, isDeleted }) => {
+      const { project, sharedFolder, cfgA, makeShare } = await seedSharedTree()
+      const share = await makeShare({
+        name: 'Folder Share',
+        targetId: sharedFolder.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const asset = await prisma.asset.create({
+        data: {
+          name: 'item',
+          type: 'file',
+          mediaType,
+          status,
+          isDeleted,
+          projectId: project.id,
+          parentId: sharedFolder.id,
+        },
+      })
+
+      expect(await watermarkService.syncWatermarksForAssets([asset.id])).toBe(0)
+      const tasks = await prisma.workflowTask.findMany({
+        where: { type: 'transcode_watermark', assetId: asset.id },
+      })
+      expect(tasks).toHaveLength(0)
+      const refreshed = await prisma.shareLink.findUnique({ where: { id: share.id } })
+      expect(refreshed?.watermarkStatus).toBe('ready')
+    })
+
+    it('skips already-failed WatermarkFile records without auto-retrying', async () => {
+      const { project, stack, cfgA, makeShare } = await seedSharedTree()
+      const share = await makeShare({
+        name: 'Stack Share',
+        targetId: stack.id,
+        watermarkConfigId: cfgA.id,
+      })
+      const asset = await prisma.asset.create({
+        data: {
+          name: 'bad.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: stack.id,
+        },
+      })
+      await prisma.watermarkFile.create({
+        data: { assetId: asset.id, watermarkConfigId: cfgA.id, status: 'failed' },
+      })
+
+      expect(await watermarkService.syncWatermarksForAssets([asset.id])).toBe(0)
+      expect(
+        await prisma.workflowTask.count({
+          where: { type: 'transcode_watermark', assetId: asset.id },
+        }),
+      ).toBe(0)
+      const refreshed = await prisma.shareLink.findUnique({ where: { id: share.id } })
+      expect(refreshed?.watermarkStatus).toBe('ready')
+    })
+
+    it('checkAndUpdateShareLinkStatus ignores non-ready uploads so a share still reaches ready', async () => {
+      const { project, sharedFolder, cfgA, makeShare } = await seedSharedTree()
+      const share = await makeShare({
+        name: 'Folder Share',
+        targetId: sharedFolder.id,
+        watermarkConfigId: cfgA.id,
+      })
+      await prisma.shareLink.update({
+        where: { id: share.id },
+        data: { watermarkStatus: 'processing' },
+      })
+
+      const readyVideo = await prisma.asset.create({
+        data: {
+          name: 'ready.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'processed',
+          projectId: project.id,
+          parentId: sharedFolder.id,
+        },
+      })
+      await prisma.asset.create({
+        data: {
+          name: 'broken-upload.mp4',
+          type: 'file',
+          mediaType: 'video/mp4',
+          status: 'failed',
+          projectId: project.id,
+          parentId: sharedFolder.id,
+        },
+      })
+      await prisma.watermarkFile.create({
+        data: { assetId: readyVideo.id, watermarkConfigId: cfgA.id, status: 'completed' },
+      })
+
+      const status = await watermarkService.checkAndUpdateShareLinkStatus(share.id)
+      expect(status).toBe('ready')
+    })
+  })
 })

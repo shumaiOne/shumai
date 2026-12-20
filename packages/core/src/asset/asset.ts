@@ -287,7 +287,7 @@ export class AssetService {
       if (!newParent.project) throw new Error('New parent folder is not associated with a project')
 
       if (newParent.type === AssetType.file) {
-        return this.reparentFileToFile(tx, newParent, req.assetIds, req.creatorId)
+        return await this.reparentFileToFile(tx, newParent, req.assetIds, req.creatorId)
       }
 
       if (newParent.type === AssetType.version_stack) {
@@ -415,13 +415,16 @@ export class AssetService {
     if (tx) {
       await runInTx(tx)
     } else {
-      await this.prismaClient.$transaction(runInTx)
+      const createdStackId = await this.prismaClient.$transaction(runInTx)
+      await watermarkService.syncWatermarksForAssetsBestEffort(
+        createdStackId ? [createdStackId] : req.assetIds,
+      )
     }
   }
 
   /** Copies assets into a folder. Returns the IDs of the copies, in the order of `assetIds`. */
   async copyAssets(req: CopyAssetsRequest): Promise<string[]> {
-    return this.prismaClient.$transaction(async (tx) => {
+    const copiedIds = await this.prismaClient.$transaction(async (tx) => {
       const newParent = await tx.asset.findUnique({
         where: { id: req.newParentId },
         include: { project: { include: { team: true } } },
@@ -499,6 +502,10 @@ export class AssetService {
       await this.updateAncestorsSize(tx, newParent.id, totalSize)
       return copiedIds
     })
+
+    await watermarkService.syncWatermarksForAssetsBestEffort(copiedIds)
+
+    return copiedIds
   }
 
   private async copyAssetRecursive(
@@ -751,6 +758,8 @@ export class AssetService {
     if (oldParent) {
       await this.dissolveStackIfEmpty(tx, oldParent)
     }
+
+    return stack.id
   }
 
   async listChildren(
@@ -1963,6 +1972,8 @@ export class AssetService {
         await this.updateAncestorsSize(tx, a.parentId, Number(a.sizeByte))
       })
     }
+
+    await watermarkService.syncWatermarksForAssetsBestEffort(ids)
   }
 
   private async lockCommentAttachments(
