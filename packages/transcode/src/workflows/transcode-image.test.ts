@@ -15,6 +15,7 @@ import {
   createEmbeddingTaskIfEnabledActivity,
   createAutofillTaskIfEnabledActivity,
 } from '../activities/transcode'
+import { triggerShareWatermarkTasksIfNeededActivity } from '../activities/watermark'
 
 vi.mock('@shumai/workflow-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@shumai/workflow-core')>()
@@ -36,6 +37,10 @@ vi.mock('../activities/transcode', () => ({
   createAutofillTaskIfEnabledActivity: vi.fn(),
 }))
 
+vi.mock('../activities/watermark', () => ({
+  triggerShareWatermarkTasksIfNeededActivity: vi.fn(),
+}))
+
 describe('transcodeImageWorkflow', () => {
   const mockActivities = {
     updateTaskStatusActivity: vi.mocked(updateTaskStatusActivity),
@@ -48,6 +53,9 @@ describe('transcodeImageWorkflow', () => {
     cleanupTmpDirActivity: vi.mocked(cleanupTmpDirActivity),
     createEmbeddingTaskIfEnabledActivity: vi.mocked(createEmbeddingTaskIfEnabledActivity),
     createAutofillTaskIfEnabledActivity: vi.mocked(createAutofillTaskIfEnabledActivity),
+    triggerShareWatermarkTasksIfNeededActivity: vi.mocked(
+      triggerShareWatermarkTasksIfNeededActivity,
+    ),
   }
 
   beforeEach(() => {
@@ -142,6 +150,10 @@ describe('transcodeImageWorkflow', () => {
     expect(mockActivities.updateAssetStatusActivity).toHaveBeenCalledWith({
       assetId: 'asset-image',
       status: AssetStatus.processed,
+    })
+
+    expect(mockActivities.triggerShareWatermarkTasksIfNeededActivity).toHaveBeenCalledWith({
+      assetId: 'asset-image',
     })
 
     expect(mockActivities.createEmbeddingTaskIfEnabledActivity).toHaveBeenCalledWith({

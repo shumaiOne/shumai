@@ -12,6 +12,7 @@ import {
   createAutofillTaskIfEnabledActivity,
 } from '../activities/transcode'
 import { startTask, fetchAssetWithKey, completeTask, failTask, cleanupTmpDir } from './common'
+import { triggerShareWatermarkTasksIfNeededActivity } from '../activities/watermark'
 
 export async function transcode3dWorkflow(task: WorkflowTask): Promise<void> {
   let tmpDir: string | undefined
@@ -160,6 +161,10 @@ export async function transcode3dWorkflow(task: WorkflowTask): Promise<void> {
       status: 'processed',
     })
     mediaProcessed = true
+
+    await triggerShareWatermarkTasksIfNeededActivity({
+      assetId: asset.id,
+    })
 
     await createEmbeddingTaskIfEnabledActivity({
       assetId: asset.id,

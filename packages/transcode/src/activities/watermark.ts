@@ -631,3 +631,15 @@ export const completeWatermarkFileActivity = defineStep(
   },
   { runOnCancel: true },
 )
+
+export interface TriggerShareWatermarkTasksParams {
+  assetId: string
+}
+
+export const triggerShareWatermarkTasksIfNeededActivity = defineStep(
+  async function triggerShareWatermarkTasksIfNeededActivity(
+    params: TriggerShareWatermarkTasksParams,
+  ): Promise<number> {
+    return await watermarkService.syncWatermarksForAssetsBestEffort([params.assetId])
+  },
+)
