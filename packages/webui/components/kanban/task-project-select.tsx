@@ -39,9 +39,10 @@ export function TaskProjectSelect({ teamId, value, name, onChange, filter, disab
   const projects = data?.pages.flatMap((page) => page.data) ?? []
   const { ref, inView } = useInView()
   const missing = value && !projects.some((p) => p.id === value)
+  const needsName = missing && !name
   useEffect(() => {
-    if ((inView || missing) && hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [inView, missing, hasNextPage, isFetchingNextPage, fetchNextPage])
+    if ((inView || needsName) && hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [inView, needsName, hasNextPage, isFetchingNextPage, fetchNextPage])
   const label = filter ? m.kanban_filter_project() : m.kanban_task_project()
   return (
     <Select

@@ -111,6 +111,7 @@ export class NotificationJobService {
               id: true,
               title: true,
               projectId: true,
+              project: { select: { id: true, name: true } },
               creatorId: true,
               assigneeId: true,
               reporterId: true,
@@ -384,6 +385,7 @@ export class NotificationJobService {
             const creatorAvatarUrl = await resolveAvatar(n.creatorId, n.creator?.image)
             const assetThumbnailUrl = await resolveThumbnail(n.assetId, n.asset?.media)
 
+            const project = n.kanbanTask ? n.kanbanTask.project : (n.project ?? n.asset?.project)
             const item: BatchedNotificationItem = {
               id: n.id,
               type: n.type || NotificationType.successful_file_uploaded,
@@ -391,8 +393,8 @@ export class NotificationJobService {
               creatorAvatarUrl,
               teamId: n.teamId,
               teamName: n.team?.name || 'Team',
-              projectId: n.projectId || n.asset?.projectId || undefined,
-              projectName: n.project?.name || n.asset?.project?.name || undefined,
+              projectId: project?.id,
+              projectName: project?.name,
               assetId: n.assetId || undefined,
               assetName: n.asset?.name || undefined,
               assetThumbnailUrl,

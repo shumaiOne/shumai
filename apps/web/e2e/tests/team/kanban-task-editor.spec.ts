@@ -231,6 +231,12 @@ test('a linked task opens in the phone sheet above the asset dialog', async ({ f
   const picker = page.getByRole('dialog', { name: 'Select Target Folder' })
   await expect(picker).toBeVisible()
   await picker.getByRole('button', { name: 'Cancel' }).click()
+  await editor.getByRole('button', { name: 'Select Target Folder' }).click()
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && r.url().includes('/kanban/tasks/'),
+  )
+  await picker.getByRole('button', { name: 'Confirm' }).click()
+  expect(await (await saved).json()).toMatchObject({ projectId, targetFolderId: file.rootFolderId })
   await expect(editor.getByRole('tab', { name: 'Details' })).toBeVisible()
 
   await editor.getByRole('button', { name: 'Close' }).click()

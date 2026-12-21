@@ -305,6 +305,22 @@ describe('NotificationJobService', () => {
     await notificationJobService.processPendingNotifications(500)
     // Bob should not receive notification for Project 2
     expect(sendMailSpy).not.toHaveBeenCalled()
+    await prisma.kanbanTask.update({ where: { id: task.id }, data: { projectId: project1.id } })
+    await prisma.notification.create({
+      data: {
+        teamId: team.id,
+        creatorId: sender.id,
+        userId: bob.id,
+        projectId: project2.id,
+        kanbanTaskId: task.id,
+        type: NotificationType.kanban_task_assigned,
+        emailStatus: NotificationEmailStatus.pending,
+      },
+    })
+    await notificationJobService.processPendingNotifications(500)
+    expect(sendMailSpy).toHaveBeenCalledTimes(1)
+    expect(sendMailSpy.mock.calls[0][1].html).toContain(project1.name)
+    expect(sendMailSpy.mock.calls[0][1].html).not.toContain(project2.name)
   })
 
   it('batches 5 uploads and 1 comment into 1 email with collapsed upload summary', async () => {

@@ -957,6 +957,41 @@ describe('KanbanService', () => {
       return { project, folder, file }
     }
 
+    it('accepts the project root as the delivery folder on create and update', async () => {
+      const { team, owner } = await setupTeamAndUsers()
+      const { project, folder } = await setupProjectAndAssets(team.id, owner.id)
+      const root = await prisma.asset.create({
+        data: { name: 'root', projectId: project.id, status: 'processed', type: 'root' },
+      })
+      await prisma.project.update({ where: { id: project.id }, data: { rootFolderId: root.id } })
+      const task = await kanbanService.createTask(
+        team.id,
+        { title: 'Render', projectId: project.id, targetFolderId: root.id, isAgentTask: true },
+        owner.id,
+        'owner',
+      )
+      expect(task.targetFolderId).toBe(root.id)
+      await kanbanService.updateTask(task.id, { targetFolderId: folder.id }, owner.id, 'owner')
+      expect(
+        (await kanbanService.updateTask(task.id, { targetFolderId: root.id }, owner.id, 'owner'))
+          .targetFolderId,
+      ).toBe(root.id)
+    })
+
+    it('rejects a folder under a trashed ancestor', async () => {
+      const { team, owner } = await setupTeamAndUsers()
+      const { project, folder } = await setupProjectAndAssets(team.id, owner.id)
+      await prisma.asset.update({ where: { id: folder.id }, data: { isDeleted: true } })
+      await expect(
+        kanbanService.createTask(
+          team.id,
+          { title: 'Render', projectId: project.id, targetFolderId: folder.id },
+          owner.id,
+          'owner',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
+    })
+
     it('validates delivery folders and clears them on a scope change', async () => {
       const { team, owner } = await setupTeamAndUsers()
       const { project, folder, file } = await setupProjectAndAssets(team.id, owner.id)
@@ -1452,6 +1487,44 @@ describe('KanbanService', () => {
       expect(list.data.map((t) => t.id).sort()).toEqual(
         [ownTask.id, otherTask.id, teamTask.id, assignedTask.id].sort(),
       )
+    })
+
+    it('preserves hidden parents when an editor removes visible ones', async () => {
+      const { owner, client, ownTask, otherTask, assignedTask } = await setupProjectScopedMember()
+      await prisma.projectMember.updateMany({
+        where: { projectId: ownTask.projectId! },
+        data: { role: 'editor' },
+      })
+      await kanbanService.setDependencies(ownTask.id, [otherTask.id, assignedTask.id], owner.id)
+      await kanbanService.updateTask(ownTask.id, { parentIds: [] }, client.id, 'editor')
+      expect(
+        (await kanbanService.getTask(ownTask.id, owner.id)).dependencies.map((t) => t.id),
+      ).toEqual([otherTask.id])
+      expect((await kanbanService.getTask(ownTask.id, client.id)).dependencies).toEqual([])
+    })
+
+    it('rejects inaccessible parents before changing a task', async () => {
+      const { team, client, ownTask, otherTask } = await setupProjectScopedMember()
+      await prisma.projectMember.updateMany({
+        where: { projectId: ownTask.projectId! },
+        data: { role: 'editor' },
+      })
+      const patch = { title: 'New title', parentIds: [otherTask.id] }
+      await expect(
+        kanbanService.createTask(
+          team.id,
+          { ...patch, projectId: ownTask.projectId! },
+          client.id,
+          'editor',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
+      await expect(
+        kanbanService.updateTask(ownTask.id, patch, client.id, 'editor'),
+      ).rejects.toMatchObject({ status: 400 })
+      expect((await kanbanService.getTask(ownTask.id)).title).toBe(ownTask.title)
+      expect(
+        await prisma.kanbanTask.count({ where: { teamId: team.id, title: patch.title } }),
+      ).toBe(0)
     })
 
     it('shows only readable dependencies, dependents, and dependency events', async () => {

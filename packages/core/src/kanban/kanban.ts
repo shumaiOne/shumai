@@ -280,27 +280,28 @@ export class KanbanService {
     folderId: string | null | undefined,
     participants: (string | null | undefined)[],
   ) {
-    if (
-      projectId &&
-      !(await tx.project.findFirst({ where: { id: projectId, teamId }, select: { id: true } }))
-    ) {
-      throw new HTTPException(400, { message: 'Invalid task project' })
-    }
-    if (
-      folderId &&
-      (!projectId ||
-        !(await tx.asset.findFirst({
+    const project = projectId
+      ? await tx.project.findFirst({
+          where: { id: projectId, teamId },
+          select: { id: true, rootFolderId: true },
+        })
+      : null
+    if (projectId && !project) throw new HTTPException(400, { message: 'Invalid task project' })
+    if (folderId) {
+      const folder =
+        project &&
+        (await tx.asset.findFirst({
           where: {
             id: folderId,
-            projectId,
-            type: 'folder',
+            projectId: project.id,
+            type: project.rootFolderId === folderId ? 'root' : 'folder',
+            isDeleted: false,
             deletedAt: null,
             status: { not: 'trashed' },
           },
           select: { id: true },
-        })))
-    ) {
-      throw new HTTPException(400, { message: 'Select a folder in the task project' })
+        }))
+      if (!folder) throw new HTTPException(400, { message: 'Select a folder in the task project' })
     }
     const userIds = [...new Set(participants.filter((id): id is string => !!id))]
     if (!userIds.length) return
@@ -331,15 +332,6 @@ export class KanbanService {
     }
 
     const parentIds = req.parentIds ? [...new Set(req.parentIds)] : []
-    if (parentIds.length > 0) {
-      const parents = await prisma.kanbanTask.findMany({
-        where: { id: { in: parentIds }, teamId },
-      })
-      if (parents.length !== parentIds.length) {
-        throw new HTTPException(400, { message: 'One or more parent tasks were not found' })
-      }
-    }
-
     const assetIds = req.assetIds ? [...new Set(req.assetIds)] : []
 
     const initialStatus: KanbanTaskStatus = KanbanTaskStatus.TODO
@@ -351,6 +343,7 @@ export class KanbanService {
       })
       const sortIndex = generateKeyBetween(lastTask?.sortIndex || null, null)
 
+      if (parentIds.length) await this.validateParents(tx, teamId, parentIds, creatorId)
       const effectiveReporterId = req.reporterId || creatorId
       await this.validateTaskScope(tx, teamId, req.projectId, req.targetFolderId, [
         effectiveReporterId,
@@ -799,12 +792,10 @@ export class KanbanService {
         }
       }
 
+      if (req.parentIds !== undefined)
+        await this.replaceVisibleParents(tx, taskId, current.teamId, req.parentIds, actorId)
       return task
     })
-
-    if (req.parentIds !== undefined) {
-      await this.setDependencies(taskId, req.parentIds, actorId)
-    }
 
     const latestStatusEvent = await this.resolveLatestStatusEvent(taskId, updated.status)
     const taskFilter = await this.readableTaskFilter(updated.teamId, actorId)
@@ -861,9 +852,10 @@ export class KanbanService {
   private async readableTaskFilter(
     teamId: string,
     userId: string | undefined,
+    db: Prisma.TransactionClient = prisma,
   ): Promise<Prisma.KanbanTaskWhereInput | undefined> {
     if (!userId) return
-    const member = await prisma.teamMember.findUnique({
+    const member = await db.teamMember.findUnique({
       where: { teamIdUserId: { teamId, userId } },
     })
     if (!member) return { id: { in: [] } }
@@ -948,35 +940,56 @@ export class KanbanService {
   // DAG Dependency Management & Cycles
   // --------------------------------------------------------------------------
 
-  async setDependencies(taskId: string, parentIds: string[], actorId?: string): Promise<void> {
-    const distinctParentIds = [...new Set(parentIds)]
-    if (distinctParentIds.includes(taskId)) {
-      throw new HTTPException(400, { message: 'Task cannot depend on itself' })
-    }
-
-    const task = await prisma.kanbanTask.findUnique({ where: { id: taskId } })
-    if (!task) {
-      throw new HTTPException(404, { message: 'Task not found' })
-    }
-
-    if (distinctParentIds.length > 0) {
-      const parents = await prisma.kanbanTask.findMany({
-        where: { id: { in: distinctParentIds }, teamId: task.teamId },
+  private async validateParents(
+    tx: Prisma.TransactionClient,
+    teamId: string,
+    ids: string[],
+    actorId?: string,
+  ) {
+    const filter = await this.readableTaskFilter(teamId, actorId, tx)
+    if (ids.length) {
+      const count = await tx.kanbanTask.count({
+        where: { teamId, id: { in: ids }, AND: filter ? [filter] : [] },
       })
-      if (parents.length !== distinctParentIds.length) {
+      if (count !== ids.length)
         throw new HTTPException(400, { message: 'One or more parent tasks were not found' })
-      }
     }
+    return filter
+  }
 
-    const currentLinks = await prisma.kanbanTaskLink.findMany({
-      where: { childId: taskId },
+  async setDependencies(taskId: string, parentIds: string[], actorId?: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const task = await tx.kanbanTask.findUnique({
+        where: { id: taskId },
+        select: { teamId: true },
+      })
+      if (!task) throw new HTTPException(404, { message: 'Task not found' })
+      await this.replaceVisibleParents(tx, taskId, task.teamId, parentIds, actorId)
+    })
+  }
+
+  private async replaceVisibleParents(
+    tx: Prisma.TransactionClient,
+    taskId: string,
+    teamId: string,
+    parentIds: string[],
+    actorId?: string,
+  ) {
+    const distinctParentIds = [...new Set(parentIds)]
+    if (distinctParentIds.includes(taskId))
+      throw new HTTPException(400, { message: 'Task cannot depend on itself' })
+    const filter = await this.validateParents(tx, teamId, distinctParentIds, actorId)
+    // The editor only submits visible parents. Preserve links that it cannot display.
+    const currentLinks = await tx.kanbanTaskLink.findMany({
+      where: { childId: taskId, parent: filter },
+      select: { parentId: true },
     })
     const currentParentIds = new Set(currentLinks.map((l) => l.parentId))
     const toAdd = distinctParentIds.filter((p) => !currentParentIds.has(p))
     const toRemove = [...currentParentIds].filter((p) => !distinctParentIds.includes(p))
 
     for (const parentId of toAdd) {
-      const wouldCreateCycle = await this.pathExists(taskId, parentId)
+      const wouldCreateCycle = await this.pathExists(tx, taskId, parentId)
       if (wouldCreateCycle) {
         throw new HTTPException(400, {
           message: 'Circular dependency detected: adding this dependency would create a cycle',
@@ -984,42 +997,44 @@ export class KanbanService {
       }
     }
 
-    await prisma.$transaction(async (tx) => {
-      if (toRemove.length > 0) {
-        await tx.kanbanTaskLink.deleteMany({
-          where: { childId: taskId, parentId: { in: toRemove } },
+    if (toRemove.length > 0) {
+      await tx.kanbanTaskLink.deleteMany({
+        where: { childId: taskId, parentId: { in: toRemove } },
+      })
+      for (const parentId of toRemove) {
+        await tx.kanbanTaskEvent.create({
+          data: {
+            taskId,
+            actorId,
+            type: KanbanTaskEventType.DEPENDENCY_REMOVED,
+            data: { parentId },
+          },
         })
-        for (const parentId of toRemove) {
-          await tx.kanbanTaskEvent.create({
-            data: {
-              taskId,
-              actorId,
-              type: KanbanTaskEventType.DEPENDENCY_REMOVED,
-              data: { parentId },
-            },
-          })
-        }
       }
+    }
 
-      if (toAdd.length > 0) {
-        await tx.kanbanTaskLink.createMany({
-          data: toAdd.map((parentId) => ({ parentId, childId: taskId })),
+    if (toAdd.length > 0) {
+      await tx.kanbanTaskLink.createMany({
+        data: toAdd.map((parentId) => ({ parentId, childId: taskId })),
+      })
+      for (const parentId of toAdd) {
+        await tx.kanbanTaskEvent.create({
+          data: {
+            taskId,
+            actorId,
+            type: KanbanTaskEventType.DEPENDENCY_ADDED,
+            data: { parentId },
+          },
         })
-        for (const parentId of toAdd) {
-          await tx.kanbanTaskEvent.create({
-            data: {
-              taskId,
-              actorId,
-              type: KanbanTaskEventType.DEPENDENCY_ADDED,
-              data: { parentId },
-            },
-          })
-        }
       }
-    })
+    }
   }
 
-  private async pathExists(fromId: string, toId: string): Promise<boolean> {
+  private async pathExists(
+    tx: Prisma.TransactionClient,
+    fromId: string,
+    toId: string,
+  ): Promise<boolean> {
     if (fromId === toId) return true
     const visited = new Set<string>()
     const queue = [fromId]
@@ -1028,7 +1043,7 @@ export class KanbanService {
       const current = queue.shift()!
       if (current === toId) return true
 
-      const links = await prisma.kanbanTaskLink.findMany({
+      const links = await tx.kanbanTaskLink.findMany({
         where: { parentId: current },
         select: { childId: true },
       })
