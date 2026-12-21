@@ -50,9 +50,9 @@ const route = new Hono<{ Variables: { user: User } }>()
       id: teamId,
     })
 
-    const role = await resolveEffectiveRole(teamId, undefined, user.id)
+    const role = await resolveEffectiveRole(teamId, req.projectId, user.id)
     if (!role) {
-      throw new HTTPException(403, { message: 'User is not a member of the team' })
+      throw new HTTPException(403, { message: 'No access to the selected scope' })
     }
 
     await assertCanReadAssets(user, req.assetIds)
@@ -154,6 +154,7 @@ const route = new Hono<{ Variables: { user: User } }>()
         req.goalId !== undefined ||
         req.assigneeId !== undefined ||
         req.reporterId !== undefined ||
+        req.projectId !== undefined ||
         req.targetFolderId !== undefined ||
         (req.status !== undefined && req.status !== existing.status)
 
@@ -202,6 +203,7 @@ const route = new Hono<{ Variables: { user: User } }>()
         req.dueDate !== undefined ||
         req.goalId !== undefined ||
         req.reporterId !== undefined ||
+        req.projectId !== undefined ||
         req.targetFolderId !== undefined
 
       if (hasOtherDetailsChanged && req.status === undefined) {

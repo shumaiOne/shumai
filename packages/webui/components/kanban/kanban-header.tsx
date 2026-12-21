@@ -9,6 +9,7 @@ interface KanbanHeaderProps {
   selectedGoal: KanbanGoalInfo | null
   onClearGoal: () => void
   onCreateTask: () => void
+  projectFilter?: React.ReactNode
   canCreateTask?: boolean
 }
 
@@ -18,12 +19,13 @@ export function KanbanHeader({
   selectedGoal,
   onClearGoal,
   onCreateTask,
+  projectFilter,
   canCreateTask = true,
 }: KanbanHeaderProps) {
   return (
-    <header className="h-14 border-b border-border bg-card/60 backdrop-blur-sm px-4 flex items-center justify-between gap-3 shrink-0 select-none">
+    <header className="min-h-14 py-2 flex-wrap border-b border-border bg-card/60 backdrop-blur-sm px-4 flex items-center justify-between gap-3 shrink-0 select-none">
       {/* Left side: Scope switcher & Goal indicator */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex flex-wrap items-center gap-3 min-w-0">
         {/* Scope Toggle (Team vs My Tasks) */}
         <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border/50">
           <Button
@@ -54,6 +56,7 @@ export function KanbanHeader({
           </Button>
         </div>
 
+        {projectFilter}
         {/* Selected Goal Filter Badge */}
         {selectedGoal && (
           <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md bg-sidebar-accent border border-sidebar-border text-xs text-sidebar-accent-foreground min-w-0 max-w-[200px] md:max-w-[280px]">

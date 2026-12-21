@@ -122,9 +122,9 @@ export class AuthzService {
     })
     if (!member) throw new HTTPException(403, { message: 'User is not a member of the team' })
 
-    // A project-scoped member can read or edit a KanbanTask outside their projects
-    // only when they are its assignee, reporter, or creator.
+    // Participation grants access only to team tasks. Project tasks require membership.
     if (req.type === ResourceType.KanbanTask) {
+      if (projectId) throw new HTTPException(403, { message: 'User has only project scope' })
       if (req.permission === Permission.Read || req.permission === Permission.Edit) {
         const isParticipant = await this.isKanbanTaskParticipant(req.id, req.user.id)
         if (isParticipant) {

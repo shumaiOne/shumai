@@ -1,8 +1,15 @@
+import {
+  readableDeliveryFolders,
+  resolveDeliveryFolder,
+  type DeliveryFolder,
+} from './delivery-folder'
+import { projectMemberTaskFilter } from './access'
 import { prisma, type TeamMemberRole, type Prisma, AssetType } from '@shumai/db'
 import { KanbanTaskStatus, KanbanTaskPriority, KanbanTaskEventType } from '@shumai/db/enums'
 import { HTTPException } from 'hono/http-exception'
 import { ulid } from 'ulid'
 import { generateKeyBetween } from 'jittered-fractional-indexing'
+import { resolveEffectiveRole } from '../authz/authz'
 import { paginateQuery } from '../pagination'
 import { getAvatarUrl } from '../user/avatar'
 import { s3Service } from '../s3/s3'
@@ -132,12 +139,16 @@ export class KanbanService {
     }
   }
 
-  async getGoal(goalId: string): Promise<KanbanGoalInfo> {
+  async getGoal(
+    goalId: string,
+    viewer?: { teamId: string; userId: string },
+  ): Promise<KanbanGoalInfo> {
+    const filter = viewer ? await this.readableTaskFilter(viewer.teamId, viewer.userId) : undefined
     const goal = await prisma.kanbanGoal.findUnique({
-      where: { id: goalId },
+      where: { id: goalId, teamId: viewer?.teamId },
       include: {
         _count: {
-          select: { tasks: true },
+          select: { tasks: { where: filter } },
         },
       },
     })
@@ -219,21 +230,22 @@ export class KanbanService {
 
   async listGoals(
     teamId: string,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _req?: ListKanbanGoalsRequest,
+    viewerId?: string,
   ): Promise<KanbanGoalInfo[]> {
+    const filter = await this.readableTaskFilter(teamId, viewerId)
     const [goals, unassignedCount] = await Promise.all([
       prisma.kanbanGoal.findMany({
         where: { teamId },
         include: {
           _count: {
-            select: { tasks: true },
+            select: { tasks: { where: filter } },
           },
         },
         orderBy: { id: 'desc' },
       }),
       prisma.kanbanTask.count({
-        where: { teamId, goalId: null },
+        where: { teamId, goalId: null, ...filter },
       }),
     ])
 
@@ -266,6 +278,36 @@ export class KanbanService {
   // Task CRUD & Queries
   // --------------------------------------------------------------------------
 
+  private async validateTaskScope(
+    tx: Prisma.TransactionClient,
+    teamId: string,
+    projectId: string | null | undefined,
+    participants: (string | null | undefined)[],
+  ) {
+    if (
+      projectId &&
+      !(await tx.project.findFirst({ where: { id: projectId, teamId }, select: { id: true } }))
+    ) {
+      throw new HTTPException(400, { message: 'Invalid task project' })
+    }
+    const userIds = [...new Set(participants.filter((id): id is string => !!id))]
+    if (!userIds.length) return
+    const eligible = await tx.teamMember.count({
+      where: {
+        teamId,
+        userId: { in: userIds },
+        ...(projectId
+          ? { OR: [{ scope: 'team' }, { projectMembers: { some: { projectId } } }] }
+          : {}),
+      },
+    })
+    if (eligible !== userIds.length) {
+      throw new HTTPException(400, {
+        message: 'Assignee and reporter must have access to the task scope',
+      })
+    }
+  }
+
   async createTask(
     teamId: string,
     req: CreateKanbanTaskRequest,
@@ -277,15 +319,6 @@ export class KanbanService {
     }
 
     const parentIds = req.parentIds ? [...new Set(req.parentIds)] : []
-    if (parentIds.length > 0) {
-      const parents = await prisma.kanbanTask.findMany({
-        where: { id: { in: parentIds }, teamId },
-      })
-      if (parents.length !== parentIds.length) {
-        throw new HTTPException(400, { message: 'One or more parent tasks were not found' })
-      }
-    }
-
     const assetIds = req.assetIds ? [...new Set(req.assetIds)] : []
 
     const initialStatus: KanbanTaskStatus = KanbanTaskStatus.TODO
@@ -297,8 +330,17 @@ export class KanbanService {
       })
       const sortIndex = generateKeyBetween(lastTask?.sortIndex || null, null)
 
+      if (parentIds.length) await this.validateParents(tx, teamId, parentIds, creatorId)
       const effectiveReporterId = req.reporterId || creatorId
+      await this.validateTaskScope(tx, teamId, req.projectId, [effectiveReporterId, req.assigneeId])
 
+      const targetFolderId = await resolveDeliveryFolder(tx, {
+        teamId,
+        projectId: req.projectId,
+        folderId: req.targetFolderId,
+        actorId: creatorId,
+        assigneeId: req.assigneeId,
+      })
       const created = await tx.kanbanTask.create({
         data: {
           teamId,
@@ -313,7 +355,7 @@ export class KanbanService {
           projectId: req.projectId,
           reporterId: effectiveReporterId,
           assigneeId: req.assigneeId,
-          targetFolderId: req.targetFolderId,
+          targetFolderId,
           creatorId,
           sortIndex,
         },
@@ -365,6 +407,7 @@ export class KanbanService {
 
     const creatorImage = await getAvatarUrl(task.creator.image)
     return await this.toTaskInfo(task, {
+      folders: await readableDeliveryFolders(task.teamId, creatorId, [task]),
       latestStatusEvent: {
         id: 'init',
         type: KanbanTaskEventType.CREATED,
@@ -390,6 +433,7 @@ export class KanbanService {
         reporter: true,
         assignee: true,
         goal: true,
+        project: { select: { name: true } },
         dependencies: {
           include: { parent: true },
         },
@@ -437,6 +481,7 @@ export class KanbanService {
     const resolvedAssets = await this.resolveTaskAssetInfos(task.assets)
 
     const baseInfo = await this.toTaskInfo(task, {
+      folders: await readableDeliveryFolders(task.teamId, viewerId, [task]),
       latestStatusEvent,
       dependencyCount: dependencies.length,
       dependentCount: dependents.length,
@@ -490,9 +535,20 @@ export class KanbanService {
     const isEditor = callerRole === 'editor'
 
     const updated = await prisma.$transaction(async (tx) => {
+      // Scope, participants and destination must be validated against the same
+      // committed task, even when two editors save different fields at once.
+      if (
+        req.projectId !== undefined ||
+        req.assigneeId !== undefined ||
+        req.reporterId !== undefined ||
+        req.targetFolderId !== undefined
+      ) {
+        await tx.$queryRaw`SELECT id FROM kanban_tasks WHERE id = ${taskId} FOR UPDATE`
+      }
       const current = await tx.kanbanTask.findUnique({
         where: { id: taskId },
         include: {
+          targetFolder: { select: { projectId: true } },
           creator: true,
           reporter: true,
           assignee: true,
@@ -527,6 +583,45 @@ export class KanbanService {
       if (!isOwner && !isEditor && !isReporter && !isAssignee) {
         throw new HTTPException(403, { message: 'Permission denied' })
       }
+
+      const moving = req.projectId !== undefined && req.projectId !== current.projectId
+      const projectId = req.projectId === undefined ? current.projectId : req.projectId
+      if (moving) {
+        for (const scope of [current.projectId, projectId]) {
+          const role = await resolveEffectiveRole(current.teamId, scope ?? undefined, actorId, tx)
+          if (role !== 'owner' && role !== 'editor') {
+            throw new HTTPException(403, {
+              message: 'Moving a task requires edit access in both scopes',
+            })
+          }
+        }
+      }
+      const assigneeId = req.assigneeId === undefined ? current.assigneeId : req.assigneeId
+      if (moving || req.assigneeId !== undefined || req.reporterId !== undefined) {
+        await this.validateTaskScope(tx, current.teamId, projectId, [
+          moving && req.reporterId === undefined ? current.reporterId : req.reporterId,
+          moving ? assigneeId : req.assigneeId,
+        ])
+      }
+      if (
+        req.targetFolderId !== undefined &&
+        current.targetFolder?.projectId &&
+        !(await resolveEffectiveRole(current.teamId, current.targetFolder.projectId, actorId, tx))
+      ) {
+        throw new HTTPException(403, { message: 'Delivery folder is unavailable' })
+      }
+      const targetFolderId =
+        moving || req.targetFolderId !== undefined || req.assigneeId !== undefined
+          ? await resolveDeliveryFolder(tx, {
+              teamId: current.teamId,
+              projectId,
+              actorId,
+              assigneeId,
+              folderId:
+                req.targetFolderId === undefined ? current.targetFolderId : req.targetFolderId,
+              preserveIfCompatible: req.targetFolderId === undefined,
+            })
+          : undefined
 
       // Status transition calculation if status changed
       const targetStatus: KanbanTaskStatus | undefined = req.status
@@ -643,7 +738,7 @@ export class KanbanService {
           ...(req.projectId !== undefined && { projectId: req.projectId }),
           ...(req.reporterId !== undefined && { reporterId: req.reporterId }),
           ...(req.assigneeId !== undefined && { assigneeId: req.assigneeId }),
-          ...(req.targetFolderId !== undefined && { targetFolderId: req.targetFolderId }),
+          ...(targetFolderId !== undefined && { targetFolderId }),
           ...(newSortIndex !== undefined && { sortIndex: newSortIndex }),
         },
         include: { creator: true, reporter: true, assignee: true, goal: true },
@@ -713,18 +808,17 @@ export class KanbanService {
         }
       }
 
+      if (req.parentIds !== undefined)
+        await this.replaceVisibleParents(tx, taskId, current.teamId, req.parentIds, actorId)
       return task
     })
-
-    if (req.parentIds !== undefined) {
-      await this.setDependencies(taskId, req.parentIds, actorId)
-    }
 
     const latestStatusEvent = await this.resolveLatestStatusEvent(taskId, updated.status)
     const taskFilter = await this.readableTaskFilter(updated.teamId, actorId)
     const counts = await this.getTaskCounts(taskId, taskFilter)
 
     return await this.toTaskInfo(updated, {
+      folders: await readableDeliveryFolders(updated.teamId, actorId, [updated]),
       latestStatusEvent,
       ...counts,
     })
@@ -758,7 +852,9 @@ export class KanbanService {
       })
     }
 
-    const taskInfo = await this.toTaskInfo(existing, {})
+    const taskInfo = await this.toTaskInfo(existing, {
+      folders: await readableDeliveryFolders(existing.teamId, actorId, [existing]),
+    })
 
     await prisma.kanbanTask.delete({
       where: { id: taskId },
@@ -770,27 +866,20 @@ export class KanbanService {
   /**
    * Limits kanban tasks to those a user may read. Team-scoped members see every
    * task in the team; project-scoped members see tasks in the projects they
-   * belong to and tasks they created, report, or are assigned to.
+   * belong to and team tasks they created, report, or are assigned to.
    */
   private async readableTaskFilter(
     teamId: string,
     userId: string | undefined,
+    db: Prisma.TransactionClient = prisma,
   ): Promise<Prisma.KanbanTaskWhereInput | undefined> {
     if (!userId) return
-    const member = await prisma.teamMember.findUnique({
+    const member = await db.teamMember.findUnique({
       where: { teamIdUserId: { teamId, userId } },
     })
     if (!member) return { id: { in: [] } }
     if (member.scope === 'team') return
-    return {
-      teamId,
-      OR: [
-        { project: { members: { some: { teamMemberId: member.id } } } },
-        { creatorId: userId },
-        { reporterId: userId },
-        { assigneeId: userId },
-      ],
-    }
+    return projectMemberTaskFilter(member)
   }
 
   private async readableRelatedTaskIds(
@@ -840,6 +929,7 @@ export class KanbanService {
             reporter: true,
             assignee: true,
             goal: true,
+            project: { select: { name: true } },
             _count: { select: taskRelationCountSelect(taskFilter) },
           },
           orderBy: [{ sortIndex: 'asc' }, { id: 'asc' }],
@@ -847,10 +937,12 @@ export class KanbanService {
           take,
         })
 
+        const folders = await readableDeliveryFolders(teamId, viewerId, tasks)
         return await Promise.all(
           tasks.map(async (t) => {
             const latestStatusEvent = await this.resolveLatestStatusEvent(t.id, t.status)
             return await this.toTaskInfo(t, {
+              folders,
               latestStatusEvent,
               commentCount: t._count.comments,
               dependencyCount: t._count.dependencies,
@@ -869,35 +961,56 @@ export class KanbanService {
   // DAG Dependency Management & Cycles
   // --------------------------------------------------------------------------
 
-  async setDependencies(taskId: string, parentIds: string[], actorId?: string): Promise<void> {
-    const distinctParentIds = [...new Set(parentIds)]
-    if (distinctParentIds.includes(taskId)) {
-      throw new HTTPException(400, { message: 'Task cannot depend on itself' })
-    }
-
-    const task = await prisma.kanbanTask.findUnique({ where: { id: taskId } })
-    if (!task) {
-      throw new HTTPException(404, { message: 'Task not found' })
-    }
-
-    if (distinctParentIds.length > 0) {
-      const parents = await prisma.kanbanTask.findMany({
-        where: { id: { in: distinctParentIds }, teamId: task.teamId },
+  private async validateParents(
+    tx: Prisma.TransactionClient,
+    teamId: string,
+    ids: string[],
+    actorId?: string,
+  ) {
+    const filter = await this.readableTaskFilter(teamId, actorId, tx)
+    if (ids.length) {
+      const count = await tx.kanbanTask.count({
+        where: { teamId, id: { in: ids }, AND: filter ? [filter] : [] },
       })
-      if (parents.length !== distinctParentIds.length) {
+      if (count !== ids.length)
         throw new HTTPException(400, { message: 'One or more parent tasks were not found' })
-      }
     }
+    return filter
+  }
 
-    const currentLinks = await prisma.kanbanTaskLink.findMany({
-      where: { childId: taskId },
+  async setDependencies(taskId: string, parentIds: string[], actorId?: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const task = await tx.kanbanTask.findUnique({
+        where: { id: taskId },
+        select: { teamId: true },
+      })
+      if (!task) throw new HTTPException(404, { message: 'Task not found' })
+      await this.replaceVisibleParents(tx, taskId, task.teamId, parentIds, actorId)
+    })
+  }
+
+  private async replaceVisibleParents(
+    tx: Prisma.TransactionClient,
+    taskId: string,
+    teamId: string,
+    parentIds: string[],
+    actorId?: string,
+  ) {
+    const distinctParentIds = [...new Set(parentIds)]
+    if (distinctParentIds.includes(taskId))
+      throw new HTTPException(400, { message: 'Task cannot depend on itself' })
+    const filter = await this.validateParents(tx, teamId, distinctParentIds, actorId)
+    // The editor only submits visible parents. Preserve links that it cannot display.
+    const currentLinks = await tx.kanbanTaskLink.findMany({
+      where: { childId: taskId, parent: filter },
+      select: { parentId: true },
     })
     const currentParentIds = new Set(currentLinks.map((l) => l.parentId))
     const toAdd = distinctParentIds.filter((p) => !currentParentIds.has(p))
     const toRemove = [...currentParentIds].filter((p) => !distinctParentIds.includes(p))
 
     for (const parentId of toAdd) {
-      const wouldCreateCycle = await this.pathExists(taskId, parentId)
+      const wouldCreateCycle = await this.pathExists(tx, taskId, parentId)
       if (wouldCreateCycle) {
         throw new HTTPException(400, {
           message: 'Circular dependency detected: adding this dependency would create a cycle',
@@ -905,42 +1018,44 @@ export class KanbanService {
       }
     }
 
-    await prisma.$transaction(async (tx) => {
-      if (toRemove.length > 0) {
-        await tx.kanbanTaskLink.deleteMany({
-          where: { childId: taskId, parentId: { in: toRemove } },
+    if (toRemove.length > 0) {
+      await tx.kanbanTaskLink.deleteMany({
+        where: { childId: taskId, parentId: { in: toRemove } },
+      })
+      for (const parentId of toRemove) {
+        await tx.kanbanTaskEvent.create({
+          data: {
+            taskId,
+            actorId,
+            type: KanbanTaskEventType.DEPENDENCY_REMOVED,
+            data: { parentId },
+          },
         })
-        for (const parentId of toRemove) {
-          await tx.kanbanTaskEvent.create({
-            data: {
-              taskId,
-              actorId,
-              type: KanbanTaskEventType.DEPENDENCY_REMOVED,
-              data: { parentId },
-            },
-          })
-        }
       }
+    }
 
-      if (toAdd.length > 0) {
-        await tx.kanbanTaskLink.createMany({
-          data: toAdd.map((parentId) => ({ parentId, childId: taskId })),
+    if (toAdd.length > 0) {
+      await tx.kanbanTaskLink.createMany({
+        data: toAdd.map((parentId) => ({ parentId, childId: taskId })),
+      })
+      for (const parentId of toAdd) {
+        await tx.kanbanTaskEvent.create({
+          data: {
+            taskId,
+            actorId,
+            type: KanbanTaskEventType.DEPENDENCY_ADDED,
+            data: { parentId },
+          },
         })
-        for (const parentId of toAdd) {
-          await tx.kanbanTaskEvent.create({
-            data: {
-              taskId,
-              actorId,
-              type: KanbanTaskEventType.DEPENDENCY_ADDED,
-              data: { parentId },
-            },
-          })
-        }
       }
-    })
+    }
   }
 
-  private async pathExists(fromId: string, toId: string): Promise<boolean> {
+  private async pathExists(
+    tx: Prisma.TransactionClient,
+    fromId: string,
+    toId: string,
+  ): Promise<boolean> {
     if (fromId === toId) return true
     const visited = new Set<string>()
     const queue = [fromId]
@@ -949,7 +1064,7 @@ export class KanbanService {
       const current = queue.shift()!
       if (current === toId) return true
 
-      const links = await prisma.kanbanTaskLink.findMany({
+      const links = await tx.kanbanTaskLink.findMany({
         where: { parentId: current },
         select: { childId: true },
       })
@@ -1276,6 +1391,7 @@ export class KanbanService {
             reporter: true,
             assignee: true,
             goal: true,
+            project: { select: { name: true } },
             _count: { select: taskRelationCountSelect(taskFilter) },
           },
         },
@@ -1283,11 +1399,17 @@ export class KanbanService {
       orderBy: { createdAt: 'desc' },
     })
 
+    const folders = await readableDeliveryFolders(
+      teamId,
+      viewerId,
+      links.map((l) => l.task),
+    )
     return await Promise.all(
       links.map(async (l) => {
         const t = l.task
         const latestStatusEvent = await this.resolveLatestStatusEvent(t.id, t.status)
         return await this.toTaskInfo(t, {
+          folders,
           latestStatusEvent,
           commentCount: t._count.comments,
           dependencyCount: t._count.dependencies,
@@ -1477,8 +1599,9 @@ export class KanbanService {
         assignee?: true
         goal?: true
       }
-    }>,
+    }> & { project?: { name: string } | null },
     extra: {
+      folders: Map<string, DeliveryFolder>
       latestStatusEvent?: KanbanStatusEventInfo | null
       commentCount?: number
       dependencyCount?: number
@@ -1486,6 +1609,7 @@ export class KanbanService {
       assetCount?: number
     },
   ): Promise<KanbanTaskInfo> {
+    const folder = task.targetFolderId ? extra.folders.get(task.targetFolderId) : undefined
     const [creatorImage, reporterImage, assigneeImage] = await Promise.all([
       getAvatarUrl(task.creator.image),
       task.reporter ? getAvatarUrl(task.reporter.image) : Promise.resolve(undefined),
@@ -1505,6 +1629,9 @@ export class KanbanService {
       completedAt: task.completedAt ? task.completedAt.toISOString() : null,
       teamId: task.teamId,
       projectId: task.projectId ?? null,
+      projectName: task.project?.name,
+      targetFolderName: folder?.name,
+      targetFolderProjectId: folder?.projectId,
       sortIndex: task.sortIndex ?? null,
       creator: {
         id: task.creator.id,
@@ -1526,7 +1653,7 @@ export class KanbanService {
           }
         : null,
       goal: task.goal ? { id: task.goal.id, title: task.goal.title } : null,
-      targetFolderId: task.targetFolderId ?? null,
+      targetFolderId: folder?.id ?? null,
       latestStatusEvent: extra.latestStatusEvent ?? null,
       commentCount: extra.commentCount ?? 0,
       dependencyCount: extra.dependencyCount ?? 0,

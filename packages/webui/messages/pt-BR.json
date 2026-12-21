@@ -1,4 +1,7 @@
 {
+  "kanban_team_scope": "Toda a equipe",
+  "kanban_task_scope": "Escopo da tarefa",
+  "kanban_filter_project": "Filtrar por projeto",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "home": "Início",
   "dashboard": "Painel",
@@ -1490,8 +1493,8 @@
   "select_reporter": "Selecionar relator",
   "start_date": "Data de início",
   "due_date": "Prazo",
-  "target_folder": "Pasta de destino",
-  "select_target_folder": "Selecionar pasta de destino",
+  "target_folder": "Pasta de entrega",
+  "select_target_folder": "Selecionar pasta de entrega",
   "no_folder_selected": "Nenhuma pasta selecionada",
   "no_project_selected": "Nenhum projeto selecionado",
   "dependencies": "Dependências",

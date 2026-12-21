@@ -207,6 +207,14 @@ export function KanbanCard({
           </div>
         </div>
 
+        {task.projectName && (
+          <span
+            className="block truncate rounded bg-muted px-2 py-1 text-xs text-muted-foreground"
+            title={task.projectName}
+          >
+            {task.projectName}
+          </span>
+        )}
         {/* Task Title */}
         <h4 className="text-xs font-semibold leading-snug text-foreground">
           <button

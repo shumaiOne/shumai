@@ -425,7 +425,7 @@ describe('NotificationService', () => {
           project: true,
           asset: true,
           user: true,
-          kanbanTask: true,
+          kanbanTask: { include: { project: { select: { id: true, name: true } } } },
         },
       }),
       null,
@@ -484,6 +484,65 @@ describe('NotificationService', () => {
 
     const mentionNotif = notifications.find((n) => n.type === NotificationType.mention)
     expect(mentionNotif?.userId).toBe(u3.id)
+  })
+
+  it('keeps new project mentions unread for team members without explicit project membership', async () => {
+    const team = await prisma.team.create({ data: { name: 'Team' } })
+    const user = await prisma.user.create({ data: { name: 'Member', email: 'member@example.com' } })
+    await prisma.teamMember.create({
+      data: { teamId: team.id, userId: user.id, role: 'reviewer', scope: 'team' },
+    })
+    const project = await prisma.project.create({ data: { name: 'Project', teamId: team.id } })
+    const task = await prisma.kanbanTask.create({
+      data: { teamId: team.id, projectId: project.id, title: 'Project task', creatorId: user.id },
+    })
+    const mention = () =>
+      prisma.notification.create({
+        data: {
+          teamId: team.id,
+          userId: user.id,
+          projectId: project.id,
+          kanbanTaskId: task.id,
+          type: NotificationType.mention,
+        },
+      })
+    const first = await mention()
+    await notificationService.markRead(team.id, user.id, first.id)
+    const next = await mention()
+    expect(await notificationService.getUnreadCount(team.id, user.id)).toBe(1)
+    const unread = await notificationService.list(team.id, user.id, { unreadOnly: true })
+    expect(unread.data.map((n) => n.id)).toEqual([next.id])
+  })
+
+  it('checks current task access for targeted notifications after a scope change', async () => {
+    const team = await prisma.team.create({ data: { name: 'Team' } })
+    const user = await prisma.user.create({ data: { name: 'Client', email: 'client@example.com' } })
+    const member = await prisma.teamMember.create({
+      data: { teamId: team.id, userId: user.id, role: 'reviewer', scope: 'project' },
+    })
+    const project = await prisma.project.create({ data: { name: 'Private', teamId: team.id } })
+    const task = await prisma.kanbanTask.create({
+      data: { title: 'Task', teamId: team.id, creatorId: user.id },
+    })
+    await prisma.notification.create({
+      data: {
+        teamId: team.id,
+        userId: user.id,
+        kanbanTaskId: task.id,
+        type: NotificationType.mention,
+      },
+    })
+    const count = () => notificationService.getUnreadCount(team.id, user.id)
+    expect(await count()).toBe(1)
+    await prisma.kanbanTask.update({ where: { id: task.id }, data: { projectId: project.id } })
+    expect(await count()).toBe(0)
+    expect((await notificationService.list(team.id, user.id, {})).data).toEqual([])
+    await prisma.projectMember.create({
+      data: { teamMemberId: member.id, projectId: project.id, role: 'reviewer' },
+    })
+    expect(await count()).toBe(1)
+    const visible = await notificationService.list(team.id, user.id, {})
+    expect(visible.data[0]?.project).toEqual({ id: project.id, name: project.name })
   })
 
   it('filters kanban notifications based on user preferences', async () => {

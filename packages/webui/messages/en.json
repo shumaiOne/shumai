@@ -1,4 +1,7 @@
 {
+  "kanban_team_scope": "Team-wide",
+  "kanban_task_scope": "Task scope",
+  "kanban_filter_project": "Filter by project",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "home": "Home",
   "dashboard": "Dashboard",
@@ -1551,8 +1554,8 @@
   "select_reporter": "Select Reporter",
   "start_date": "Start Date",
   "due_date": "Due Date",
-  "target_folder": "Target Folder",
-  "select_target_folder": "Select Target Folder",
+  "target_folder": "Delivery Folder",
+  "select_target_folder": "Select Delivery Folder",
   "no_folder_selected": "No folder selected",
   "select_project": "Select Project",
   "no_project_selected": "No project selected",

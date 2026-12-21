@@ -1,3 +1,4 @@
+import { projectMemberTaskFilter } from '../kanban/access'
 import { prisma } from '@shumai/db'
 import type { Prisma } from '@shumai/db'
 import { NotificationType } from '@shumai/db'
@@ -296,6 +297,7 @@ export class NotificationService {
       const currentAnd = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []
       where.AND = [
         ...currentAnd,
+        { OR: [{ kanbanTaskId: null }, { kanbanTask: projectMemberTaskFilter(teamMember) }] },
         {
           OR: [
             { type: NotificationType.mention }, // Always allow mentions (targeted)
@@ -377,7 +379,7 @@ export class NotificationService {
             project: true,
             asset: true,
             user: true,
-            kanbanTask: true,
+            kanbanTask: { include: { project: { select: { id: true, name: true } } } },
           },
         })
 
@@ -443,7 +445,7 @@ export class NotificationService {
         project: true
         asset: true
         user: true
-        kanbanTask: true
+        kanbanTask: { include: { project: { select: { id: true; name: true } } } }
       }
     }>,
     lastRead: Prisma.NotificationGetPayload<Record<string, never>> | null,
@@ -469,10 +471,11 @@ export class NotificationService {
       }
     }
 
-    if (n.project) {
+    const project = n.kanbanTask ? n.kanbanTask.project : n.project
+    if (project) {
       info.project = {
-        id: n.project.id,
-        name: n.project.name,
+        id: project.id,
+        name: project.name,
       }
     }
 
