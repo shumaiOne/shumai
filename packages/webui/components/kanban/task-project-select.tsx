@@ -56,7 +56,7 @@ export function TaskProjectSelect({
     ? m.select_project()
     : filter
       ? m.kanban_filter_project()
-      : m.kanban_task_project()
+      : m.kanban_task_scope()
   return (
     <Select
       disabled={disabled}

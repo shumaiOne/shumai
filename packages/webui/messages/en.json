@@ -1,6 +1,6 @@
 {
   "kanban_team_scope": "Team-wide",
-  "kanban_task_project": "Task project",
+  "kanban_task_scope": "Task scope",
   "kanban_filter_project": "Filter by project",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "home": "Home",

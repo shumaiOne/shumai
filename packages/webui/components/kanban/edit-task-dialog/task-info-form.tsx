@@ -271,7 +271,7 @@ export function TaskInfoForm({
 
           <div className="sm:col-span-2 space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">
-              {m.kanban_task_project()}
+              {m.kanban_task_scope()}
             </Label>
             <TaskProjectSelect
               teamId={teamId}

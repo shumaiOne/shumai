@@ -1,6 +1,6 @@
 {
   "kanban_team_scope": "整个团队",
-  "kanban_task_project": "任务项目",
+  "kanban_task_scope": "任务范围",
   "kanban_filter_project": "按项目筛选",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "home": "主页",
