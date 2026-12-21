@@ -1,3 +1,8 @@
+import {
+  readableDeliveryFolders,
+  resolveDeliveryFolder,
+  type DeliveryFolder,
+} from './delivery-folder'
 import { projectMemberTaskFilter } from './access'
 import { prisma, type TeamMemberRole, type Prisma, AssetType } from '@shumai/db'
 import { KanbanTaskStatus, KanbanTaskPriority, KanbanTaskEventType } from '@shumai/db/enums'
@@ -277,31 +282,13 @@ export class KanbanService {
     tx: Prisma.TransactionClient,
     teamId: string,
     projectId: string | null | undefined,
-    folderId: string | null | undefined,
     participants: (string | null | undefined)[],
   ) {
-    const project = projectId
-      ? await tx.project.findFirst({
-          where: { id: projectId, teamId },
-          select: { id: true, rootFolderId: true },
-        })
-      : null
-    if (projectId && !project) throw new HTTPException(400, { message: 'Invalid task project' })
-    if (folderId) {
-      const folder =
-        project &&
-        (await tx.asset.findFirst({
-          where: {
-            id: folderId,
-            projectId: project.id,
-            type: project.rootFolderId === folderId ? 'root' : 'folder',
-            isDeleted: false,
-            deletedAt: null,
-            status: { not: 'trashed' },
-          },
-          select: { id: true },
-        }))
-      if (!folder) throw new HTTPException(400, { message: 'Select a folder in the task project' })
+    if (
+      projectId &&
+      !(await tx.project.findFirst({ where: { id: projectId, teamId }, select: { id: true } }))
+    ) {
+      throw new HTTPException(400, { message: 'Invalid task project' })
     }
     const userIds = [...new Set(participants.filter((id): id is string => !!id))]
     if (!userIds.length) return
@@ -345,11 +332,15 @@ export class KanbanService {
 
       if (parentIds.length) await this.validateParents(tx, teamId, parentIds, creatorId)
       const effectiveReporterId = req.reporterId || creatorId
-      await this.validateTaskScope(tx, teamId, req.projectId, req.targetFolderId, [
-        effectiveReporterId,
-        req.assigneeId,
-      ])
+      await this.validateTaskScope(tx, teamId, req.projectId, [effectiveReporterId, req.assigneeId])
 
+      const targetFolderId = await resolveDeliveryFolder(tx, {
+        teamId,
+        projectId: req.projectId,
+        folderId: req.targetFolderId,
+        actorId: creatorId,
+        assigneeId: req.assigneeId,
+      })
       const created = await tx.kanbanTask.create({
         data: {
           teamId,
@@ -364,7 +355,7 @@ export class KanbanService {
           projectId: req.projectId,
           reporterId: effectiveReporterId,
           assigneeId: req.assigneeId,
-          targetFolderId: req.targetFolderId,
+          targetFolderId,
           creatorId,
           sortIndex,
         },
@@ -416,6 +407,7 @@ export class KanbanService {
 
     const creatorImage = await getAvatarUrl(task.creator.image)
     return await this.toTaskInfo(task, {
+      folders: await readableDeliveryFolders(task.teamId, creatorId, [task]),
       latestStatusEvent: {
         id: 'init',
         type: KanbanTaskEventType.CREATED,
@@ -442,7 +434,6 @@ export class KanbanService {
         assignee: true,
         goal: true,
         project: { select: { name: true } },
-        targetFolder: { select: { name: true } },
         dependencies: {
           include: { parent: true },
         },
@@ -490,6 +481,7 @@ export class KanbanService {
     const resolvedAssets = await this.resolveTaskAssetInfos(task.assets)
 
     const baseInfo = await this.toTaskInfo(task, {
+      folders: await readableDeliveryFolders(task.teamId, viewerId, [task]),
       latestStatusEvent,
       dependencyCount: dependencies.length,
       dependentCount: dependents.length,
@@ -543,9 +535,20 @@ export class KanbanService {
     const isEditor = callerRole === 'editor'
 
     const updated = await prisma.$transaction(async (tx) => {
+      // Scope, participants and destination must be validated against the same
+      // committed task, even when two editors save different fields at once.
+      if (
+        req.projectId !== undefined ||
+        req.assigneeId !== undefined ||
+        req.reporterId !== undefined ||
+        req.targetFolderId !== undefined
+      ) {
+        await tx.$queryRaw`SELECT id FROM kanban_tasks WHERE id = ${taskId} FOR UPDATE`
+      }
       const current = await tx.kanbanTask.findUnique({
         where: { id: taskId },
         include: {
+          targetFolder: { select: { projectId: true } },
           creator: true,
           reporter: true,
           assignee: true,
@@ -593,17 +596,32 @@ export class KanbanService {
           }
         }
       }
-      if (
-        moving ||
-        req.targetFolderId !== undefined ||
-        req.assigneeId !== undefined ||
-        req.reporterId !== undefined
-      ) {
-        await this.validateTaskScope(tx, current.teamId, projectId, req.targetFolderId, [
-          moving && req.assigneeId === undefined ? current.assigneeId : req.assigneeId,
+      const assigneeId = req.assigneeId === undefined ? current.assigneeId : req.assigneeId
+      if (moving || req.assigneeId !== undefined || req.reporterId !== undefined) {
+        await this.validateTaskScope(tx, current.teamId, projectId, [
           moving && req.reporterId === undefined ? current.reporterId : req.reporterId,
+          moving ? assigneeId : req.assigneeId,
         ])
       }
+      if (
+        req.targetFolderId !== undefined &&
+        current.targetFolder?.projectId &&
+        !(await resolveEffectiveRole(current.teamId, current.targetFolder.projectId, actorId, tx))
+      ) {
+        throw new HTTPException(403, { message: 'Delivery folder is unavailable' })
+      }
+      const targetFolderId =
+        moving || req.targetFolderId !== undefined || req.assigneeId !== undefined
+          ? await resolveDeliveryFolder(tx, {
+              teamId: current.teamId,
+              projectId,
+              actorId,
+              assigneeId,
+              folderId:
+                req.targetFolderId === undefined ? current.targetFolderId : req.targetFolderId,
+              preserveIfCompatible: req.targetFolderId === undefined,
+            })
+          : undefined
 
       // Status transition calculation if status changed
       const targetStatus: KanbanTaskStatus | undefined = req.status
@@ -720,9 +738,7 @@ export class KanbanService {
           ...(req.projectId !== undefined && { projectId: req.projectId }),
           ...(req.reporterId !== undefined && { reporterId: req.reporterId }),
           ...(req.assigneeId !== undefined && { assigneeId: req.assigneeId }),
-          ...((moving || req.targetFolderId !== undefined) && {
-            targetFolderId: req.targetFolderId ?? null,
-          }),
+          ...(targetFolderId !== undefined && { targetFolderId }),
           ...(newSortIndex !== undefined && { sortIndex: newSortIndex }),
         },
         include: { creator: true, reporter: true, assignee: true, goal: true },
@@ -802,6 +818,7 @@ export class KanbanService {
     const counts = await this.getTaskCounts(taskId, taskFilter)
 
     return await this.toTaskInfo(updated, {
+      folders: await readableDeliveryFolders(updated.teamId, actorId, [updated]),
       latestStatusEvent,
       ...counts,
     })
@@ -835,7 +852,9 @@ export class KanbanService {
       })
     }
 
-    const taskInfo = await this.toTaskInfo(existing, {})
+    const taskInfo = await this.toTaskInfo(existing, {
+      folders: await readableDeliveryFolders(existing.teamId, actorId, [existing]),
+    })
 
     await prisma.kanbanTask.delete({
       where: { id: taskId },
@@ -918,10 +937,12 @@ export class KanbanService {
           take,
         })
 
+        const folders = await readableDeliveryFolders(teamId, viewerId, tasks)
         return await Promise.all(
           tasks.map(async (t) => {
             const latestStatusEvent = await this.resolveLatestStatusEvent(t.id, t.status)
             return await this.toTaskInfo(t, {
+              folders,
               latestStatusEvent,
               commentCount: t._count.comments,
               dependencyCount: t._count.dependencies,
@@ -1378,11 +1399,17 @@ export class KanbanService {
       orderBy: { createdAt: 'desc' },
     })
 
+    const folders = await readableDeliveryFolders(
+      teamId,
+      viewerId,
+      links.map((l) => l.task),
+    )
     return await Promise.all(
       links.map(async (l) => {
         const t = l.task
         const latestStatusEvent = await this.resolveLatestStatusEvent(t.id, t.status)
         return await this.toTaskInfo(t, {
+          folders,
           latestStatusEvent,
           commentCount: t._count.comments,
           dependencyCount: t._count.dependencies,
@@ -1572,8 +1599,9 @@ export class KanbanService {
         assignee?: true
         goal?: true
       }
-    }> & { project?: { name: string } | null; targetFolder?: { name: string } | null },
+    }> & { project?: { name: string } | null },
     extra: {
+      folders: Map<string, DeliveryFolder>
       latestStatusEvent?: KanbanStatusEventInfo | null
       commentCount?: number
       dependencyCount?: number
@@ -1581,6 +1609,7 @@ export class KanbanService {
       assetCount?: number
     },
   ): Promise<KanbanTaskInfo> {
+    const folder = task.targetFolderId ? extra.folders.get(task.targetFolderId) : undefined
     const [creatorImage, reporterImage, assigneeImage] = await Promise.all([
       getAvatarUrl(task.creator.image),
       task.reporter ? getAvatarUrl(task.reporter.image) : Promise.resolve(undefined),
@@ -1601,7 +1630,8 @@ export class KanbanService {
       teamId: task.teamId,
       projectId: task.projectId ?? null,
       projectName: task.project?.name,
-      targetFolderName: task.targetFolder?.name,
+      targetFolderName: folder?.name,
+      targetFolderProjectId: folder?.projectId,
       sortIndex: task.sortIndex ?? null,
       creator: {
         id: task.creator.id,
@@ -1623,7 +1653,7 @@ export class KanbanService {
           }
         : null,
       goal: task.goal ? { id: task.goal.id, title: task.goal.title } : null,
-      targetFolderId: task.targetFolderId ?? null,
+      targetFolderId: folder?.id ?? null,
       latestStatusEvent: extra.latestStatusEvent ?? null,
       commentCount: extra.commentCount ?? 0,
       dependencyCount: extra.dependencyCount ?? 0,

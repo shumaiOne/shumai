@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **kanban**: Choose a project independently of the delivery folder, filter tasks by project, and let project editors create tasks. Project tasks now require project access, even for assigned users.
+- **kanban**: Choose an optional delivery folder for human and agent tasks without changing who can see the task. Filter tasks by project and let project editors create tasks. Project tasks now require project access, even for assigned users.
 - **share**: Add a per-link "Latest version only" setting to show only the latest version of each file on a public share link and keep earlier versions private.
 - **i18n**: Add Brazilian Portuguese (`pt-BR`) as a display language. It can be picked on the sign-up page and in team settings, and the choice is saved like the other languages.
 - **transcode**: Benchmark local video files without starting a server, compare encoding settings and measure proxy quality, banding and grain preservation.

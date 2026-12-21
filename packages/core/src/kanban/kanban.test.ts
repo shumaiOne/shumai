@@ -992,20 +992,133 @@ describe('KanbanService', () => {
       ).rejects.toMatchObject({ status: 400 })
     })
 
+    it.each([true, false])(
+      'keeps team scope with a delivery folder (agent task %s)',
+      async (isAgentTask) => {
+        const { team, owner } = await setupTeamAndUsers()
+        const { folder, project } = await setupProjectAndAssets(team.id, owner.id)
+        const task = await kanbanService.createTask(
+          team.id,
+          { title: 'Delivery', isAgentTask, targetFolderId: folder.id },
+          owner.id,
+          'owner',
+        )
+        expect(task).toMatchObject({ projectId: null, targetFolderId: folder.id })
+        expect(await kanbanService.getTask(task.id, owner.id)).toMatchObject({
+          projectId: null,
+          targetFolderName: folder.name,
+          targetFolderProjectId: project.id,
+        })
+        expect(
+          await kanbanService.updateTask(task.id, { targetFolderId: null }, owner.id, 'owner'),
+        ).toMatchObject({ projectId: null, targetFolderId: null })
+        expect(
+          await kanbanService.updateTask(task.id, { targetFolderId: folder.id }, owner.id, 'owner'),
+        ).toMatchObject({ projectId: null, targetFolderId: folder.id })
+      },
+    )
+
+    it('checks destination access on assignment and never exposes a private folder to a team task participant', async () => {
+      const { team, owner, reviewer } = await setupTeamAndUsers()
+      const { folder, project, file } = await setupProjectAndAssets(team.id, owner.id)
+      const member = await prisma.teamMember.update({
+        where: { teamIdUserId: { teamId: team.id, userId: reviewer.id } },
+        data: { scope: 'project' },
+      })
+      const input = { title: 'Delivery', targetFolderId: folder.id, reporterId: reviewer.id }
+      await expect(
+        kanbanService.createTask(team.id, { ...input, assigneeId: reviewer.id }, owner.id, 'owner'),
+      ).rejects.toMatchObject({ status: 400 })
+      const task = await kanbanService.createTask(
+        team.id,
+        { ...input, assetIds: [file.id] },
+        owner.id,
+        'owner',
+      )
+      await expect(
+        kanbanService.updateTask(task.id, { assigneeId: reviewer.id }, owner.id, 'owner'),
+      ).rejects.toMatchObject({ status: 400 })
+      await expect(
+        kanbanService.updateTask(task.id, { targetFolderId: folder.id }, reviewer.id, null),
+      ).rejects.toMatchObject({ status: 403 })
+      await expect(
+        kanbanService.updateTask(task.id, { targetFolderId: null }, reviewer.id, null),
+      ).rejects.toMatchObject({ status: 403 })
+      const detail = await kanbanService.getTask(task.id, reviewer.id)
+      expect(detail.targetFolderId).toBeNull()
+      expect(detail.targetFolderName).toBeUndefined()
+      expect(detail.targetFolderProjectId).toBeUndefined()
+      expect((await kanbanService.listTasks(team.id, {}, reviewer.id)).data).toMatchObject([
+        { targetFolderId: null },
+      ])
+      expect(await kanbanService.listTasksForAsset(team.id, file.id, reviewer.id)).toMatchObject([
+        { targetFolderId: null },
+      ])
+      expect(
+        await kanbanService.updateTask(task.id, { title: 'Edited' }, reviewer.id, null),
+      ).toMatchObject({ targetFolderId: null })
+      await prisma.projectMember.create({
+        data: { projectId: project.id, teamMemberId: member.id, role: 'reviewer' },
+      })
+      expect(
+        await kanbanService.updateTask(task.id, { assigneeId: reviewer.id }, owner.id, 'owner'),
+      ).toMatchObject({ targetFolderId: folder.id })
+      expect(await kanbanService.getTask(task.id, reviewer.id)).toMatchObject({
+        targetFolderId: folder.id,
+      })
+      const other = await setupProjectAndAssets(team.id, owner.id)
+      await expect(
+        kanbanService.updateTask(task.id, { targetFolderId: other.folder.id }, owner.id, 'owner'),
+      ).rejects.toMatchObject({ status: 400 })
+      const foreign = await prisma.team.create({ data: { name: 'Foreign' } })
+      const foreignAssets = await setupProjectAndAssets(foreign.id, owner.id)
+      await expect(
+        kanbanService.createTask(
+          team.id,
+          { title: 'Foreign', targetFolderId: foreignAssets.folder.id },
+          owner.id,
+          'owner',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
+    })
+
+    it('allows reassignment after a delivery folder has been trashed', async () => {
+      const { team, owner, editor } = await setupTeamAndUsers()
+      const { folder } = await setupProjectAndAssets(team.id, owner.id)
+      const task = await kanbanService.createTask(
+        team.id,
+        { title: 'Delivery', targetFolderId: folder.id },
+        owner.id,
+        'owner',
+      )
+      await prisma.asset.update({
+        where: { id: folder.id },
+        data: { isDeleted: true, status: 'trashed', deletedAt: new Date() },
+      })
+      expect((await kanbanService.getTask(task.id, owner.id)).targetFolderId).toBeNull()
+      await expect(
+        kanbanService.updateTask(task.id, { targetFolderId: folder.id }, owner.id, 'owner'),
+      ).rejects.toMatchObject({ status: 400 })
+      expect(
+        await kanbanService.updateTask(task.id, { assigneeId: editor.id }, owner.id, 'owner'),
+      ).toMatchObject({ assignee: { id: editor.id }, targetFolderId: null })
+      expect(
+        (await prisma.kanbanTask.findUniqueOrThrow({ where: { id: task.id } })).targetFolderId,
+      ).toBeNull()
+    })
+
     it('validates delivery folders and clears them on a scope change', async () => {
       const { team, owner } = await setupTeamAndUsers()
       const { project, folder, file } = await setupProjectAndAssets(team.id, owner.id)
       const other = await prisma.project.create({ data: { teamId: team.id, name: 'Other' } })
-      for (const projectId of [undefined, other.id]) {
-        await expect(
-          kanbanService.createTask(
-            team.id,
-            { title: 'Invalid', projectId, targetFolderId: folder.id },
-            owner.id,
-            'owner',
-          ),
-        ).rejects.toMatchObject({ status: 400 })
-      }
+      await expect(
+        kanbanService.createTask(
+          team.id,
+          { title: 'Invalid', projectId: other.id, targetFolderId: folder.id },
+          owner.id,
+          'owner',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
       const task = await kanbanService.createTask(
         team.id,
         { title: 'Delivery', projectId: project.id, targetFolderId: folder.id },
@@ -1029,7 +1142,13 @@ describe('KanbanService', () => {
       await kanbanService.updateTask(task.id, { targetFolderId: folder.id }, owner.id, 'owner')
       expect(
         await kanbanService.updateTask(task.id, { projectId: null }, owner.id, 'owner'),
-      ).toMatchObject({ projectId: null, targetFolderId: null })
+      ).toMatchObject({ projectId: null, targetFolderId: folder.id })
+      expect(
+        await kanbanService.updateTask(task.id, { projectId: project.id }, owner.id, 'owner'),
+      ).toMatchObject({ projectId: project.id, targetFolderId: folder.id })
+      expect(
+        await kanbanService.updateTask(task.id, { projectId: other.id }, owner.id, 'owner'),
+      ).toMatchObject({ projectId: other.id, targetFolderId: null })
     })
 
     it('creates a task with linked assets and retrieves them in getTask', async () => {

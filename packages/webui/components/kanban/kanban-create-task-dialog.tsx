@@ -35,10 +35,13 @@ import {
   UNASSIGNED_GOAL_ID,
 } from '@shumai/dtos'
 import { getPriorityBadgeColor, getPriorityLabel } from './kanban-types'
-import { TaskTargetFolderDialog } from './edit-task-dialog/task-target-folder-dialog'
+import {
+  DeliveryFolderField,
+  type DeliveryFolder,
+} from './edit-task-dialog/task-target-folder-dialog'
 import { TaskParentSelector } from './task-parent-selector'
 import { TaskRelatedAssets } from './task-related-assets'
-import { Bot, Folder, Target, Loader2 } from 'lucide-react'
+import { Bot, Target, Loader2 } from 'lucide-react'
 import { cn } from '@/ui/lib/utils'
 
 interface KanbanCreateTaskDialogProps {
@@ -72,11 +75,9 @@ export function KanbanCreateTaskDialog({
   const [startDate, setStartDate] = useState<Date | undefined>(undefined)
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined)
   const [projectId, setProjectId] = useState<string | null>(null)
-  const [targetFolderId, setTargetFolderId] = useState<string | null>(null)
-  const [targetFolderName, setTargetFolderName] = useState<string | null>(null)
+  const [folder, setFolder] = useState<DeliveryFolder | null>(null)
   const [parentIds, setParentIds] = useState<string[]>([])
   const [selectedAssets, setSelectedAssets] = useState<KanbanTaskAssetInfo[]>([])
-  const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false)
 
   const access = useTaskAccess(teamId)
   const { me } = access
@@ -93,8 +94,7 @@ export function KanbanCreateTaskDialog({
       setStartDate(undefined)
       setDueDate(undefined)
       setProjectId(initialProjectId)
-      setTargetFolderId(null)
-      setTargetFolderName(null)
+      setFolder(null)
       setParentIds([])
       setSelectedAssets([])
     }
@@ -146,7 +146,7 @@ export function KanbanCreateTaskDialog({
           startDate: startDate ? startDate.toISOString() : undefined,
           dueDate: dueDate ? dueDate.toISOString() : undefined,
           projectId: projectId || undefined,
-          targetFolderId: isAgentTask ? targetFolderId || undefined : undefined,
+          targetFolderId: folder?.id,
           parentIds: parentIds.length > 0 ? parentIds : undefined,
           assetIds: selectedAssets.length > 0 ? selectedAssets.map((a) => a.id) : undefined,
         },
@@ -256,13 +256,19 @@ export function KanbanCreateTaskDialog({
                   value={projectId}
                   onChange={(id) => {
                     setProjectId(id)
-                    setTargetFolderId(null)
-                    setTargetFolderName(null)
+                    if (id && id !== folder?.projectId) setFolder(null)
                     setAssigneeId('none')
                     setReporterId(me?.id || 'none')
                   }}
                 />
               </div>
+              <DeliveryFolderField
+                teamId={teamId}
+                projectId={projectId}
+                value={folder}
+                onChange={setFolder}
+                disabled={isPending}
+              />
               {/* Row 2: Priority and Goal selectors */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -382,37 +388,6 @@ export function KanbanCreateTaskDialog({
                 </Select>
               </div>
 
-              {isAgentic && projectId && (
-                <div className="sm:col-span-2 space-y-1.5">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    {m.target_folder()}
-                  </Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsFolderPickerOpen(true)}
-                    className="w-full justify-start h-9 text-xs truncate font-normal"
-                  >
-                    <Folder className="w-3.5 h-3.5 mr-2 text-primary shrink-0" />
-                    <span className="truncate">{targetFolderName || m.select_target_folder()}</span>
-                  </Button>
-                  {targetFolderId && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setTargetFolderId(null)
-                        setTargetFolderName(null)
-                      }}
-                    >
-                      {m.clear()}
-                    </Button>
-                  )}
-                </div>
-              )}
-
               {/* Row 5: Start Date and Due Date */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -472,21 +447,6 @@ export function KanbanCreateTaskDialog({
             </Button>
           </DialogFooter>
         </form>
-
-        {/* Target Folder Dialog */}
-        {isFolderPickerOpen && projectId && (
-          <TaskTargetFolderDialog
-            teamId={teamId}
-            currentProjectId={projectId}
-            currentTargetFolderId={targetFolderId}
-            isOpen={isFolderPickerOpen}
-            onClose={() => setIsFolderPickerOpen(false)}
-            onSelect={(foldId, foldName) => {
-              setTargetFolderId(foldId)
-              setTargetFolderName(foldName || targetFolderName)
-            }}
-          />
-        )}
       </DialogContent>
     </Dialog>
   )

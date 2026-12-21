@@ -1,3 +1,4 @@
+import { apiCreateProject, uniqueProjectName } from '../../helpers/project'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../../fixtures'
 
@@ -227,11 +228,12 @@ test('a linked task opens in the phone sheet above the asset dialog', async ({ f
     'aria-selected',
     'true',
   )
-  await editor.getByRole('button', { name: 'Select Target Folder' }).click()
-  const picker = page.getByRole('dialog', { name: 'Select Target Folder' })
+  await editor.getByRole('button', { name: 'Select Delivery Folder' }).click()
+  const picker = page.getByRole('dialog', { name: 'Select Delivery Folder' })
   await expect(picker).toBeVisible()
+  await expect(picker.getByRole('combobox', { name: 'Select Project' })).toHaveCount(0)
   await picker.getByRole('button', { name: 'Cancel' }).click()
-  await editor.getByRole('button', { name: 'Select Target Folder' }).click()
+  await editor.getByRole('button', { name: 'Select Delivery Folder' }).click()
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PATCH' && r.url().includes('/kanban/tasks/'),
   )
@@ -277,4 +279,94 @@ test('a project task can be created without a folder and moved back to team scop
   await page.getByRole('combobox', { name: 'Filter by project' }).click()
   await page.getByRole('option', { name: 'All Projects' }).click()
   await expect(card).toBeVisible()
+})
+
+test('a normal team task can deliver into a different project without changing scope', async ({
+  project,
+}) => {
+  const { teamId, page, context, projectName, projectId, rootFolderId } = project
+  const other = await apiCreateProject(context.request, teamId, uniqueProjectName())
+  const title = 'Deliver final footage'
+  await page.goto(`/teams/${teamId}/kanban`)
+  await page.getByRole('button', { name: 'Create Task' }).first().click()
+  const form = page.getByRole('dialog', { name: 'Create Task' })
+  await form.getByLabel('Task Title').fill(title)
+  await form.getByRole('button', { name: 'Select Delivery Folder' }).click()
+  const picker = page.getByRole('dialog', { name: 'Select Delivery Folder' })
+  for (const name of [other.name, projectName]) {
+    await picker.getByRole('combobox', { name: 'Select Project' }).click()
+    await page.getByRole('option', { name }).click()
+    await expect(picker.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  }
+  await expect(picker.getByText('Recently Viewed')).toHaveCount(0)
+  await picker.getByRole('button', { name: 'Confirm' }).click()
+  const toggle = form.getByRole('switch', { name: 'Agent Task' })
+  await toggle.click()
+  await toggle.click()
+  await expect(form.getByRole('combobox', { name: 'Task project' })).toHaveText('Team only')
+  const href = `/projects/${projectId}/folders/${rootFolderId}`
+  await expect(form.getByRole('link', { name: projectName })).toHaveAttribute('href', href)
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/kanban/tasks'),
+  )
+  await form.getByRole('button', { name: 'Create', exact: true }).click()
+  expect(await (await created).json()).toMatchObject({
+    isAgentTask: false,
+    projectId: null,
+    targetFolderId: rootFolderId,
+  })
+  await page.getByRole('button', { name: title, exact: true }).click()
+  const editor = page.getByRole('dialog', { name: title })
+  await expect(editor.getByRole('link', { name: projectName })).toHaveAttribute('href', href)
+  const cleared = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && r.url().includes('/kanban/tasks/'),
+  )
+  await editor.getByRole('button', { name: 'Clear', exact: true }).click()
+  expect(await (await cleared).json()).toMatchObject({ projectId: null, targetFolderId: null })
+  await expect(editor.getByRole('button', { name: 'Select Delivery Folder' })).toBeEnabled()
+})
+
+test('a concurrent assignment cannot bypass delivery folder access checks', async ({
+  project,
+  prisma,
+}) => {
+  const { teamId, context, rootFolderId } = project
+  const restricted = await prisma.user.create({
+    data: { name: 'Project reviewer', email: `reviewer-${crypto.randomUUID()}@example.com` },
+  })
+  await prisma.teamMember.create({
+    data: { teamId, userId: restricted.id, scope: 'project', role: 'reviewer' },
+  })
+  const url = `/api/teams/${teamId}/kanban/tasks`
+  const response = await context.request.post(url, { data: { title: 'Concurrent delivery' } })
+  await expect(response).toBeOK()
+  const { id } = (await response.json()) as { id: string }
+  let pending: Promise<number> | undefined
+  // Hold the assignment uncommitted until the folder change reaches the same row.
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.kanbanTask.update({ where: { id }, data: { assigneeId: restricted.id } })
+      pending = context.request
+        .patch(`${url}/${id}`, { data: { targetFolderId: rootFolderId } })
+        .then((r) => r.status())
+      await expect
+        .poll(
+          async () => {
+            const [row] = await tx.$queryRaw<{ blocked: boolean }[]>`
+              SELECT EXISTS (
+                SELECT FROM pg_locks
+                WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              ) AS blocked
+            `
+            return row.blocked
+          },
+          { timeout: 5000 },
+        )
+        .toBe(true)
+    },
+    { timeout: 10000 },
+  )
+  expect(await pending).toBe(400)
+  const stored = await prisma.kanbanTask.findUniqueOrThrow({ where: { id } })
+  expect(stored).toMatchObject({ assigneeId: restricted.id, targetFolderId: null, projectId: null })
 })

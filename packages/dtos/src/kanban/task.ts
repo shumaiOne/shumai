@@ -117,6 +117,7 @@ export const kanbanTaskInfoSchema = z.object({
   teamId: z.string(),
   projectId: z.string().nullable().optional(),
   projectName: z.string().optional(),
+  targetFolderProjectId: z.string().optional(),
   targetFolderName: z.string().optional(),
   sortIndex: z.string().nullable().optional(),
   creator: kanbanUserInfoSchema,

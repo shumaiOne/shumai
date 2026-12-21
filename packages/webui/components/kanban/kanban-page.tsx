@@ -98,7 +98,12 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
           onCreateTask={() => handleOpenCreateTask(KanbanTaskStatus.TODO)}
           canCreateTask={canCreate}
           projectFilter={
-            <TaskProjectSelect filter teamId={teamId} value={projectId} onChange={setProjectId} />
+            <TaskProjectSelect
+              mode="filter"
+              teamId={teamId}
+              value={projectId}
+              onChange={setProjectId}
+            />
           }
         />
 

@@ -17,11 +17,18 @@ interface Props {
   value?: string | null
   name?: string
   onChange: (id: string | null) => void
-  filter?: boolean
+  mode?: 'scope' | 'filter' | 'delivery'
   disabled?: boolean
 }
 
-export function TaskProjectSelect({ teamId, value, name, onChange, filter, disabled }: Props) {
+export function TaskProjectSelect({
+  teamId,
+  value,
+  name,
+  onChange,
+  mode = 'scope',
+  disabled,
+}: Props) {
   const { canEdit } = useTaskAccess(teamId)
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['teams', teamId, 'kanban', 'projects'],
@@ -43,11 +50,17 @@ export function TaskProjectSelect({ teamId, value, name, onChange, filter, disab
   useEffect(() => {
     if ((inView || needsName) && hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [inView, needsName, hasNextPage, isFetchingNextPage, fetchNextPage])
-  const label = filter ? m.kanban_filter_project() : m.kanban_task_project()
+  const filter = mode === 'filter'
+  const delivery = mode === 'delivery'
+  const label = delivery
+    ? m.select_project()
+    : filter
+      ? m.kanban_filter_project()
+      : m.kanban_task_project()
   return (
     <Select
       disabled={disabled}
-      value={value ?? 'none'}
+      value={value ?? (delivery ? '' : 'none')}
       onValueChange={(id) => onChange(id === 'none' ? null : id)}
     >
       <SelectTrigger
@@ -57,11 +70,11 @@ export function TaskProjectSelect({ teamId, value, name, onChange, filter, disab
         <SelectValue placeholder={label}>{missing ? name : undefined}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {(filter || canEdit() || !value) && (
+        {!delivery && (filter || canEdit() || !value) && (
           <SelectItem value="none">{filter ? m.all_projects() : m.kanban_team_scope()}</SelectItem>
         )}
         {projects.map((p) => (
-          <SelectItem key={p.id} value={p.id} disabled={!filter && !canEdit(p.id)}>
+          <SelectItem key={p.id} value={p.id} disabled={mode === 'scope' && !canEdit(p.id)}>
             {p.name}
           </SelectItem>
         ))}
