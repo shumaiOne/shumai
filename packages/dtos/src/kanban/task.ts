@@ -116,6 +116,8 @@ export const kanbanTaskInfoSchema = z.object({
   completedAt: z.union([z.string(), z.date()]).nullable().optional(),
   teamId: z.string(),
   projectId: z.string().nullable().optional(),
+  projectName: z.string().optional(),
+  targetFolderName: z.string().optional(),
   sortIndex: z.string().nullable().optional(),
   creator: kanbanUserInfoSchema,
   reporter: kanbanUserInfoSchema.nullable().optional(),

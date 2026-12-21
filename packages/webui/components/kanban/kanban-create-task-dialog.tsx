@@ -1,3 +1,5 @@
+import { TaskProjectSelect } from './task-project-select'
+import { useTaskMembers, useTaskAccess } from './use-task-access'
 import { useState, useEffect } from 'react'
 import {
   Dialog,
@@ -43,6 +45,7 @@ interface KanbanCreateTaskDialogProps {
   teamId: string
   isOpen: boolean
   onClose: () => void
+  initialProjectId?: string | null
   initialStatus?: KanbanTaskStatus
   initialGoalId?: string | null
 }
@@ -51,6 +54,7 @@ export function KanbanCreateTaskDialog({
   teamId,
   isOpen,
   onClose,
+  initialProjectId = null,
   initialGoalId,
 }: KanbanCreateTaskDialogProps) {
   const queryClient = useQueryClient()
@@ -74,18 +78,8 @@ export function KanbanCreateTaskDialog({
   const [selectedAssets, setSelectedAssets] = useState<KanbanTaskAssetInfo[]>([])
   const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false)
 
-  // Query Current User to default reporter
-  const { data: me } = useQuery({
-    queryKey: ['teams', teamId, 'me'],
-    queryFn: async () => {
-      const res = await client.api.teams[':teamId'].me.$get({
-        param: { teamId },
-      })
-      if (!res.ok) return null
-      return await res.json()
-    },
-    enabled: !!teamId && isOpen,
-  })
+  const access = useTaskAccess(teamId)
+  const { me } = access
 
   useEffect(() => {
     if (isOpen) {
@@ -98,28 +92,16 @@ export function KanbanCreateTaskDialog({
       setReporterId(me?.id || 'none')
       setStartDate(undefined)
       setDueDate(undefined)
-      setProjectId(null)
+      setProjectId(initialProjectId)
       setTargetFolderId(null)
       setTargetFolderName(null)
       setParentIds([])
       setSelectedAssets([])
     }
-  }, [isOpen, effectiveInitialGoalId, me?.id])
+  }, [isOpen, effectiveInitialGoalId, me?.id, initialProjectId])
 
   // Queries for selectors
-  const { data: members = [] } = useQuery({
-    queryKey: ['teams', teamId, 'members', 'human'],
-    queryFn: async () => {
-      const res = await client.api.teams[':teamId'].members.$get({
-        param: { teamId },
-        query: { includeAgents: 'false' },
-      })
-      if (!res.ok) return []
-      const data = await res.json()
-      return Array.isArray(data) ? data : []
-    },
-    enabled: !!teamId && isOpen,
-  })
+  const members = useTaskMembers(teamId, projectId)
 
   const { data: agents = [] } = useQuery({
     queryKey: ['teams', teamId, 'agents'],
@@ -164,7 +146,7 @@ export function KanbanCreateTaskDialog({
           startDate: startDate ? startDate.toISOString() : undefined,
           dueDate: dueDate ? dueDate.toISOString() : undefined,
           projectId: projectId || undefined,
-          targetFolderId: targetFolderId || undefined,
+          targetFolderId: isAgentTask ? targetFolderId || undefined : undefined,
           parentIds: parentIds.length > 0 ? parentIds : undefined,
           assetIds: selectedAssets.length > 0 ? selectedAssets.map((a) => a.id) : undefined,
         },
@@ -199,7 +181,7 @@ export function KanbanCreateTaskDialog({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || isPending) return
+    if (!title.trim() || isPending || !access.canEdit(projectId)) return
     createTask()
   }
 
@@ -265,6 +247,22 @@ export function KanbanCreateTaskDialog({
                 />
               </div>
 
+              <div className="sm:col-span-2 space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {m.kanban_task_project()}
+                </Label>
+                <TaskProjectSelect
+                  teamId={teamId}
+                  value={projectId}
+                  onChange={(id) => {
+                    setProjectId(id)
+                    setTargetFolderId(null)
+                    setTargetFolderName(null)
+                    setAssigneeId('none')
+                    setReporterId(me?.id || 'none')
+                  }}
+                />
+              </div>
               {/* Row 2: Priority and Goal selectors */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -384,8 +382,7 @@ export function KanbanCreateTaskDialog({
                 </Select>
               </div>
 
-              {/* Row 4: Target Folder Selector (only for agent task) */}
-              {isAgentic && (
+              {isAgentic && projectId && (
                 <div className="sm:col-span-2 space-y-1.5">
                   <Label className="text-xs font-medium text-muted-foreground">
                     {m.target_folder()}
@@ -400,6 +397,19 @@ export function KanbanCreateTaskDialog({
                     <Folder className="w-3.5 h-3.5 mr-2 text-primary shrink-0" />
                     <span className="truncate">{targetFolderName || m.select_target_folder()}</span>
                   </Button>
+                  {targetFolderId && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setTargetFolderId(null)
+                        setTargetFolderName(null)
+                      }}
+                    >
+                      {m.clear()}
+                    </Button>
+                  )}
                 </div>
               )}
 
@@ -453,7 +463,10 @@ export function KanbanCreateTaskDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
               {m.cancel()}
             </Button>
-            <Button type="submit" disabled={!title.trim() || isPending}>
+            <Button
+              type="submit"
+              disabled={!title.trim() || isPending || !access.canEdit(projectId)}
+            >
               {isPending && <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />}
               {m.create()}
             </Button>
@@ -461,17 +474,16 @@ export function KanbanCreateTaskDialog({
         </form>
 
         {/* Target Folder Dialog */}
-        {isFolderPickerOpen && (
+        {isFolderPickerOpen && projectId && (
           <TaskTargetFolderDialog
             teamId={teamId}
             currentProjectId={projectId}
             currentTargetFolderId={targetFolderId}
             isOpen={isFolderPickerOpen}
             onClose={() => setIsFolderPickerOpen(false)}
-            onSelect={(projId, foldId, foldName) => {
-              setProjectId(projId)
+            onSelect={(foldId, foldName) => {
               setTargetFolderId(foldId)
-              setTargetFolderName(foldName || 'Selected Folder')
+              setTargetFolderName(foldName || targetFolderName)
             }}
           />
         )}

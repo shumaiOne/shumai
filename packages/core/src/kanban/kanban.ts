@@ -1,8 +1,10 @@
+import { projectMemberTaskFilter } from './access'
 import { prisma, type TeamMemberRole, type Prisma, AssetType } from '@shumai/db'
 import { KanbanTaskStatus, KanbanTaskPriority, KanbanTaskEventType } from '@shumai/db/enums'
 import { HTTPException } from 'hono/http-exception'
 import { ulid } from 'ulid'
 import { generateKeyBetween } from 'jittered-fractional-indexing'
+import { resolveEffectiveRole } from '../authz/authz'
 import { paginateQuery } from '../pagination'
 import { getAvatarUrl } from '../user/avatar'
 import { s3Service } from '../s3/s3'
@@ -132,12 +134,16 @@ export class KanbanService {
     }
   }
 
-  async getGoal(goalId: string): Promise<KanbanGoalInfo> {
+  async getGoal(
+    goalId: string,
+    viewer?: { teamId: string; userId: string },
+  ): Promise<KanbanGoalInfo> {
+    const filter = viewer ? await this.readableTaskFilter(viewer.teamId, viewer.userId) : undefined
     const goal = await prisma.kanbanGoal.findUnique({
-      where: { id: goalId },
+      where: { id: goalId, teamId: viewer?.teamId },
       include: {
         _count: {
-          select: { tasks: true },
+          select: { tasks: { where: filter } },
         },
       },
     })
@@ -219,21 +225,22 @@ export class KanbanService {
 
   async listGoals(
     teamId: string,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _req?: ListKanbanGoalsRequest,
+    viewerId?: string,
   ): Promise<KanbanGoalInfo[]> {
+    const filter = await this.readableTaskFilter(teamId, viewerId)
     const [goals, unassignedCount] = await Promise.all([
       prisma.kanbanGoal.findMany({
         where: { teamId },
         include: {
           _count: {
-            select: { tasks: true },
+            select: { tasks: { where: filter } },
           },
         },
         orderBy: { id: 'desc' },
       }),
       prisma.kanbanTask.count({
-        where: { teamId, goalId: null },
+        where: { teamId, goalId: null, ...filter },
       }),
     ])
 
@@ -265,6 +272,53 @@ export class KanbanService {
   // --------------------------------------------------------------------------
   // Task CRUD & Queries
   // --------------------------------------------------------------------------
+
+  private async validateTaskScope(
+    tx: Prisma.TransactionClient,
+    teamId: string,
+    projectId: string | null | undefined,
+    folderId: string | null | undefined,
+    participants: (string | null | undefined)[],
+  ) {
+    if (
+      projectId &&
+      !(await tx.project.findFirst({ where: { id: projectId, teamId }, select: { id: true } }))
+    ) {
+      throw new HTTPException(400, { message: 'Invalid task project' })
+    }
+    if (
+      folderId &&
+      (!projectId ||
+        !(await tx.asset.findFirst({
+          where: {
+            id: folderId,
+            projectId,
+            type: 'folder',
+            deletedAt: null,
+            status: { not: 'trashed' },
+          },
+          select: { id: true },
+        })))
+    ) {
+      throw new HTTPException(400, { message: 'Select a folder in the task project' })
+    }
+    const userIds = [...new Set(participants.filter((id): id is string => !!id))]
+    if (!userIds.length) return
+    const eligible = await tx.teamMember.count({
+      where: {
+        teamId,
+        userId: { in: userIds },
+        ...(projectId
+          ? { OR: [{ scope: 'team' }, { projectMembers: { some: { projectId } } }] }
+          : {}),
+      },
+    })
+    if (eligible !== userIds.length) {
+      throw new HTTPException(400, {
+        message: 'Assignee and reporter must have access to the task scope',
+      })
+    }
+  }
 
   async createTask(
     teamId: string,
@@ -298,6 +352,10 @@ export class KanbanService {
       const sortIndex = generateKeyBetween(lastTask?.sortIndex || null, null)
 
       const effectiveReporterId = req.reporterId || creatorId
+      await this.validateTaskScope(tx, teamId, req.projectId, req.targetFolderId, [
+        effectiveReporterId,
+        req.assigneeId,
+      ])
 
       const created = await tx.kanbanTask.create({
         data: {
@@ -390,6 +448,8 @@ export class KanbanService {
         reporter: true,
         assignee: true,
         goal: true,
+        project: { select: { name: true } },
+        targetFolder: { select: { name: true } },
         dependencies: {
           include: { parent: true },
         },
@@ -528,6 +588,30 @@ export class KanbanService {
         throw new HTTPException(403, { message: 'Permission denied' })
       }
 
+      const moving = req.projectId !== undefined && req.projectId !== current.projectId
+      const projectId = req.projectId === undefined ? current.projectId : req.projectId
+      if (moving) {
+        for (const scope of [current.projectId, projectId]) {
+          const role = await resolveEffectiveRole(current.teamId, scope ?? undefined, actorId, tx)
+          if (role !== 'owner' && role !== 'editor') {
+            throw new HTTPException(403, {
+              message: 'Moving a task requires edit access in both scopes',
+            })
+          }
+        }
+      }
+      if (
+        moving ||
+        req.targetFolderId !== undefined ||
+        req.assigneeId !== undefined ||
+        req.reporterId !== undefined
+      ) {
+        await this.validateTaskScope(tx, current.teamId, projectId, req.targetFolderId, [
+          moving && req.assigneeId === undefined ? current.assigneeId : req.assigneeId,
+          moving && req.reporterId === undefined ? current.reporterId : req.reporterId,
+        ])
+      }
+
       // Status transition calculation if status changed
       const targetStatus: KanbanTaskStatus | undefined = req.status
       let completedAtUpdate: Date | null | undefined = undefined
@@ -643,7 +727,9 @@ export class KanbanService {
           ...(req.projectId !== undefined && { projectId: req.projectId }),
           ...(req.reporterId !== undefined && { reporterId: req.reporterId }),
           ...(req.assigneeId !== undefined && { assigneeId: req.assigneeId }),
-          ...(req.targetFolderId !== undefined && { targetFolderId: req.targetFolderId }),
+          ...((moving || req.targetFolderId !== undefined) && {
+            targetFolderId: req.targetFolderId ?? null,
+          }),
           ...(newSortIndex !== undefined && { sortIndex: newSortIndex }),
         },
         include: { creator: true, reporter: true, assignee: true, goal: true },
@@ -770,7 +856,7 @@ export class KanbanService {
   /**
    * Limits kanban tasks to those a user may read. Team-scoped members see every
    * task in the team; project-scoped members see tasks in the projects they
-   * belong to and tasks they created, report, or are assigned to.
+   * belong to and team tasks they created, report, or are assigned to.
    */
   private async readableTaskFilter(
     teamId: string,
@@ -782,15 +868,7 @@ export class KanbanService {
     })
     if (!member) return { id: { in: [] } }
     if (member.scope === 'team') return
-    return {
-      teamId,
-      OR: [
-        { project: { members: { some: { teamMemberId: member.id } } } },
-        { creatorId: userId },
-        { reporterId: userId },
-        { assigneeId: userId },
-      ],
-    }
+    return projectMemberTaskFilter(member)
   }
 
   private async readableRelatedTaskIds(
@@ -840,6 +918,7 @@ export class KanbanService {
             reporter: true,
             assignee: true,
             goal: true,
+            project: { select: { name: true } },
             _count: { select: taskRelationCountSelect(taskFilter) },
           },
           orderBy: [{ sortIndex: 'asc' }, { id: 'asc' }],
@@ -1276,6 +1355,7 @@ export class KanbanService {
             reporter: true,
             assignee: true,
             goal: true,
+            project: { select: { name: true } },
             _count: { select: taskRelationCountSelect(taskFilter) },
           },
         },
@@ -1477,7 +1557,7 @@ export class KanbanService {
         assignee?: true
         goal?: true
       }
-    }>,
+    }> & { project?: { name: string } | null; targetFolder?: { name: string } | null },
     extra: {
       latestStatusEvent?: KanbanStatusEventInfo | null
       commentCount?: number
@@ -1505,6 +1585,8 @@ export class KanbanService {
       completedAt: task.completedAt ? task.completedAt.toISOString() : null,
       teamId: task.teamId,
       projectId: task.projectId ?? null,
+      projectName: task.project?.name,
+      targetFolderName: task.targetFolder?.name,
       sortIndex: task.sortIndex ?? null,
       creator: {
         id: task.creator.id,

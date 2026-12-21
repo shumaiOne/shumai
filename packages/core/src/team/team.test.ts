@@ -102,6 +102,8 @@ describe('TeamService', () => {
     expect(me.id).toBe(user.id)
     expect(me.name).toBe('Test User')
     expect(me.role).toBe('owner')
+    expect(me.scope).toBe('team')
+    expect(me.projectRoles).toEqual([])
   })
 
   it('should update me', async () => {

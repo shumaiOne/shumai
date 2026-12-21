@@ -118,13 +118,17 @@ export function useMoveKanbanTask(teamId: string) {
 
       // 2. Insert task into destination column cache at target position
       if (movedTask) {
-        const taskToAdd = movedTask
+        const taskToAdd: KanbanTaskInfo = movedTask
         queryClient.setQueriesData<InfiniteData<ListKanbanTasksResponse>>(
           {
             predicate: (query) => {
               if (!isColumnQuery(query.queryKey)) return false
-              const filter = query.queryKey[4] as { status?: KanbanTaskStatus } | undefined
-              return filter?.status === status
+              const filter = query.queryKey[4] as
+                { status?: KanbanTaskStatus; projectId?: string | null } | undefined
+              return (
+                filter?.status === status &&
+                (!filter.projectId || filter.projectId === taskToAdd.projectId)
+              )
             },
           },
           (oldData) => {

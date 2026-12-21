@@ -5,7 +5,7 @@ import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import { notificationService } from '@shumai/core/src/notification/notification'
 import { KanbanTaskStatus, KanbanTaskPriority } from '@shumai/db/enums'
 import { HTTPException } from 'hono/http-exception'
-import { authzService } from '@shumai/core/src/authz/authz'
+import { authzService, resolveEffectiveRole } from '@shumai/core/src/authz/authz'
 import kanbanRoute from './index'
 
 vi.mock('@shumai/core/src/authz/authz', () => ({
@@ -113,7 +113,7 @@ describe('Kanban API Routes', () => {
       expect(res.status).toBe(200)
       const json = await res.json()
       expect(json.data).toHaveLength(1)
-      expect(mockList).toHaveBeenCalledWith(teamId, expect.any(Object))
+      expect(mockList).toHaveBeenCalledWith(teamId, expect.any(Object), 'user-1')
     })
 
     it('PATCH /teams/:teamId/kanban/goals/:goalId', async () => {
@@ -157,34 +157,38 @@ describe('Kanban API Routes', () => {
   // Tasks Endpoints
   // --------------------------------------------------------------------------
   describe('Tasks Endpoints', () => {
-    it('POST /teams/:teamId/kanban/tasks', async () => {
-      const mockCreate = vi.spyOn(kanbanService, 'createTask').mockResolvedValue({
-        id: taskId,
-        title: 'New Task',
-        isAgentTask: false,
-        status: KanbanTaskStatus.READY,
-        priority: KanbanTaskPriority.MEDIUM,
-        teamId,
-        creator: { id: 'user-1', name: 'User 1' },
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      })
+    it.each([undefined, 'project-1'])(
+      'creates tasks using the role in scope %s',
+      async (projectId) => {
+        const mockCreate = vi.spyOn(kanbanService, 'createTask').mockResolvedValue({
+          id: taskId,
+          title: 'New Task',
+          isAgentTask: false,
+          status: KanbanTaskStatus.READY,
+          priority: KanbanTaskPriority.MEDIUM,
+          teamId,
+          creator: { id: 'user-1', name: 'User 1' },
+          commentCount: 0,
+          dependencyCount: 0,
+          dependentCount: 0,
+          assetCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })
 
-      const res = await app.request(`/teams/${teamId}/kanban/tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'New Task', isAgentTask: false }),
-      })
+        const res = await app.request(`/teams/${teamId}/kanban/tasks`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'New Task', isAgentTask: false, projectId }),
+        })
 
-      expect(res.status).toBe(200)
-      const json = await res.json()
-      expect(json.id).toBe(taskId)
-      expect(mockCreate).toHaveBeenCalledWith(teamId, expect.any(Object), 'user-1', 'owner')
-    })
+        expect(res.status).toBe(200)
+        const json = await res.json()
+        expect(json.id).toBe(taskId)
+        expect(resolveEffectiveRole).toHaveBeenCalledWith(teamId, projectId, 'user-1')
+        expect(mockCreate).toHaveBeenCalledWith(teamId, expect.any(Object), 'user-1', 'owner')
+      },
+    )
 
     it('GET /teams/:teamId/kanban/tasks (with isAgentTask and goal filters)', async () => {
       const mockList = vi.spyOn(kanbanService, 'listTasks').mockResolvedValue({

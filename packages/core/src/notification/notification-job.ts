@@ -106,7 +106,16 @@ export class NotificationJobService {
             },
           },
           user: { select: { id: true, name: true, email: true, type: true } },
-          kanbanTask: { select: { id: true, title: true, projectId: true } },
+          kanbanTask: {
+            select: {
+              id: true,
+              title: true,
+              projectId: true,
+              creatorId: true,
+              assigneeId: true,
+              reporterId: true,
+            },
+          },
         },
         orderBy: { id: 'asc' },
       })
@@ -311,6 +320,15 @@ export class NotificationJobService {
             // Targeted notification check
             if (n.userId && n.userId !== member.userId) {
               continue
+            }
+
+            // Queued notifications can predate a change in task scope or assignment.
+            if (member.scope === 'project' && n.kanbanTask) {
+              const task = n.kanbanTask
+              const readable = task.projectId
+                ? member.projectMembers.some((pm) => pm.projectId === task.projectId)
+                : [task.creatorId, task.reporterId, task.assigneeId].includes(member.userId)
+              if (!readable) continue
             }
 
             // Project scope check

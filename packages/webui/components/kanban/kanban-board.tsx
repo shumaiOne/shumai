@@ -26,6 +26,9 @@ interface KanbanBoardProps {
   selectedGoalId: string | null
   scope: 'team' | 'my'
   currentUserId?: string
+  projectId?: string | null
+  roleFor?: (projectId?: string | null) => string | undefined
+  canCreate?: boolean
   currentUserRole?: string
   onTaskClick: (task: KanbanTaskInfo) => void
   onCreateTaskInColumn: (status: KanbanTaskStatus) => void
@@ -36,6 +39,9 @@ export function KanbanBoard({
   selectedGoalId,
   scope,
   currentUserId,
+  projectId,
+  roleFor,
+  canCreate,
   currentUserRole,
   onTaskClick,
   onCreateTaskInColumn,
@@ -77,7 +83,9 @@ export function KanbanBoard({
     const task = sourceData.task
 
     // Check status change permission
-    if (!canChangeTaskStatus(task, currentUserId, currentUserRole)) {
+    if (
+      !canChangeTaskStatus(task, currentUserId, roleFor ? roleFor(task.projectId) : currentUserRole)
+    ) {
       toast.error(m.cannot_change_task_status_permission())
       return
     }
@@ -154,6 +162,9 @@ export function KanbanBoard({
         <div className="flex gap-4 h-full min-w-max pb-2">
           {KANBAN_STATUS_COLUMNS.map((status) => (
             <KanbanColumn
+              projectId={projectId}
+              roleFor={roleFor}
+              canCreate={canCreate}
               key={status}
               teamId={teamId}
               status={status}

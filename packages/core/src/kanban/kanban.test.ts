@@ -957,6 +957,46 @@ describe('KanbanService', () => {
       return { project, folder, file }
     }
 
+    it('validates delivery folders and clears them on a scope change', async () => {
+      const { team, owner } = await setupTeamAndUsers()
+      const { project, folder, file } = await setupProjectAndAssets(team.id, owner.id)
+      const other = await prisma.project.create({ data: { teamId: team.id, name: 'Other' } })
+      for (const projectId of [undefined, other.id]) {
+        await expect(
+          kanbanService.createTask(
+            team.id,
+            { title: 'Invalid', projectId, targetFolderId: folder.id },
+            owner.id,
+            'owner',
+          ),
+        ).rejects.toMatchObject({ status: 400 })
+      }
+      const task = await kanbanService.createTask(
+        team.id,
+        { title: 'Delivery', projectId: project.id, targetFolderId: folder.id },
+        owner.id,
+        'owner',
+      )
+      await expect(
+        kanbanService.updateTask(task.id, { targetFolderId: file.id }, owner.id, 'owner'),
+      ).rejects.toMatchObject({ status: 400 })
+      await expect(
+        kanbanService.updateTask(
+          task.id,
+          { projectId: other.id, targetFolderId: folder.id },
+          owner.id,
+          'owner',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
+      expect(
+        await kanbanService.updateTask(task.id, { targetFolderId: null }, owner.id, 'owner'),
+      ).toMatchObject({ projectId: project.id, targetFolderId: null })
+      await kanbanService.updateTask(task.id, { targetFolderId: folder.id }, owner.id, 'owner')
+      expect(
+        await kanbanService.updateTask(task.id, { projectId: null }, owner.id, 'owner'),
+      ).toMatchObject({ projectId: null, targetFolderId: null })
+    })
+
     it('creates a task with linked assets and retrieves them in getTask', async () => {
       const { team, owner } = await setupTeamAndUsers()
       const { file, folder } = await setupProjectAndAssets(team.id, owner.id)
@@ -1296,7 +1336,7 @@ describe('KanbanService', () => {
       )
       const assignedTask = await kanbanService.createTask(
         team.id,
-        { title: 'Assigned internal task', projectId: otherProject.id, assigneeId: client.id },
+        { title: 'Assigned team task', assigneeId: client.id },
         owner.id,
         'owner',
       )
@@ -1314,6 +1354,59 @@ describe('KanbanService', () => {
       }
     }
 
+    it('requires edit access in both scopes and project access for participants', async () => {
+      const { team, owner, client, otherProject, ownTask, otherTask, assignedTask } =
+        await setupProjectScopedMember()
+      for (const field of ['assigneeId', 'reporterId']) {
+        await expect(
+          kanbanService.createTask(
+            team.id,
+            { title: 'Private', projectId: otherProject.id, [field]: client.id },
+            owner.id,
+            'owner',
+          ),
+        ).rejects.toMatchObject({ status: 400 })
+        await expect(
+          kanbanService.updateTask(otherTask.id, { [field]: client.id }, owner.id, 'owner'),
+        ).rejects.toMatchObject({ status: 400 })
+      }
+      await expect(
+        kanbanService.updateTask(
+          assignedTask.id,
+          { projectId: ownTask.projectId },
+          client.id,
+          null,
+        ),
+      ).rejects.toMatchObject({ status: 403 })
+      await expect(
+        kanbanService.updateTask(
+          assignedTask.id,
+          { projectId: otherProject.id },
+          owner.id,
+          'owner',
+        ),
+      ).rejects.toMatchObject({ status: 400 })
+      await prisma.projectMember.updateMany({
+        where: { projectId: ownTask.projectId! },
+        data: { role: 'editor' },
+      })
+      for (const projectId of [otherProject.id, null]) {
+        await expect(
+          kanbanService.updateTask(ownTask.id, { projectId }, client.id, 'editor'),
+        ).rejects.toMatchObject({ status: 403 })
+      }
+      expect(await kanbanService.getTask(ownTask.id)).toMatchObject({
+        projectId: ownTask.projectId,
+      })
+      await prisma.kanbanTask.update({
+        where: { id: otherTask.id },
+        data: { assigneeId: client.id },
+      })
+      expect(
+        (await kanbanService.listTasks(team.id, { projectId: otherProject.id }, client.id)).data,
+      ).toEqual([])
+    })
+
     it('lists only tasks in their projects, or that they take part in, for project-scoped members', async () => {
       const { team, client, otherProject, ownTask, assignedTask } = await setupProjectScopedMember()
 
@@ -1326,7 +1419,29 @@ describe('KanbanService', () => {
         { projectId: otherProject.id },
         client.id,
       )
-      expect(filtered.data.map((t) => t.id)).toEqual([assignedTask.id])
+      expect(filtered.data).toEqual([])
+    })
+
+    it('counts only visible tasks in goals and the unassigned group', async () => {
+      const { team, owner, client, otherTask, ownTask } = await setupProjectScopedMember()
+      const goal = await kanbanService.createGoal(
+        team.id,
+        { title: 'Milestone' },
+        owner.id,
+        'owner',
+      )
+      await prisma.kanbanTask.updateMany({
+        where: { id: { in: [otherTask.id, ownTask.id] } },
+        data: { goalId: goal.id },
+      })
+      const goals = await kanbanService.listGoals(team.id, {}, client.id)
+      expect(goals.map((g) => g.taskCount)).toEqual([1, 1])
+      expect(
+        (await kanbanService.getGoal(goal.id, { teamId: team.id, userId: client.id })).taskCount,
+      ).toBe(1)
+      expect(
+        (await kanbanService.getGoal(goal.id, { teamId: team.id, userId: owner.id })).taskCount,
+      ).toBe(2)
     })
 
     it('lists every team task for team-scoped members', async () => {

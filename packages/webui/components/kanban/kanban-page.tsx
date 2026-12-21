@@ -1,3 +1,5 @@
+import { useTaskAccess } from './use-task-access'
+import { TaskProjectSelect } from './task-project-select'
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
@@ -29,18 +31,16 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
     KanbanTaskStatus.TODO,
   )
 
-  // Query Current User Role & Info in Team
-  const { data: me, isLoading: isLoadingMe } = useQuery({
-    queryKey: ['teams', teamId, 'me'],
-    queryFn: async () => {
-      const res = await client.api.teams[':teamId'].me.$get({
-        param: { teamId },
-      })
-      if (!res.ok) throw new Error('Failed to fetch me')
-      return await res.json()
-    },
-    enabled: !!teamId,
-  })
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const {
+    me,
+    isLoading: isLoadingMe,
+    canEdit,
+    roleFor,
+    firstEditable,
+    teamRole,
+  } = useTaskAccess(teamId)
+  const canCreate = projectId ? canEdit(projectId) : canEdit() || !!firstEditable
 
   // Query Goals for active goal object lookup
   const { data: goalsData } = useQuery({
@@ -59,8 +59,7 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
   const goals = goalsData?.data || []
   const selectedGoal = selectedGoalId ? goals.find((g) => g.id === selectedGoalId) || null : null
 
-  const isOwnerOrEditor =
-    me?.role?.toLowerCase() === 'owner' || me?.role?.toLowerCase() === 'editor'
+  const isOwnerOrEditor = canEdit()
 
   const handleOpenCreateTask = (status: KanbanTaskStatus = KanbanTaskStatus.TODO) => {
     setCreateTaskInitialStatus(status)
@@ -97,15 +96,21 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
           selectedGoal={selectedGoal}
           onClearGoal={() => setSelectedGoalId(null)}
           onCreateTask={() => handleOpenCreateTask(KanbanTaskStatus.TODO)}
-          canCreateTask={isOwnerOrEditor}
+          canCreateTask={canCreate}
+          projectFilter={
+            <TaskProjectSelect filter teamId={teamId} value={projectId} onChange={setProjectId} />
+          }
         />
 
         <KanbanBoard
+          projectId={projectId}
+          roleFor={roleFor}
+          canCreate={canCreate}
           teamId={teamId}
           selectedGoalId={selectedGoalId}
           scope={scope}
           currentUserId={me?.id}
-          currentUserRole={me?.role}
+          currentUserRole={teamRole}
           onTaskClick={handleTaskClick}
           onCreateTaskInColumn={(status) => handleOpenCreateTask(status)}
         />
@@ -119,7 +124,7 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
         onClose={() => setEditingTaskId(null)}
         canEdit={isOwnerOrEditor}
         currentUserId={me?.id}
-        currentUserRole={me?.role}
+        currentUserRole={teamRole}
       />
 
       {/* Create Task Dialog */}
@@ -127,6 +132,7 @@ export function KanbanPage({ teamId, initialTaskId }: KanbanPageProps) {
         <KanbanCreateTaskDialog
           teamId={teamId}
           isOpen={isCreateTaskOpen}
+          initialProjectId={projectId ?? (canEdit() ? null : firstEditable)}
           initialStatus={createTaskInitialStatus}
           initialGoalId={selectedGoalId}
           onClose={() => setIsCreateTaskOpen(false)}

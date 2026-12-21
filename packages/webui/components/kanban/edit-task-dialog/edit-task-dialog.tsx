@@ -1,3 +1,4 @@
+import { useTaskAccess } from '../use-task-access'
 import { useQuery } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/components/ui/dialog'
@@ -30,6 +31,7 @@ export function EditTaskDialog({
   currentUserId,
   currentUserRole,
 }: EditTaskDialogProps) {
+  const access = useTaskAccess(teamId)
   const isMobile = useIsMobile()
   const { data: task, isLoading } = useQuery({
     queryKey: ['teams', teamId, 'kanban', 'task', taskId],
@@ -70,9 +72,9 @@ export function EditTaskDialog({
       key={task.id}
       teamId={teamId}
       task={task}
-      canEdit={canEdit}
+      canEdit={access.me ? access.canEdit(task.projectId) : canEdit}
       currentUserId={currentUserId}
-      currentUserRole={currentUserRole}
+      currentUserRole={access.me ? access.roleFor(task.projectId) : currentUserRole}
     />
   )
   const emptyState = isLoading ? (

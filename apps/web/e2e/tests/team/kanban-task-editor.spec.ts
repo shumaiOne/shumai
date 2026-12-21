@@ -237,3 +237,38 @@ test('a linked task opens in the phone sheet above the asset dialog', async ({ f
   await expect(editor).toBeHidden()
   await expect(task).toBeFocused()
 })
+
+test('a project task can be created without a folder and moved back to team scope', async ({
+  project,
+}) => {
+  const { page, teamId, projectName, projectId, context } = project
+  const url = `/api/teams/${teamId}/kanban/tasks`
+  const title = 'Plan the first cut'
+  await page.goto(`/teams/${teamId}/kanban`)
+  await page.getByRole('button', { name: 'Create Task' }).first().click()
+  const form = page.getByRole('dialog', { name: 'Create Task' })
+  await form.getByLabel('Task Title').fill(title)
+  await form.getByRole('combobox', { name: 'Task project' }).click()
+  await page.getByRole('option', { name: projectName }).click()
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith(url) && r.request().method() === 'POST',
+  )
+  await form.getByRole('button', { name: 'Create', exact: true }).click()
+  const task = await (await created).json()
+  expect(task).toMatchObject({ projectId, targetFolderId: null })
+  await page.getByRole('combobox', { name: 'Filter by project' }).click()
+  await page.getByRole('option', { name: projectName }).click()
+  const card = page.getByRole('button', { name: title, exact: true })
+  await card.click()
+  const editor = page.getByRole('dialog', { name: title })
+  await editor.getByRole('combobox', { name: 'Task project' }).click()
+  await page.getByRole('option', { name: 'Team only' }).click()
+  await expect
+    .poll(async () => (await (await context.request.get(`${url}/${task.id}`)).json()).projectId)
+    .toBeNull()
+  await editor.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(card).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Filter by project' }).click()
+  await page.getByRole('option', { name: 'All Projects' }).click()
+  await expect(card).toBeVisible()
+})

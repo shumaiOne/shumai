@@ -155,7 +155,7 @@ export class TeamService {
           userId: req.user.id,
         },
       },
-      include: { user: true },
+      include: { user: true, projectMembers: { select: { projectId: true, role: true } } },
     })
 
     if (!member) throw new HTTPException(403, { message: 'user is not a team member' })
@@ -170,6 +170,8 @@ export class TeamService {
       name: member.user.name,
       email: member.user.email || undefined,
       role: member.role,
+      scope: member.scope,
+      projectRoles: member.projectMembers,
       image: await getAvatarUrl(member.user.image),
       unreadNotificationCount,
     }

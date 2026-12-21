@@ -270,6 +270,27 @@ describe('NotificationJobService', () => {
       data: { projectId: project1.id, teamMemberId: bobMember.id, role: 'editor' },
     })
 
+    // A direct notification queued before a task moved must respect its current project.
+    const task = await prisma.kanbanTask.create({
+      data: {
+        teamId: team.id,
+        projectId: project2.id,
+        title: 'Private',
+        creatorId: sender.id,
+        assigneeId: bob.id,
+      },
+    })
+    await prisma.notification.create({
+      data: {
+        teamId: team.id,
+        creatorId: sender.id,
+        userId: bob.id,
+        kanbanTaskId: task.id,
+        type: NotificationType.kanban_task_assigned,
+        emailStatus: NotificationEmailStatus.pending,
+      },
+    })
+
     // Notification in Project 2
     await prisma.notification.create({
       data: {

@@ -1,3 +1,4 @@
+import { projectMemberTaskFilter } from '../kanban/access'
 import { prisma } from '@shumai/db'
 import type { Prisma } from '@shumai/db'
 import { NotificationType } from '@shumai/db'
@@ -296,6 +297,7 @@ export class NotificationService {
       const currentAnd = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []
       where.AND = [
         ...currentAnd,
+        { OR: [{ kanbanTaskId: null }, { kanbanTask: projectMemberTaskFilter(teamMember) }] },
         {
           OR: [
             { type: NotificationType.mention }, // Always allow mentions (targeted)
@@ -312,6 +314,7 @@ export class NotificationService {
       const currentAnd = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []
       where.AND = [
         ...currentAnd,
+        { OR: [{ kanbanTaskId: null }, { kanbanTask: projectMemberTaskFilter(teamMember) }] },
         { id: { gt: teamMember.lastReadNotification.id } },
       ] as Prisma.NotificationWhereInput[]
     }

@@ -1,0 +1,71 @@
+import { useEffect } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInView } from 'react-intersection-observer'
+import { client } from '@/ui/api/client'
+import { m } from '@/ui/paraglide/messages.js'
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectItem,
+  SelectContent,
+} from '@/ui/components/ui/select'
+import { useTaskAccess } from './use-task-access'
+
+interface Props {
+  teamId: string
+  value?: string | null
+  name?: string
+  onChange: (id: string | null) => void
+  filter?: boolean
+  disabled?: boolean
+}
+
+export function TaskProjectSelect({ teamId, value, name, onChange, filter, disabled }: Props) {
+  const { canEdit } = useTaskAccess(teamId)
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ['teams', teamId, 'kanban', 'projects'],
+    initialPageParam: '',
+    queryFn: async ({ pageParam }) => {
+      const res = await client.api.teams[':teamId'].projects.$get({
+        param: { teamId },
+        query: { first: '20', after: pageParam || undefined },
+      })
+      if (!res.ok) throw new Error('Failed to fetch projects')
+      return res.json()
+    },
+    getNextPageParam: (page) => page.pageInfo.cursor,
+  })
+  const projects = data?.pages.flatMap((page) => page.data) ?? []
+  const { ref, inView } = useInView()
+  const missing = value && !projects.some((p) => p.id === value)
+  useEffect(() => {
+    if ((inView || missing) && hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [inView, missing, hasNextPage, isFetchingNextPage, fetchNextPage])
+  const label = filter ? m.kanban_filter_project() : m.kanban_task_project()
+  return (
+    <Select
+      disabled={disabled}
+      value={value ?? 'none'}
+      onValueChange={(id) => onChange(id === 'none' ? null : id)}
+    >
+      <SelectTrigger
+        aria-label={label}
+        className={filter ? 'h-8 min-w-0 max-w-44 text-xs' : 'w-full text-xs'}
+      >
+        <SelectValue placeholder={label}>{missing ? name : undefined}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {(filter || canEdit() || !value) && (
+          <SelectItem value="none">{filter ? m.all_projects() : m.kanban_team_scope()}</SelectItem>
+        )}
+        {projects.map((p) => (
+          <SelectItem key={p.id} value={p.id} disabled={!filter && !canEdit(p.id)}>
+            {p.name}
+          </SelectItem>
+        ))}
+        {hasNextPage && <div ref={ref} className="h-1" />}
+      </SelectContent>
+    </Select>
+  )
+}
