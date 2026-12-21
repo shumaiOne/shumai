@@ -1,5 +1,5 @@
 {
-  "kanban_team_scope": "Nível da equipe",
+  "kanban_team_scope": "Toda a equipe",
   "kanban_task_project": "Projeto da tarefa",
   "kanban_filter_project": "Filtrar por projeto",
   "$schema": "https://inlang.com/schema/inlang-message-format",

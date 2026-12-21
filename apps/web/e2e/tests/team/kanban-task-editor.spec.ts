@@ -270,7 +270,7 @@ test('a project task can be created without a folder and moved back to team scop
   await card.click()
   const editor = page.getByRole('dialog', { name: title })
   await editor.getByRole('combobox', { name: 'Task project' }).click()
-  await page.getByRole('option', { name: 'Team only' }).click()
+  await page.getByRole('option', { name: 'Team-wide' }).click()
   await expect
     .poll(async () => (await (await context.request.get(`${url}/${task.id}`)).json()).projectId)
     .toBeNull()
@@ -303,7 +303,7 @@ test('a normal team task can deliver into a different project without changing s
   const toggle = form.getByRole('switch', { name: 'Agent Task' })
   await toggle.click()
   await toggle.click()
-  await expect(form.getByRole('combobox', { name: 'Task project' })).toHaveText('Team only')
+  await expect(form.getByRole('combobox', { name: 'Task project' })).toHaveText('Team-wide')
   const href = `/projects/${projectId}/folders/${rootFolderId}`
   await expect(form.getByRole('link', { name: projectName })).toHaveAttribute('href', href)
   const created = page.waitForResponse(

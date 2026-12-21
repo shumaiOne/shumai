@@ -1,5 +1,5 @@
 {
-  "kanban_team_scope": "팀 수준",
+  "kanban_team_scope": "팀 전체",
   "kanban_task_project": "작업 프로젝트",
   "kanban_filter_project": "프로젝트별 필터",
   "$schema": "https://inlang.com/schema/inlang-message-format",
