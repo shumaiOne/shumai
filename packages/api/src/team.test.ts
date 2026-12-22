@@ -404,7 +404,12 @@ describe('team api', () => {
   })
 
   it('PATCH /teams/:teamId/settings updates transcode.hardwareAcceleration', async () => {
-    mockUpdateSettings.mockResolvedValue({ transcode: { hardwareAcceleration: 'auto' } })
+    const transcode = {
+      hardwareAcceleration: 'auto',
+      h264HardwareAcceleration: 'auto',
+      hevcHardwareAcceleration: 'auto',
+    } as const
+    mockUpdateSettings.mockResolvedValue({ transcode })
 
     const res = await app.request('/teams/t1/settings', {
       method: 'PATCH',
@@ -414,7 +419,7 @@ describe('team api', () => {
 
     expect(res.status).toBe(200)
     const data = await res.json()
-    expect(data.transcode.hardwareAcceleration).toBe('auto')
+    expect(data.transcode).toEqual(transcode)
     expect(mockUpdateSettings).toHaveBeenCalledWith('t1', 'transcode.hardwareAcceleration', 'auto')
   })
 

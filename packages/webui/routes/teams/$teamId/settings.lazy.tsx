@@ -446,6 +446,10 @@ export function TeamSettingsPage() {
     },
   }
   const { mutate: updateSettings } = useMutation(settingsMutationOptions)
+  const accelerationMutations = {
+    h264: useMutation(settingsMutationOptions),
+    hevc: useMutation(settingsMutationOptions),
+  }
   const {
     mutate: updateVideoProxyMode,
     variables: pendingVideoProxyMode,
@@ -1196,7 +1200,12 @@ export function TeamSettingsPage() {
                     <CardContent className="space-y-4">
                       {(['h264', 'hevc'] as const).map((codec) => {
                         const key = `transcode.${codec}HardwareAcceleration` as const
-                        const current = getHardwareAcceleration(settings?.transcode, codec)
+                        const mutation = accelerationMutations[codec]
+                        const pending = mutation.variables?.data
+                        const current =
+                          mutation.isPending && pending?.key === key
+                            ? pending.value
+                            : getHardwareAcceleration(settings?.transcode, codec)
                         return (
                           <fieldset key={codec} className="space-y-2">
                             <legend className="font-semibold">
@@ -1209,8 +1218,10 @@ export function TeamSettingsPage() {
                                 <label
                                   key={value}
                                   className={cn(
-                                    'flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm hover:border-primary',
-                                    current === value && 'border-primary bg-primary/5',
+                                    'cursor-pointer rounded-lg border p-3 text-sm hover:border-primary',
+                                    'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                                    current === value &&
+                                      'border-primary bg-primary/5 forced-colors:border-[3px] forced-colors:p-2.5',
                                   )}
                                 >
                                   <input
@@ -1218,9 +1229,9 @@ export function TeamSettingsPage() {
                                     name={key}
                                     value={value}
                                     checked={current === value}
-                                    className="accent-primary"
+                                    className="sr-only"
                                     onChange={() =>
-                                      updateSettings({ teamId, data: { key, value } })
+                                      mutation.mutate({ teamId, data: { key, value } })
                                     }
                                   />
                                   {value === 'off'

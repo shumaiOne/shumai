@@ -454,11 +454,14 @@ describe('TeamService', () => {
       },
     })
     expect((await teamService.getSettings(team.id)).transcode).toMatchObject({
+      hardwareAcceleration: 'auto',
       h264HardwareAcceleration: 'auto',
       hevcHardwareAcceleration: 'auto',
     })
     await teamService.updateSettings(team.id, 'transcode.hevcHardwareAcceleration', 'off')
-    expect((await teamService.getSettings(team.id)).transcode).toMatchObject({
+    const split = (await teamService.getSettings(team.id)).transcode
+    expect(split).not.toHaveProperty('hardwareAcceleration')
+    expect(split).toMatchObject({
       h264HardwareAcceleration: 'auto',
       hevcHardwareAcceleration: 'off',
     })
@@ -467,6 +470,7 @@ describe('TeamService', () => {
       teamService.updateSettings(team.id, 'transcode.hevcHardwareAcceleration', 'invalid'),
     ).rejects.toThrow()
     expect((await teamService.getSettings(team.id)).transcode).toMatchObject({
+      hardwareAcceleration: 'off',
       h264HardwareAcceleration: 'off',
       hevcHardwareAcceleration: 'off',
     })
@@ -489,6 +493,7 @@ describe('TeamService', () => {
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
+        hardwareAcceleration: 'off',
         h264HardwareAcceleration: 'off',
         hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
@@ -531,6 +536,7 @@ describe('TeamService', () => {
       transcode: {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
+        hardwareAcceleration: 'off',
         h264HardwareAcceleration: 'off',
         hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
@@ -586,6 +592,7 @@ describe('TeamService', () => {
       transcode: {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
+        hardwareAcceleration: 'auto',
         h264HardwareAcceleration: 'auto',
         hevcHardwareAcceleration: 'auto',
         profile: { quality: 'compact' },

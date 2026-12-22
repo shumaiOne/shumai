@@ -355,15 +355,15 @@ export class TeamService {
         settings.transcode.hlsResolutions = ['480p', '720p', '1080p']
       }
     }
-    settings.transcode.h264HardwareAcceleration = getHardwareAcceleration(
-      settings.transcode,
-      'h264',
-    )
-    settings.transcode.hevcHardwareAcceleration = getHardwareAcceleration(
-      settings.transcode,
-      'hevc',
-    )
-    delete settings.transcode.hardwareAcceleration
+    const transcode = settings.transcode
+    transcode.h264HardwareAcceleration = getHardwareAcceleration(transcode, 'h264')
+    transcode.hevcHardwareAcceleration = getHardwareAcceleration(transcode, 'hevc')
+    // Older clients can represent only a choice shared by both codecs.
+    if (transcode.h264HardwareAcceleration === transcode.hevcHardwareAcceleration) {
+      transcode.hardwareAcceleration = transcode.h264HardwareAcceleration
+    } else {
+      delete transcode.hardwareAcceleration
+    }
     settings.transcode.profile ??= { ...DEFAULT_PROXY_PROFILE }
     settings.transcode.videoProxyMode ??= 'h264'
 
