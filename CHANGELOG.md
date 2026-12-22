@@ -11,14 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **kanban**: Use Task scope to choose Team-wide or a specific project. Add an optional delivery folder to human and agent tasks without changing who can see them. Filter tasks by project and let project editors create tasks. Project tasks now require project access, even for assigned users.
 - **share**: Add a per-link "Latest version only" setting to show only the latest version of each file on a public share link and keep earlier versions private.
 - **i18n**: Add Brazilian Portuguese (`pt-BR`) as a display language. It can be picked on the sign-up page and in team settings, and the choice is saved like the other languages.
-
-- **transcode**: Choose Compact, Balanced or High quality for new browser video proxies with software encoding, Apple VideoToolbox, NVIDIA NVENC, AMD AMF, VA-API or Intel Quick Sync. Rockchip RKMPP also supports these settings for H.264, pending hardware verification. Compact gives detailed footage more room at higher resolutions. All three settings allow 20% more bitrate at 50 fps and above while respecting the source bitrate limit.
-
+- **transcode**: Choose the quality of new video proxies for browser playback in **Team Settings → Transcode Settings → Proxy quality**. Select Compact for smaller files, Balanced (default) for a balance between quality and file size, or High for better visual quality.
 - **transcode**: Benchmark local video files without starting a server, compare encoding settings and measure proxy quality, banding and grain preservation.
 
 ### Fixed
 
-- **transcode**: Keep quality and resolution changes when saved at the same time.
 - **share**: Automatically generate watermarked proxies when new versions or files are added to an already-watermarked share link (including stacking files, uploading new versions, and moving, copying, or restoring items into a shared folder or version stack).
 
 ### Changed
