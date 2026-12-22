@@ -180,10 +180,10 @@ docker compose up -d
 
 ## Web 端设置
 
-在 Shumai Web 端，前往 **团队设置** > **转码设置**。
+在 Shumai Web 端，前往 **团队设置** > **转码设置** > **硬件加速**，分别设置 H.264 (AVC) 和 H.265 (HEVC)。新团队默认对两种编码格式使用软件编码，已有团队的两种格式均沿用原设置。
 
 - **自动（推荐）**：Shumai 按最优优先级顺序自动探测候选硬件编码器（Linux 上 H.264 为 `h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_rkmpp` &rarr; `h264_amf` &rarr; `libx264`，10 位 HEVC Main10 为 `hevc_nvenc` &rarr; `hevc_vaapi` &rarr; `hevc_qsv` &rarr; `hevc_amf` &rarr; `libx265`；macOS 优先使用 `*_videotoolbox`）。若硬件加速不可用，则平滑降级至软件编码。
-- **关闭**：对所有视频任务强制使用 CPU 软件编码（`libx264` / `libx265`）。
+- **关闭**：对选定的输出编码格式强制使用 CPU 软件编码（`libx264` / `libx265`）。
 
 ---
 

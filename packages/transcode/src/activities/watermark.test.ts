@@ -375,7 +375,8 @@ describe('Watermark Activities', () => {
             transcode: {
               videoStrategy: 'best_match',
               profile: { quality: 'high' },
-              hardwareAcceleration: 'auto',
+              h264HardwareAcceleration: 'auto',
+              hevcHardwareAcceleration: 'off',
               threads: 6,
             },
           },

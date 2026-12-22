@@ -286,7 +286,7 @@ describe('transcodeVideoWorkflow', () => {
       expect.objectContaining({
         assetKey: 'video.mp4',
         filePath: '/tmp/video.mp4',
-        hardwareAcceleration: undefined,
+        hardwareAcceleration: 'off',
       }),
     )
 
@@ -296,83 +296,114 @@ describe('transcodeVideoWorkflow', () => {
     })
   })
 
-  it('should forward hardwareAcceleration to transcodeVideoActivity when specified', async () => {
-    const task: WorkflowTask = {
-      id: 'task-hw',
-      assetId: 'asset-hw',
-      type: WorkflowTaskType.transcode_video,
-      status: WorkflowTaskStatus.pending,
-      sessionId: null,
-      output: null,
-      payload: {
-        projectId: 'proj-1',
-        transcode: {
-          videoStrategy: 'best_match',
-          profile: { quality: 'compact' },
-          hardwareAcceleration: 'auto',
-          threads: 8,
+  it.each([
+    { h264: 'off', hevc: 'off', depth: 10, legacy: false },
+    { h264: 'auto', hevc: 'off', depth: 10, legacy: false },
+    { h264: 'off', hevc: 'auto', depth: 10, legacy: false },
+    { h264: 'auto', hevc: 'auto', depth: 10, legacy: false },
+    { h264: 'auto', hevc: 'auto', depth: 10, legacy: true },
+    { h264: 'auto', hevc: 'off', depth: 8, legacy: false },
+  ] as const)(
+    'uses H.264 $h264 and HEVC $hevc for $depth-bit MP4 and HLS (legacy $legacy)',
+    async ({ h264, hevc, depth, legacy }) => {
+      const task: WorkflowTask = {
+        id: 'task-hw',
+        assetId: 'asset-hw',
+        type: WorkflowTaskType.transcode_video,
+        status: WorkflowTaskStatus.pending,
+        sessionId: null,
+        output: null,
+        payload: {
+          projectId: 'proj-1',
+          transcode: {
+            videoStrategy: 'best_match',
+            profile: { quality: 'compact' },
+            videoProxyMode: depth === 8 ? 'hevc' : 'h264_hevc',
+            hlsEnabled: true,
+            ...(legacy
+              ? { hardwareAcceleration: h264 }
+              : { h264HardwareAcceleration: h264, hevcHardwareAcceleration: hevc }),
+            threads: 8,
+          },
         },
-      },
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      heartbeat: null,
-      teamId: 'team-1',
-      projectId: 'proj-1',
-      uid: 'task-uid-hw',
-      model: null,
-      inputTokens: 0,
-      outputTokens: 0,
-    }
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        heartbeat: null,
+        teamId: 'team-1',
+        projectId: 'proj-1',
+        uid: 'task-uid-hw',
+        model: null,
+        inputTokens: 0,
+        outputTokens: 0,
+      }
 
-    mockActivities.getAssetActivity.mockResolvedValue({
-      id: 'asset-hw',
-      storageKey: { key: 'video.mp4' },
-      mediaType: 'video/mp4',
-    })
+      mockActivities.getAssetActivity.mockResolvedValue({
+        id: 'asset-hw',
+        storageKey: { key: 'video.mp4' },
+        mediaType: 'video/mp4',
+      })
 
-    mockActivities.getMediaInfoActivity.mockResolvedValue({
-      proxyType: 'video',
-      metadata: {
-        originalWidth: 1920,
-        originalHeight: 1080,
-        duration: 10,
-        frameRate: 30,
-        totalFrames: 300,
-        startTimecode: '00:00:00:00',
-        bitRate: 1000,
-        videoBitRate: 850000,
-        hasAudio: false,
-        format: {},
-      },
-      videoTranscodes: [],
-      imageTranscodes: [],
-    })
+      mockActivities.getMediaInfoActivity.mockResolvedValue({
+        proxyType: 'video',
+        metadata: {
+          videoBitDepth: depth,
+          originalWidth: 1920,
+          originalHeight: 1080,
+          duration: 10,
+          frameRate: 30,
+          totalFrames: 300,
+          startTimecode: '00:00:00:00',
+          bitRate: 1000,
+          videoBitRate: 850000,
+          hasAudio: false,
+          format: {},
+        },
+        videoTranscodes: [],
+        imageTranscodes: [],
+      })
 
-    mockActivities.transcodeVideoActivity.mockResolvedValue({
-      key: 'v.mp4',
-      width: 1920,
-      height: 1080,
-    })
+      mockActivities.transcodeVideoActivity.mockResolvedValue({
+        key: 'v.mp4',
+        width: 1920,
+        height: 1080,
+      })
 
-    await transcodeVideoWorkflow(task)
+      mockActivities.transcodeHlsActivity.mockResolvedValue({ key: 'master.m3u8', resolutions: [] })
+      await transcodeVideoWorkflow(task)
 
-    expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
-      expect.objectContaining({
-        videoSpec: expect.objectContaining({ resolution: '180p' }),
-        profile: undefined,
-      }),
-    )
-    expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
-      expect.objectContaining({
-        assetKey: 'video.mp4',
-        filePath: '/tmp/video.mp4',
-        profile: { quality: 'compact' },
-        hardwareAcceleration: 'auto',
-        sourceVideoBitrate: 850000,
-        threads: 8,
-      }),
-    )
-  })
+      const outputs = depth === 8 ? { h264 } : { h264, hevc }
+      expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledTimes(Object.keys(outputs).length)
+      for (const [codec, hardwareAcceleration] of Object.entries(outputs)) {
+        expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledWith(
+          expect.objectContaining({ codec, hardwareAcceleration }),
+        )
+        expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+          expect.objectContaining({
+            videoSpec: expect.objectContaining({ codec, resolution: '1080p' }),
+            hardwareAcceleration,
+          }),
+        )
+      }
+
+      expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          videoSpec: expect.objectContaining({ resolution: '180p', codec: 'h264' }),
+          hardwareAcceleration: h264,
+          profile: undefined,
+        }),
+      )
+      expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          assetKey: 'video.mp4',
+          filePath: '/tmp/video.mp4',
+          profile: { quality: 'compact' },
+          hardwareAcceleration: h264,
+          sourceVideoBitrate: 850000,
+          threads: 8,
+        }),
+      )
+    },
+  )
 
   it('should run audio transcoding workflow successfully', async () => {
     const task: WorkflowTask = {

@@ -350,13 +350,12 @@ export class UploadService {
       if (isVideo) {
         const strategy = settings?.transcode?.videoStrategy || 'best_match'
         const videoResolutions = settings?.transcode?.videoResolutions
-        const hardwareAcceleration = settings?.transcode?.hardwareAcceleration || 'off'
         const hlsEnabled = settings?.transcode?.hlsEnabled ?? false
         const hlsResolutions = settings?.transcode?.hlsResolutions
         await new VideoTranscoder(tx, asset.id, team.id, projectId)
           .setStrategy(strategy)
           .setVideoResolutions(videoResolutions)
-          .setHardwareAcceleration(hardwareAcceleration)
+          .setHardwareAcceleration(settings?.transcode)
           .setProfile(settings?.transcode?.profile ?? DEFAULT_PROXY_PROFILE)
           .setVideoProxyMode(settings?.transcode?.videoProxyMode ?? 'h264')
           .setThreads(threads)

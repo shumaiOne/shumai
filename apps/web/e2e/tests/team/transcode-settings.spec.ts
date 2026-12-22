@@ -108,3 +108,36 @@ test('owner can change and persist proxy quality', async ({ owner }) => {
   await page.reload()
   await expect(quality.getByRole('radio', { name: 'High' })).toBeChecked()
 })
+
+test('owner can save hardware acceleration independently for each codec', async ({ owner }) => {
+  const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}/settings#transcode`)
+  const avc = page.getByRole('group', { name: 'H.264 (AVC)' })
+  const hevc = page.getByRole('group', { name: 'H.265 (HEVC)' })
+  const save = async (codec: typeof avc, name: string) => {
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/teams/${teamId}/settings`) &&
+        response.request().method() === 'PATCH',
+    )
+    const radio = codec.getByRole('radio', { name })
+    await radio.click()
+    expect((await saved).ok()).toBe(true)
+    await expect(radio).toBeChecked()
+  }
+  const disabled = 'Disabled (Software)'
+  const auto = 'Auto Detect'
+  await expect(avc.getByRole('radio', { name: disabled })).toBeChecked()
+  await expect(hevc.getByRole('radio', { name: disabled })).toBeChecked()
+
+  await save(hevc, auto)
+  await page.reload()
+  await expect(hevc.getByRole('radio', { name: auto })).toBeChecked()
+  await expect(avc.getByRole('radio', { name: disabled })).toBeChecked()
+
+  await save(avc, auto)
+  await save(hevc, disabled)
+  await page.reload()
+  await expect(avc.getByRole('radio', { name: auto })).toBeChecked()
+  await expect(hevc.getByRole('radio', { name: disabled })).toBeChecked()
+})

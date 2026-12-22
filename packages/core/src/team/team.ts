@@ -21,6 +21,7 @@ import {
 } from '@shumai/core/src/s3/archive-storage'
 import {
   DEFAULT_PROXY_PROFILE,
+  getHardwareAcceleration,
   ServiceCreateTeamRequest,
   ServiceGetUserTeamsRequest,
   ServiceJoinTeamRequest,
@@ -49,7 +50,8 @@ export class TeamService {
             transcode: {
               videoStrategy: 'best_match',
               videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
-              hardwareAcceleration: 'off',
+              h264HardwareAcceleration: 'off',
+              hevcHardwareAcceleration: 'off',
               threads: 0,
             },
           },
@@ -330,7 +332,8 @@ export class TeamService {
       settings.transcode = {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
-        hardwareAcceleration: 'off',
+        h264HardwareAcceleration: 'off',
+        hevcHardwareAcceleration: 'off',
         threads: 0,
         hlsEnabled: false,
         hlsResolutions: ['480p', '720p', '1080p'],
@@ -352,6 +355,15 @@ export class TeamService {
         settings.transcode.hlsResolutions = ['480p', '720p', '1080p']
       }
     }
+    settings.transcode.h264HardwareAcceleration = getHardwareAcceleration(
+      settings.transcode,
+      'h264',
+    )
+    settings.transcode.hevcHardwareAcceleration = getHardwareAcceleration(
+      settings.transcode,
+      'hevc',
+    )
+    delete settings.transcode.hardwareAcceleration
     settings.transcode.profile ??= { ...DEFAULT_PROXY_PROFILE }
     settings.transcode.videoProxyMode ??= 'h264'
 
@@ -471,7 +483,15 @@ export class TeamService {
           transcode().videoProxyMode = update.value
           break
         case 'transcode.hardwareAcceleration':
-          transcode().hardwareAcceleration = update.value
+          transcode().h264HardwareAcceleration = update.value
+          transcode().hevcHardwareAcceleration = update.value
+          delete transcode().hardwareAcceleration
+          break
+        case 'transcode.h264HardwareAcceleration':
+          transcode().h264HardwareAcceleration = update.value
+          break
+        case 'transcode.hevcHardwareAcceleration':
+          transcode().hevcHardwareAcceleration = update.value
           break
         case 'transcode.threads':
           transcode().threads = update.value

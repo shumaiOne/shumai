@@ -1,3 +1,4 @@
+import { getHardwareAcceleration } from '@shumai/dtos'
 import type { WorkflowTask } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
 import { updateAssetStatusActivity } from '@shumai/workflow-core'
@@ -142,7 +143,6 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
         duration: metadata.duration,
         originalFps: metadata.frameRate,
         profile: spec.profile,
-        hardwareAcceleration: spec.hardwareAcceleration,
         sourceVideoBitrate: metadata.videoBitRate || metadata.bitRate,
         threads: spec.threads,
         sourceIsHdr: metadata.isHdr,
@@ -183,6 +183,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
           }
           const videoTranscode = await transcodeVideoActivity({
             ...sourceOptions,
+            hardwareAcceleration: getHardwareAcceleration(spec, codec),
             profile: isPreview ? undefined : spec.profile,
             videoSpec,
             toneMapToSdr,
@@ -210,6 +211,7 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
                 (item) => item && (item.codec ?? 'h264') === codec,
               ),
               ...sourceOptions,
+              hardwareAcceleration: getHardwareAcceleration(spec, codec),
               ladders: hlsLadders,
               originalWidth: metadata.originalWidth,
               originalHeight: metadata.originalHeight,

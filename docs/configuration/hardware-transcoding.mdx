@@ -180,10 +180,10 @@ If your environment or container manager does not support multi-file `extends`, 
 
 ## Web UI Settings
 
-In the Shumai Web UI, navigate to **Team Settings** > **Transcoding Settings**.
+In the Shumai Web UI, navigate to **Team Settings** > **Transcoding Settings** > **Hardware Acceleration**. Choose a setting independently for H.264 (AVC) and H.265 (HEVC). Both default to software encoding for new teams. Existing teams keep their previous setting for both codecs.
 
 - **Auto (Recommended)**: Shumai automatically probes candidate hardware encoders in optimal order (`h264_nvenc` &rarr; `h264_vaapi` &rarr; `h264_qsv` &rarr; `h264_rkmpp` &rarr; `h264_amf` &rarr; `libx264` for H.264, and `hevc_nvenc` &rarr; `hevc_vaapi` &rarr; `hevc_qsv` &rarr; `hevc_amf` &rarr; `libx265` for 10-bit HEVC Main10 on Linux; `*_videotoolbox` first on macOS). If hardware acceleration is unavailable, it gracefully uses software encoding.
-- **Off**: Forces CPU software encoding (`libx264` / `libx265`) for all video jobs.
+- **Off**: Forces CPU software encoding (`libx264` / `libx265`) for the selected output codec.
 
 ---
 
