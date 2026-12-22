@@ -1,0 +1,5 @@
+{
+  "grids": [
+    {"video":["coarse"], "encoder":["libx265"], "quality":["compact","balanced","high"]}
+  ]
+}

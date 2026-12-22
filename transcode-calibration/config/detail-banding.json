@@ -1,0 +1,6 @@
+{
+  "grids": [
+    {"video":["light","linear","radial","moving"],"encoder":["libx264","libx265"],"crf":[16,17,18,19],"rate_scale":[3]},
+    {"video":["light"],"encoder":["libx264","libx265"],"crf":[16,18,20],"rate_scale":[3],"detail":["dark"]}
+  ]
+}

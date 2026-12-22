@@ -26,13 +26,13 @@ describe('Review copy bitrate policy', () => {
       bufsize: '5000k',
     })
 
-    // With low source bitrate (600k * 1.2 = 720k)
+    // With low source bitrate (600k * 0.95 = 570k)
     expect(calculateMaxBitrate(720, 1280, 600_000)).toEqual({
-      maxrate: '720k',
-      bufsize: '1440k',
+      maxrate: '570k',
+      bufsize: '1140k',
     })
 
-    // With high source bitrate (3000k * 1.2 = 3600k, capped at 2500k)
+    // With high source bitrate (3000k * 0.95 = 2850k, capped at 2500k)
     expect(calculateMaxBitrate(720, 1280, 3_000_000)).toEqual({
       maxrate: '2500k',
       bufsize: '5000k',
@@ -50,7 +50,7 @@ describe('Review copy bitrate policy', () => {
       bufsize: '200k',
     })
 
-    // With extremely low source bitrate without targetFps (50k * 1.2 = 60k, minimum floor 100k)
+    // With extremely low source bitrate without targetFps (50k * 0.95 = 47.5k, minimum floor 100k)
     expect(calculateMaxBitrate(720, 1280, 50_000)).toEqual({
       maxrate: '100k',
       bufsize: '200k',
@@ -58,13 +58,13 @@ describe('Review copy bitrate policy', () => {
   })
 
   it.each([
-    { width: 1280, height: 720, sourceVideoBitrate: 600_000, maxrate: '720k', bufsize: '1440k' },
+    { width: 1280, height: 720, sourceVideoBitrate: 600_000, maxrate: '570k', bufsize: '1140k' },
     {
       width: 1920,
       height: 1080,
       sourceVideoBitrate: 1_000_000,
-      maxrate: '1200k',
-      bufsize: '2400k',
+      maxrate: '950k',
+      bufsize: '1900k',
     },
   ])(
     'applies the height $height source bitrate limit to MP4 and HLS',

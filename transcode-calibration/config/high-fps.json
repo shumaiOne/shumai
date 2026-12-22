@@ -1,0 +1,19 @@
+{
+  "grids": [
+    {
+      "video": ["amf_wall_sdr"],
+      "encoder": ["libx264", "h264_videotoolbox", "libx265", "hevc_videotoolbox"],
+      "quality": ["compact", "balanced", "high"]
+    },
+    {
+      "video": ["mixed"],
+      "encoder": ["libx264", "h264_videotoolbox"],
+      "quality": ["compact"]
+    },
+    {
+      "video": ["web_test1"],
+      "encoder": ["libx264", "h264_videotoolbox"],
+      "quality": ["compact"]
+    }
+  ]
+}

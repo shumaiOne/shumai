@@ -13,8 +13,42 @@ describe('TeamService', () => {
     await expect(
       teamService.updateSettings(team.id, 'transcode.threads', 'invalid'),
     ).rejects.toMatchObject({ status: 400 })
+    for (const profile of [{}, { speed: 'faster', quality: 'high' }, { quality: 'ultra' }]) {
+      await expect(
+        teamService.updateSettings(team.id, 'transcode.profile', profile),
+      ).rejects.toMatchObject({ status: 400 })
+    }
     const after = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
     expect(after.settings).toEqual(team.settings)
+  })
+
+  it('keeps overlapping quality, MP4 and HLS resolution updates', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    await Promise.all([
+      teamService.updateSettings(team.id, 'transcode.profile', { quality: 'high' }),
+      teamService.updateSettings(team.id, 'transcode.videoResolutions', ['1080p']),
+      teamService.updateSettings(team.id, 'transcode.hlsResolutions', ['720p']),
+    ])
+    const saved = await teamService.getSettings(team.id)
+    expect(saved.transcode).toMatchObject({
+      profile: { quality: 'high' },
+      videoResolutions: ['1080p'],
+      hlsResolutions: ['720p'],
+    })
+  })
+
+  it('reports a conflict if repeated concurrent writes prevent saving', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    const conflict = vi.spyOn(prisma.team, 'updateMany').mockResolvedValue({ count: 0 })
+    try {
+      await expect(
+        teamService.updateSettings(team.id, 'transcode.profile', { quality: 'high' }),
+      ).rejects.toMatchObject({ status: 409 })
+      const saved = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
+      expect(saved.settings).toEqual(team.settings)
+    } finally {
+      conflict.mockRestore()
+    }
   })
 
   it('should ensure default team', async () => {
@@ -428,6 +462,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -468,6 +503,7 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
         hlsEnabled: false,
@@ -498,6 +534,9 @@ describe('TeamService', () => {
     await teamService.updateSettings(team.id, 'transcode.videoStrategy', 'multi')
     await teamService.updateSettings(team.id, 'transcode.videoResolutions', ['720p', '1080p'])
     await teamService.updateSettings(team.id, 'transcode.hardwareAcceleration', 'auto')
+    await teamService.updateSettings(team.id, 'transcode.profile', {
+      quality: 'compact',
+    })
     await teamService.updateSettings(team.id, 'transcode.videoProxyMode', 'h264_hevc')
     await teamService.updateSettings(team.id, 'transcode.threads', 4)
     await teamService.updateSettings(team.id, 'transcode.hlsEnabled', true)
@@ -518,6 +557,7 @@ describe('TeamService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
+        profile: { quality: 'compact' },
         videoProxyMode: 'h264_hevc',
         threads: 4,
         hlsEnabled: true,

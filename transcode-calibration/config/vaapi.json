@@ -1,0 +1,31 @@
+{
+  "grids": [
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed", "nocturne_dark_wall_sdr"],
+      "encoder": ["h264_vaapi", "hevc_vaapi"]
+    },
+    {
+      "video": ["nocturne_dark_wall_hdr"],
+      "encoder": ["hevc_vaapi"]
+    },
+    {
+      "video": ["johnny", "westwindeasy", "drivingpov", "glasshalf", "life"],
+      "encoder": ["h264_vaapi"]
+    },
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed", "nocturne_dark_wall_sdr"],
+      "encoder": ["h264_vaapi", "hevc_vaapi"],
+      "quality": ["compact", "balanced", "high"]
+    },
+    {
+      "video": ["nocturne_dark_wall_hdr"],
+      "encoder": ["hevc_vaapi"],
+      "quality": ["compact", "balanced", "high"]
+    },
+    {
+      "video": ["johnny", "westwindeasy", "drivingpov", "glasshalf", "life"],
+      "encoder": ["h264_vaapi"],
+      "quality": ["compact", "balanced", "high"]
+    }
+  ]
+}

@@ -3440,12 +3440,15 @@ export class AssetService {
     }
 
     if (!key.startsWith(assetDir) && asset.parentId) {
-      // Check if requested key belongs to another version in the same version stack
+      // A proxy can be nested below files/<storage ID>/ while the original is at the root.
+      const root = /^files\/[^/]+\//.exec(key)?.[0]
+      if (!root) throw new Error('Key does not belong to this asset')
       const sibling = await this.prismaClient.asset.findFirst({
         where: {
           parentId: asset.parentId,
           isDeleted: false,
-          storageKey: { key: { startsWith: key.substring(0, key.lastIndexOf('/') + 1) } },
+          parent: { type: AssetType.version_stack },
+          storageKey: { key: { startsWith: root } },
         },
         select: {
           id: true,

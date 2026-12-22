@@ -1,3 +1,5 @@
+import type { EncoderTuning } from '@shumai/ffmpeg'
+
 export function getDefaultBitrateBps(height: number, width?: number): number {
   const longSide = Math.max(width || 0, height)
   const shortSide = Math.min(width || height, height)
@@ -23,10 +25,13 @@ export function calculateEffectiveBitrateBps(
   targetWidth?: number,
   sourceVideoBitrate?: number,
   targetFps?: number | string,
+  rateScale = 1,
+  rateOverrides?: EncoderTuning['rateOverrides'],
 ): number {
-  let configuredMaxBps = getDefaultBitrateBps(targetHeight, targetWidth)
+  const referenceBps = getDefaultBitrateBps(targetHeight, targetWidth)
+  let configuredMaxBps = rateOverrides?.[referenceBps] ?? Math.round(referenceBps * rateScale)
 
-  // If frame rate is downsampled (e.g. 180p preview with < 24 fps), scale the bitrate ceiling proportionally
+  // Apply output frame rate after the quality ladder and before the shared source cap.
   if (targetFps) {
     let parsedFps: number | undefined
     if (typeof targetFps === 'number') {
@@ -39,15 +44,18 @@ export function calculateEffectiveBitrateBps(
         parsedFps = parseFloat(targetFps)
       }
     }
-    if (Number.isFinite(parsedFps) && parsedFps > 0 && parsedFps < 24) {
+    if (Number.isFinite(parsedFps) && parsedFps >= 50) {
+      configuredMaxBps = Math.round(configuredMaxBps * 1.2)
+    } else if (parsedFps > 0 && parsedFps < 24) {
       const fpsRatio = Math.max(0.1, parsedFps / 24)
       configuredMaxBps = Math.max(50_000, Math.round(configuredMaxBps * fpsRatio))
     }
   }
 
+  // Share one cap across quality levels, leaving room for rate overshoot and muxing.
   const effectiveMaxBps =
     sourceVideoBitrate && sourceVideoBitrate > 0
-      ? Math.min(configuredMaxBps, Math.round(sourceVideoBitrate * 1.2))
+      ? Math.min(configuredMaxBps, Math.round(sourceVideoBitrate * 0.95))
       : configuredMaxBps
 
   const minFloor = targetFps ? 50_000 : 100_000

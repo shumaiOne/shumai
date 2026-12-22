@@ -1382,6 +1382,7 @@ export function buildHlsMasterPlaylist(
     width: number
     height: number
     bitrateBps: number
+    peakBitrate?: number
     isHdr?: boolean
     codecString?: string
     videoRange?: VideoProxyRange
@@ -1390,11 +1391,12 @@ export function buildHlsMasterPlaylist(
 ): string {
   let content = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
   for (const r of renditions) {
-    const bandwidth = r.bitrateBps + (r.hasAudio === false ? 0 : 128_000)
+    const average =
+      r.bitrateBps + (r.peakBitrate !== undefined || r.hasAudio === false ? 0 : 128_000)
     const codec = r.codecString ?? (r.isHdr ? 'avc1.640028' : 'avc1.64001f')
     const codecs = r.hasAudio === false ? codec : `${codec},mp4a.40.2`
     const videoRange = r.videoRange ? `,VIDEO-RANGE=${r.videoRange.toUpperCase()}` : ''
-    content += `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth},AVERAGE-BANDWIDTH=${bandwidth},RESOLUTION=${r.width}x${r.height},CODECS="${codecs}"${videoRange}\n`
+    content += `#EXT-X-STREAM-INF:BANDWIDTH=${r.peakBitrate ?? average},AVERAGE-BANDWIDTH=${average},RESOLUTION=${r.width}x${r.height},CODECS="${codecs}"${videoRange}\n`
     content += `${r.resolution}/index.m3u8\n`
   }
   return content

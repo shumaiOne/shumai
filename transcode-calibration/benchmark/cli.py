@@ -71,6 +71,17 @@ def select(args, config):
         yield c, v, p
 
 
+def apply_settings(cases, settings, explicit):
+    for case, video, profile in cases:
+        overrides = [k for k in ("crf", "maxrate", "bufsize") if profile[k]]
+        if overrides and explicit:
+            raise ValueError(
+                f"Case {case['id']} uses {', '.join(overrides)}. "
+                "Select cases without raw overrides when using --quality."
+            )
+        yield case, video, profile if overrides else {**profile, **settings}
+
+
 def encode(src, output, profile):
     flags = [
         arg
@@ -149,10 +160,18 @@ def main():
     for k in ("reference", "output", "baseline", "current", "run-dir"):
         parser.add_argument("--" + k, type=Path)
     parser.add_argument("--group", choices=GROUPS, default="standard")
+    parser.add_argument(
+        "--quality",
+        choices=["compact", "balanced", "high"],
+        help="Production proxy quality for run or transcode (default: balanced)",
+    )
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     stage = args.stage
+    requested = {"quality": args.quality} if args.quality else {}
+    if requested and stage not in ("run", "transcode"):
+        parser.error("--quality applies only to run and transcode")
     if stage == "setup":
         print(json.dumps(environment(), indent=2))
         for tool, flag, needed in [
@@ -223,22 +242,53 @@ def main():
         return report(folder)
     config = ROOT / "config" if new or not folder else folder / "config"
     cases = list(select(args, config))
+    # Local web fixtures are not distributed. Keep saved runs and explicit
+    # selections strict so that missing inputs cannot change a comparison.
+    if (new or not folder) and not any((args.case, args.video, args.tag, args.profile)):
+        missing = {
+            file_for(v)
+            for _, v, _ in cases
+            if "web" in v["tags"].split("|")
+            and not v["source_url"]
+            and not file_for(v).is_file()
+        }
+        if missing:
+            for path in sorted(missing):
+                print(f"Skipping missing local web fixture {path}", file=sys.stderr)
+            cases = [row for row in cases if file_for(row[1]) not in missing]
     if not cases:
         parser.error("No enabled cases matched")
-    if new:
-        folder.mkdir(parents=True, exist_ok=False)
-        print("Results:", folder, flush=True)
-        write(folder / "environment.json", environment())
-        shutil.copytree(config, folder / "config")
-        write(folder / "selection.json", [c["id"] for c, v, p in cases])
-    elif folder and (folder / "selection.json").exists():
-        selected = json.loads((folder / "selection.json").read_text())
+    if not new and folder:
+        selection = folder / "selection.json"
+        if not selection.exists():
+            parser.error("Expected a run directory with a saved case selection")
+        selected = json.loads(selection.read_text())
         if not any((args.case, args.profile, args.video, args.tag)):
             args.all = True
             cases = list(select(args, config))
         cases = [row for row in cases if row[0]["id"] in selected]
         if not cases:
             parser.error("Case is outside this run")
+
+    if folder:
+        snapshot = folder / "config" / "production.json"
+        if new:
+            settings = {"quality": args.quality or "balanced"}
+        else:
+            settings = json.loads(snapshot.read_text()) if snapshot.exists() else {}
+            if any(settings.get(k) != v for k, v in requested.items()):
+                parser.error("Quality differs from the saved run. Start a new run.")
+        try:
+            cases = list(apply_settings(cases, settings, bool(requested)))
+        except ValueError as exc:
+            parser.error(str(exc))
+    if new:
+        folder.mkdir(parents=True, exist_ok=False)
+        print("Results:", folder, flush=True)
+        write(folder / "environment.json", environment())
+        shutil.copytree(config, folder / "config")
+        write(snapshot, settings)
+        write(folder / "selection.json", [c["id"] for c, v, p in cases])
     failures = (
         json.loads((folder / "failures.json").read_text())
         if folder and (folder / "failures.json").exists()

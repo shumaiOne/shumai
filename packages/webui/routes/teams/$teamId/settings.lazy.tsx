@@ -3,6 +3,7 @@ import {
   VideoTranscodeStrategy,
   VideoResolutionLadder,
   DEFAULT_VIDEO_RESOLUTIONS,
+  DEFAULT_PROXY_PROFILE,
   HardwareAcceleration,
   UpdateTeamSettingsRequest,
   TeamSettingsResponse,
@@ -12,6 +13,7 @@ import {
 import { Switch } from '@/ui/components/ui/switch'
 import { Checkbox } from '@/ui/components/ui/checkbox'
 import { client } from '@/ui/api/client'
+import { ProxyProfileCard } from '@/ui/components/settings/ProxyProfileCard'
 import { AgentsSettings } from '@/ui/components/settings/AgentsSettings'
 import { ProvidersSettings } from '@/ui/components/settings/ProvidersSettings'
 import { RunnerSettings } from '@/ui/components/settings/RunnerSettings'
@@ -424,6 +426,7 @@ export function TeamSettingsPage() {
   }
 
   const settingsMutationOptions = {
+    scope: { id: `team-settings:${teamId}` },
     mutationFn: async (data: { teamId: string; data: UpdateTeamSettingsRequest }) => {
       const res = await client.api.teams[':teamId'].settings.$patch({
         param: { teamId: data.teamId },
@@ -447,10 +450,16 @@ export function TeamSettingsPage() {
     mutate: updateVideoProxyMode,
     variables: pendingVideoProxyMode,
     isPending: isSavingVideoProxyMode,
-  } = useMutation({
-    ...settingsMutationOptions,
-    scope: { id: `video-proxy-mode:${teamId}` },
-  })
+  } = useMutation(settingsMutationOptions)
+  const {
+    mutate: updateProfile,
+    variables: pendingProfile,
+    isPending: isSavingProfile,
+  } = useMutation(settingsMutationOptions)
+  const proxyProfile =
+    isSavingProfile && pendingProfile?.data.key === 'transcode.profile'
+      ? pendingProfile.data.value
+      : (settings?.transcode?.profile ?? DEFAULT_PROXY_PROFILE)
 
   const handleVideoStrategyChange = (value: VideoTranscodeStrategy) => {
     updateSettings({
@@ -1127,6 +1136,13 @@ export function TeamSettingsPage() {
                       </div>
                     </CardContent>
                   </Card>
+
+                  <ProxyProfileCard
+                    profile={proxyProfile}
+                    onChange={(value) =>
+                      updateProfile({ teamId, data: { key: 'transcode.profile', value } })
+                    }
+                  />
 
                   <Card>
                     <CardHeader>

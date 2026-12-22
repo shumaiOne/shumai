@@ -1,0 +1,19 @@
+{
+  "grids": [
+    {
+      "video": ["mixed", "coarse", "wall_hd", "light"],
+      "encoder": ["h264_qsv", "hevc_qsv"],
+      "rate_scale": [0.6, 0.8, 1, 1.25, 1.5, 2, 3, 4]
+    },
+    {
+      "video": ["drivingpov", "life"],
+      "encoder": ["h264_qsv"],
+      "rate_scale": [0.6, 0.8, 1, 1.25, 1.5, 2, 3, 4]
+    },
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed"],
+      "encoder": ["hevc_qsv"],
+      "rate_scale": [2.5, 2.75, 3.25, 3.5, 4]
+    }
+  ]
+}

@@ -20,7 +20,7 @@ export function nvenc(codec: VideoProxyCodec): EncoderConfig {
     outputArgs: ({ hls, params, limits }) =>
       hls
         ? [
-            ...preset('23', '0'),
+            ...preset(String(params.tuning?.cq ?? 23), '0'),
             ...limits,
             '-spatial-aq',
             '1',
@@ -29,6 +29,9 @@ export function nvenc(codec: VideoProxyCodec): EncoderConfig {
             '-forced-idr',
             '1',
           ]
-        : [...preset('26', params.videoBitrate || '0'), ...(params.videoBitrate ? [] : limits)],
+        : [
+            ...preset(String(params.tuning?.cq ?? 26), params.videoBitrate || '0'),
+            ...(params.videoBitrate ? [] : limits),
+          ],
   }
 }

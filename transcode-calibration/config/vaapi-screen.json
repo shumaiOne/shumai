@@ -1,0 +1,19 @@
+{
+  "grids": [
+    {
+      "video": ["mixed", "coarse", "wall_hd"],
+      "encoder": ["h264_vaapi", "hevc_vaapi"],
+      "rate_scale": [1, 0.6, 1.15, 1.25, 2, 3, 4]
+    },
+    {
+      "video": ["drivingpov", "life"],
+      "encoder": ["h264_vaapi"],
+      "rate_scale": [1, 0.6, 1.15, 1.25, 2, 3, 4]
+    },
+    {
+      "video": ["linear", "radial", "moving", "fine", "coarse", "light", "mixed"],
+      "encoder": ["hevc_vaapi"],
+      "rate_scale": [1.1, 1.125, 1.175, 1.2]
+    }
+  ]
+}

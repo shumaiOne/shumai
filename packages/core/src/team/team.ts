@@ -20,6 +20,7 @@ import {
   isArchiveStorageEnabled,
 } from '@shumai/core/src/s3/archive-storage'
 import {
+  DEFAULT_PROXY_PROFILE,
   ServiceCreateTeamRequest,
   ServiceGetUserTeamsRequest,
   ServiceJoinTeamRequest,
@@ -351,6 +352,7 @@ export class TeamService {
         settings.transcode.hlsResolutions = ['480p', '720p', '1080p']
       }
     }
+    settings.transcode.profile ??= { ...DEFAULT_PROXY_PROFILE }
     settings.transcode.videoProxyMode ??= 'h264'
 
     if (!settings.appearance) {
@@ -398,11 +400,34 @@ export class TeamService {
   }
 
   async updateSettings(teamId: string, key: string, value: unknown): Promise<TeamSettingsResponse> {
-    const team = await prisma.team.findUnique({ where: { id: teamId } })
-    if (!team) throw new HTTPException(404, { message: 'team not found' })
+    // Compare the JSON snapshot so concurrent partial updates cannot replace each other.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const team = await prisma.team.findUnique({
+        where: { id: teamId },
+        select: { settings: true },
+      })
+      if (!team) throw new HTTPException(404, { message: 'team not found' })
+      const settings = this.patchSettings({ ...structuredClone(team.settings) }, key, value)
+      const result = await prisma.team.updateMany({
+        where: {
+          id: teamId,
+          settings: {
+            equals:
+              team.settings === null ? Prisma.AnyNull : (team.settings as Prisma.InputJsonValue),
+          },
+        },
+        data: { settings },
+      })
+      if (result.count) return this.getSettings(teamId)
+    }
+    throw new HTTPException(409, { message: 'Team settings changed concurrently. Please retry.' })
+  }
 
-    const settings: PrismaJson.Settings & Record<string, unknown> = { ...team.settings }
-
+  private patchSettings(
+    settings: PrismaJson.Settings & Record<string, unknown>,
+    key: string,
+    value: unknown,
+  ) {
     if (key === 'transcode.videoStrategy') {
       if (value === 'single' || value === 'disable') value = 'best_match'
       if (value === 'full' || value === 'all') value = 'multi'
@@ -438,6 +463,9 @@ export class TeamService {
           break
         case 'transcode.videoResolutions':
           transcode().videoResolutions = update.value
+          break
+        case 'transcode.profile':
+          transcode().profile = update.value
           break
         case 'transcode.videoProxyMode':
           transcode().videoProxyMode = update.value
@@ -476,12 +504,7 @@ export class TeamService {
       }
     }
 
-    await prisma.team.update({
-      where: { id: teamId },
-      data: { settings },
-    })
-
-    return this.getSettings(teamId)
+    return settings
   }
 
   async getSignupInfo() {

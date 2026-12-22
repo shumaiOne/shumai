@@ -1,0 +1,10 @@
+{
+  "grids": [
+    {
+      "video": ["nocturne_dark_wall_hdr", "nocturne_dark_wall_sdr", "linear", "radial", "moving", "fine", "coarse", "light", "mixed"],
+      "encoder": ["hevc_nvenc"],
+      "cq": [25],
+      "rate_scale": [1.1, 1.18]
+    }
+  ]
+}

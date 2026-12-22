@@ -27,3 +27,7 @@ drivingpov,drivingpov,default,true,true,false,true,standard
 rollercoaster,rollercoaster,default,true,true,false,true,full
 glasshalf,glasshalf,default,true,true,false,true,standard
 life,life,default,true,true,false,true,standard
+web_test1_h264,web_test1,default,true,true,false,true,standard
+web_test1_auto_h264,web_test1,auto_h264,true,true,false,true,standard
+web_test2_h264,web_test2,default,true,true,false,true,standard
+web_test2_auto_h264,web_test2,auto_h264,true,true,false,true,standard

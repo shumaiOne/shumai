@@ -3,6 +3,7 @@ import { PaginatedData, PaginationParams, paginateQuery } from '@shumai/core/src
 import { getStorageBackend, s3Service } from '@shumai/core/src/s3/s3'
 import { AssetStatus, AssetType, Prisma, TaskStatus, prisma } from '@shumai/db'
 import {
+  DEFAULT_PROXY_PROFILE,
   AbortUploadRequest,
   AbortUploadResponse,
   CancelUploadTaskResponse,
@@ -356,6 +357,7 @@ export class UploadService {
           .setStrategy(strategy)
           .setVideoResolutions(videoResolutions)
           .setHardwareAcceleration(hardwareAcceleration)
+          .setProfile(settings?.transcode?.profile ?? DEFAULT_PROXY_PROFILE)
           .setVideoProxyMode(settings?.transcode?.videoProxyMode ?? 'h264')
           .setThreads(threads)
           .setHls(hlsEnabled, hlsResolutions)

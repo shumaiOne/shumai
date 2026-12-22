@@ -27,6 +27,7 @@ describe('video encoding', () => {
     width: 854,
     height: 480,
     bitrate: 250000,
+    peakBitrate: 350000,
     hdr: false,
   } as const
   const previous = { key: 'master.m3u8', resolutions: [rendition] }

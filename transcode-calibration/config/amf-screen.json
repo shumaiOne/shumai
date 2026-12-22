@@ -1,0 +1,14 @@
+{
+  "grids": [
+    {
+      "video": ["coarse", "mixed", "light", "moving", "drivingpov"],
+      "encoder": ["h264_amf", "hevc_amf"],
+      "rate_scale": [0.8, 1.15, 1.5, 2, 3, 4]
+    },
+    {
+      "video": ["web_test2"],
+      "encoder": ["h264_amf"],
+      "rate_scale": [0.8, 1.15, 1.5, 2]
+    }
+  ]
+}

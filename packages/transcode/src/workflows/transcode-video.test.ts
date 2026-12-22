@@ -308,6 +308,7 @@ describe('transcodeVideoWorkflow', () => {
         projectId: 'proj-1',
         transcode: {
           videoStrategy: 'best_match',
+          profile: { quality: 'compact' },
           hardwareAcceleration: 'auto',
           threads: 8,
         },
@@ -357,8 +358,15 @@ describe('transcodeVideoWorkflow', () => {
 
     expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
       expect.objectContaining({
+        videoSpec: expect.objectContaining({ resolution: '180p' }),
+        profile: undefined,
+      }),
+    )
+    expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
         assetKey: 'video.mp4',
         filePath: '/tmp/video.mp4',
+        profile: { quality: 'compact' },
         hardwareAcceleration: 'auto',
         sourceVideoBitrate: 850000,
         threads: 8,

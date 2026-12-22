@@ -1,3 +1,5 @@
+import type { ProxyProfile } from './encoders/profiles'
+
 export type VideoProxyCodec = 'h264' | 'hevc'
 export interface Hdr10Metadata {
   masterDisplay?: string
@@ -50,7 +52,18 @@ export interface MediaMetadata {
   audioStreamIndex?: number
 }
 
+export interface EncoderTuning {
+  detail?: 'grain' | 'dark'
+  rateScale?: number
+  rateOverrides?: Readonly<Partial<Record<number, number>>>
+  cq?: number
+  crf?: number
+  bufsize?: string
+}
+
 export interface VideoEncodingOptions {
+  profile?: ProxyProfile
+  tuning?: EncoderTuning
   codec?: VideoProxyCodec
   toneMapToSdr?: boolean
   hdr10Metadata?: Hdr10Metadata
@@ -62,6 +75,8 @@ export interface VideoEncodingOptions {
   overlayFile?: string
   hardwareAcceleration?: 'off' | 'auto'
   videoBitrate?: string
+  /** Budget hint for encodes that preserve source timing without an fps filter. */
+  sourceFrameRate?: number
   sourceVideoBitrate?: number
   threads?: number
   signal?: AbortSignal
