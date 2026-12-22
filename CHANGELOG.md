@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+### Fixed
+
+### Changed
+
+## [0.7.6] - 2026-12-22
+
+### Added
+
 - **transcoding**: Choose hardware acceleration separately for H.264 and H.265 (HEVC). Both start with your existing setting.
 - **kanban**: Use Task scope to choose Team-wide or a specific project. Add an optional delivery folder to human and agent tasks without changing who can see them. Filter tasks by project and let project editors create tasks. Project tasks now require project access, even for assigned users.
 - **share**: Add a per-link "Latest version only" setting to show only the latest version of each file on a public share link and keep earlier versions private.
