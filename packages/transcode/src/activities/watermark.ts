@@ -16,6 +16,7 @@ import * as fs from 'fs'
 import { ulid } from 'ulid'
 import {
   DEFAULT_PROXY_PROFILE,
+  getHardwareAcceleration,
   type WatermarkConfigSpec,
   type WatermarkBlockImage,
 } from '@shumai/dtos'
@@ -155,7 +156,6 @@ export const transcodeWatermarkMediaActivity = defineStep(
     }
 
     const teamSettings = asset.project?.team?.settings as PrismaJson.Settings | null
-    const hardwareAcceleration = teamSettings?.transcode?.hardwareAcceleration ?? 'off'
     const threads = teamSettings?.transcode?.threads ?? 0
 
     // The config column is declared as PrismaJson.WatermarkConfigSpec, which is
@@ -428,7 +428,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
             height: targetHeight,
             disableAudio: !hasAudio,
             overlayFile: overlayPngPath,
-            hardwareAcceleration,
+            hardwareAcceleration: getHardwareAcceleration(teamSettings?.transcode, vt.codec),
             sourceVideoBitrate,
             threads,
             hdr: isVtHdr,
@@ -508,7 +508,10 @@ export const transcodeWatermarkMediaActivity = defineStep(
               height: targetHeight,
               overlayFile: overlayPngPath,
               frameRate,
-              hardwareAcceleration,
+              hardwareAcceleration: getHardwareAcceleration(
+                teamSettings?.transcode,
+                playlist.codec,
+              ),
               sourceVideoBitrate,
               threads,
               hdr: isVtHdr,

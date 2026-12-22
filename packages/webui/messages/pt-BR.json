@@ -338,6 +338,8 @@
   "all_resolutions": "Todas as resoluções",
   "all_resolutions_description": "Gera todas as resoluções compatíveis até a qualidade da origem.",
   "hardware_acceleration": "Aceleração por hardware",
+  "hardware_acceleration_h264": "H.264 (AVC)",
+  "hardware_acceleration_hevc": "H.265 (HEVC)",
   "hardware_acceleration_off": "Desativada (software)",
   "hardware_acceleration_off_description": "Usa codificadores por software (libx264 / libx265) com fator de taxa constante (CRF).",
   "hardware_acceleration_auto": "Detecção automática",

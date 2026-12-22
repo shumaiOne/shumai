@@ -4,7 +4,7 @@ import {
   VideoResolutionLadder,
   DEFAULT_VIDEO_RESOLUTIONS,
   DEFAULT_PROXY_PROFILE,
-  HardwareAcceleration,
+  getHardwareAcceleration,
   UpdateTeamSettingsRequest,
   TeamSettingsResponse,
   HlsResolutionLadder,
@@ -446,6 +446,10 @@ export function TeamSettingsPage() {
     },
   }
   const { mutate: updateSettings } = useMutation(settingsMutationOptions)
+  const accelerationMutations = {
+    h264: useMutation(settingsMutationOptions),
+    hevc: useMutation(settingsMutationOptions),
+  }
   const {
     mutate: updateVideoProxyMode,
     variables: pendingVideoProxyMode,
@@ -490,16 +494,6 @@ export function TeamSettingsPage() {
       defaultResolutions: DEFAULT_HLS_RESOLUTIONS,
     })
 
-  const handleHardwareAccelerationChange = (value: HardwareAcceleration) => {
-    updateSettings({
-      teamId,
-      data: {
-        key: 'transcode.hardwareAcceleration',
-        value: value,
-      },
-    })
-  }
-
   const [localThreads, setLocalThreads] = useState<number | null>(null)
   const serverThreads = (settings as TeamSettingsResponse | undefined)?.transcode?.threads ?? 0
 
@@ -541,9 +535,6 @@ export function TeamSettingsPage() {
 
   const currentVideoStrategy =
     settings?.transcode?.videoStrategy || VideoTranscodeStrategy.best_match
-
-  const currentHardwareAcceleration =
-    settings?.transcode?.hardwareAcceleration || HardwareAcceleration.off
 
   const currentThreads = localThreads ?? serverThreads
   const currentHlsEnabled =
@@ -1206,35 +1197,55 @@ export function TeamSettingsPage() {
                         {m.hardware_acceleration_section_description()}
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div
-                        className={cn(
-                          'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
-                          currentHardwareAcceleration === HardwareAcceleration.off
-                            ? 'border-primary bg-primary/5'
-                            : 'border-border',
-                        )}
-                        onClick={() => handleHardwareAccelerationChange(HardwareAcceleration.off)}
-                      >
-                        <div className="font-semibold">{m.hardware_acceleration_off()}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {m.hardware_acceleration_off_description()}
-                        </div>
-                      </div>
-
-                      <div
-                        className={cn(
-                          'cursor-pointer rounded-lg border p-4 transition-all hover:border-primary',
-                          currentHardwareAcceleration === HardwareAcceleration.auto
-                            ? 'border-primary bg-primary/5'
-                            : 'border-border',
-                        )}
-                        onClick={() => handleHardwareAccelerationChange(HardwareAcceleration.auto)}
-                      >
-                        <div className="font-semibold">{m.hardware_acceleration_auto()}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {m.hardware_acceleration_auto_description()}
-                        </div>
+                    <CardContent className="space-y-4">
+                      {(['h264', 'hevc'] as const).map((codec) => {
+                        const key = `transcode.${codec}HardwareAcceleration` as const
+                        const mutation = accelerationMutations[codec]
+                        const pending = mutation.variables?.data
+                        const current =
+                          mutation.isPending && pending?.key === key
+                            ? pending.value
+                            : getHardwareAcceleration(settings?.transcode, codec)
+                        return (
+                          <fieldset key={codec} className="space-y-2">
+                            <legend className="font-semibold">
+                              {codec === 'h264'
+                                ? m.hardware_acceleration_h264()
+                                : m.hardware_acceleration_hevc()}
+                            </legend>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {(['off', 'auto'] as const).map((value) => (
+                                <label
+                                  key={value}
+                                  className={cn(
+                                    'cursor-pointer rounded-lg border p-3 text-sm hover:border-primary',
+                                    'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                                    current === value &&
+                                      'border-primary bg-primary/5 forced-colors:border-[3px] forced-colors:p-2.5',
+                                  )}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={key}
+                                    value={value}
+                                    checked={current === value}
+                                    className="sr-only"
+                                    onChange={() =>
+                                      mutation.mutate({ teamId, data: { key, value } })
+                                    }
+                                  />
+                                  {value === 'off'
+                                    ? m.hardware_acceleration_off()
+                                    : m.hardware_acceleration_auto()}
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+                        )
+                      })}
+                      <div className="space-y-1 text-sm text-muted-foreground">
+                        <p>{m.hardware_acceleration_off_description()}</p>
+                        <p>{m.hardware_acceleration_auto_description()}</p>
                       </div>
                     </CardContent>
                   </Card>

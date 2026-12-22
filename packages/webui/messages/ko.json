@@ -338,6 +338,8 @@
   "all_resolutions": "모든 해상도",
   "all_resolutions_description": "원본 품질 이하의 지원되는 모든 해상도를 생성합니다.",
   "hardware_acceleration": "하드웨어 가속",
+  "hardware_acceleration_h264": "H.264 (AVC)",
+  "hardware_acceleration_hevc": "H.265 (HEVC)",
   "hardware_acceleration_off": "사용 안 함(소프트웨어)",
   "hardware_acceleration_off_description": "소프트웨어 인코더(libx264 / libx265)를 CRF(Constant Rate Factor) 방식으로 사용합니다.",
   "hardware_acceleration_auto": "자동 감지",

@@ -349,6 +349,8 @@
   "all_resolutions": "All resolutions",
   "all_resolutions_description": "Generates all supported resolutions up to the source quality.",
   "hardware_acceleration": "Hardware Acceleration",
+  "hardware_acceleration_h264": "H.264 (AVC)",
+  "hardware_acceleration_hevc": "H.265 (HEVC)",
   "hardware_acceleration_off": "Disabled (Software)",
   "hardware_acceleration_off_description": "Uses software encoders (libx264 / libx265) with constant rate factor (CRF).",
   "hardware_acceleration_auto": "Auto Detect",

@@ -98,6 +98,22 @@ export const HardwareAcceleration = {
 } as const
 export type HardwareAcceleration = (typeof HardwareAcceleration)[keyof typeof HardwareAcceleration]
 
+export interface HardwareAccelerationSettings {
+  /** Shared value stored by older teams and queued jobs. */
+  hardwareAcceleration?: HardwareAcceleration
+  h264HardwareAcceleration?: HardwareAcceleration
+  hevcHardwareAcceleration?: HardwareAcceleration
+}
+
+export function getHardwareAcceleration(
+  settings: HardwareAccelerationSettings | undefined,
+  codec: 'h264' | 'hevc' = 'h264',
+): HardwareAcceleration {
+  const value =
+    codec === 'hevc' ? settings?.hevcHardwareAcceleration : settings?.h264HardwareAcceleration
+  return value ?? settings?.hardwareAcceleration ?? 'off'
+}
+
 export const proxyProfileSchema = z.strictObject({
   quality: z.enum(['compact', 'balanced', 'high']),
 })
@@ -155,6 +171,14 @@ export const updateTeamSettingsRequestSchema = z.union([
   }),
   z.object({
     key: z.literal('transcode.hardwareAcceleration'),
+    value: z.nativeEnum(HardwareAcceleration),
+  }),
+  z.object({
+    key: z.literal('transcode.h264HardwareAcceleration'),
+    value: z.nativeEnum(HardwareAcceleration),
+  }),
+  z.object({
+    key: z.literal('transcode.hevcHardwareAcceleration'),
     value: z.nativeEnum(HardwareAcceleration),
   }),
   z.object({
@@ -263,10 +287,9 @@ export interface TeamAppearanceSettings {
 }
 
 export interface TeamSettingsResponse {
-  transcode?: {
+  transcode?: HardwareAccelerationSettings & {
     videoStrategy?: VideoTranscodeStrategy
     videoResolutions?: VideoResolutionLadder[]
-    hardwareAcceleration?: HardwareAcceleration
     profile?: ProxyProfile
     videoProxyMode?: VideoProxyMode
     threads?: number

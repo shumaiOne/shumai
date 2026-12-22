@@ -252,7 +252,8 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
                   videoProxyMode,
                   hlsEnabled,
                   hlsResolutions: ['480p'],
-                  ...(hardwareAcceleration && { hardwareAcceleration }),
+                  h264HardwareAcceleration: 'off',
+                  hevcHardwareAcceleration: hardwareAcceleration ?? 'off',
                 },
               },
             },
@@ -1541,17 +1542,19 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
 
     await expect(workflowService.executeWait(task, 45000)).rejects.toThrow()
 
-    const failedTask = await prisma.workflowTask.findUnique({
+    // executeWait observes the failed task before failTask finishes updating the asset.
+    await expect.poll(async () => (await DBOS.getWorkflowStatus(task.id))?.status).toBe('ERROR')
+    const failedTask = await prisma.workflowTask.findUniqueOrThrow({
       where: { id: task.id },
     })
-    expect(failedTask?.status).toBe('failed')
+    expect(failedTask.status).toBe('failed')
 
-    const updatedAsset = await prisma.asset.findUnique({
+    const updatedAsset = await prisma.asset.findUniqueOrThrow({
       where: { id: asset.id },
     })
-    expect(updatedAsset?.status).toBe(AssetStatus.failed)
+    expect(updatedAsset.status).toBe(AssetStatus.failed)
 
-    const media = updatedAsset?.media as PrismaJson.MediaInfo
+    const media = updatedAsset.media
     expect(media?.error).toBeDefined()
     expect(media?.error?.length).toBeGreaterThan(0)
   }, 45000)

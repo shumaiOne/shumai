@@ -54,7 +54,8 @@ declare global {
     // ----------------------------------------------------------------------
     export type VideoTranscodeStrategy = 'best_match' | 'multi' | 'all'
     export type VideoResolutionLadder = '480p' | '720p' | '1080p' | '1440p' | '2160p'
-    export type HardwareAcceleration = 'off' | 'auto'
+    export type HardwareAcceleration = import('@shumai/dtos').HardwareAcceleration
+    type HardwareAccelerationSettings = import('@shumai/dtos').HardwareAccelerationSettings
     export type HdrType = 'pq' | 'hlg' | 'dovi_p5' | 'dovi_p8' | 'sdr'
 
     // ----------------------------------------------------------------------
@@ -64,10 +65,9 @@ declare global {
 
     export type HlsResolutionLadder = '480p' | '720p' | '1080p' | '1440p' | '2160p'
 
-    export interface TranscodeSettings {
+    export interface TranscodeSettings extends HardwareAccelerationSettings {
       videoStrategy: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
-      hardwareAcceleration?: HardwareAcceleration
       profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number
@@ -424,10 +424,9 @@ declare global {
     // ----------------------------------------------------------------------
     // Task Spec & Payload
     // ----------------------------------------------------------------------
-    export interface TaskSpec {
+    export interface TaskSpec extends HardwareAccelerationSettings {
       videoStrategy?: VideoTranscodeStrategy
       videoResolutions?: VideoResolutionLadder[]
-      hardwareAcceleration?: HardwareAcceleration
       profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
       threads?: number

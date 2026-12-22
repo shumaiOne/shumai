@@ -375,7 +375,8 @@ describe('Watermark Activities', () => {
             transcode: {
               videoStrategy: 'best_match',
               profile: { quality: 'high' },
-              hardwareAcceleration: 'auto',
+              h264HardwareAcceleration: 'auto',
+              hevcHardwareAcceleration: 'off',
               threads: 6,
             },
           },
@@ -551,14 +552,31 @@ describe('Watermark Activities', () => {
       fs.rmSync(hdrOut, { force: true })
     })
 
-    it('produces watermarked HLS renditions and updates mediaInfo.hls when original is HLS', async () => {
+    it('uses each codec’s acceleration setting for watermarked MP4 and HLS outputs', async () => {
+      const team = await prisma.team.create({
+        data: {
+          name: 'Dual codec team',
+          settings: {
+            transcode: {
+              videoStrategy: 'best_match',
+              h264HardwareAcceleration: 'off',
+              hevcHardwareAcceleration: 'auto',
+            },
+          },
+        },
+      })
+      const project = await prisma.project.create({
+        data: { name: 'Dual codec project', teamId: team.id },
+      })
+      const rendition = { width: 1920, height: 1080, resolution: '1080p' }
       const originalMedia: PrismaJson.MediaInfo = {
         proxyType: 'video',
         duration: 10,
         filesize: 1000,
         frames: 300,
         videoTranscodes: [
-          { key: 'files/asset/video-1080p.mp4', width: 1920, height: 1080, resolution: '1080p' },
+          { ...rendition, key: 'files/asset/video-1080p.mp4', codec: 'h264' },
+          { ...rendition, key: 'files/asset/video-1080p-hevc.mp4', codec: 'hevc' },
         ],
         imageTranscodes: [],
         videoPreview: { width: 1920, height: 1080 },
@@ -578,7 +596,12 @@ describe('Watermark Activities', () => {
         isHls: true,
         hls: {
           key: 'files/asset/hls/master.m3u8',
-          resolutions: [{ resolution: '1080p', width: 1920, height: 1080 }],
+          resolutions: [rendition],
+        },
+        hevcHls: {
+          key: 'files/asset/hls/hevc/master.m3u8',
+          codec: 'hevc',
+          resolutions: [rendition],
         },
       }
 
@@ -588,6 +611,7 @@ describe('Watermark Activities', () => {
       const asset = await prisma.asset.create({
         data: {
           name: 'wm-hls.mp4',
+          projectId: project.id,
           type: 'file',
           status: 'processed',
           storageKeyId: storageKey.id,
@@ -595,32 +619,23 @@ describe('Watermark Activities', () => {
           media: originalMedia,
         },
       })
-      const config = await prisma.watermarkConfig.create({
-        data: {
-          hash: 'hls-hash-' + Math.random(),
-          config: {
-            blocks: [
-              {
-                id: 'b1',
-                type: 'text',
-                text: 'HLS Confidential',
-                opacity: 0.5,
-                size: 0.05,
-                color: '#FFFFFF',
-                x: 0.5,
-                y: 0.5,
-                rotation: 0,
-              },
-            ],
-          },
-        },
-      })
+      const config = await seedConfig()
 
       const media = await transcodeWatermarkMediaActivity({
         assetId: asset.id,
         watermarkConfigId: config.id,
       })
 
+      expect(media.hevcHls?.key).toContain(`hls-watermark-${config.id}-hevc/master.m3u8`)
+      expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
+        expect.objectContaining({ codec: 'h264', hardwareAcceleration: 'off' }),
+      )
+      expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
+        expect.objectContaining({ codec: 'hevc', hardwareAcceleration: 'auto' }),
+      )
+      expect(transcodeService.transcodeHlsRendition).toHaveBeenCalledWith(
+        expect.objectContaining({ codec: 'hevc', hardwareAcceleration: 'auto' }),
+      )
       expect(media.isHls).toBe(true)
       expect(media.hls).toBeDefined()
       expect(media.hls?.key).toContain(`hls-watermark-${config.id}/master.m3u8`)
@@ -632,6 +647,8 @@ describe('Watermark Activities', () => {
       })
       expect(transcodeService.transcodeHlsRendition).toHaveBeenCalledWith(
         expect.objectContaining({
+          codec: undefined,
+          hardwareAcceleration: 'off',
           profile: { quality: 'balanced' },
           width: 1920,
           height: 1080,

@@ -444,6 +444,38 @@ describe('TeamService', () => {
     }
   })
 
+  it('inherits the legacy setting until each codec is changed independently', async () => {
+    const team = await prisma.team.create({
+      data: {
+        name: 'Legacy',
+        settings: {
+          transcode: { videoStrategy: 'best_match', hardwareAcceleration: 'auto' },
+        },
+      },
+    })
+    expect((await teamService.getSettings(team.id)).transcode).toMatchObject({
+      hardwareAcceleration: 'auto',
+      h264HardwareAcceleration: 'auto',
+      hevcHardwareAcceleration: 'auto',
+    })
+    await teamService.updateSettings(team.id, 'transcode.hevcHardwareAcceleration', 'off')
+    const split = (await teamService.getSettings(team.id)).transcode
+    expect(split).not.toHaveProperty('hardwareAcceleration')
+    expect(split).toMatchObject({
+      h264HardwareAcceleration: 'auto',
+      hevcHardwareAcceleration: 'off',
+    })
+    await teamService.updateSettings(team.id, 'transcode.h264HardwareAcceleration', 'off')
+    await expect(
+      teamService.updateSettings(team.id, 'transcode.hevcHardwareAcceleration', 'invalid'),
+    ).rejects.toThrow()
+    expect((await teamService.getSettings(team.id)).transcode).toMatchObject({
+      hardwareAcceleration: 'off',
+      h264HardwareAcceleration: 'off',
+      hevcHardwareAcceleration: 'off',
+    })
+  })
+
   it('should get and update settings', async () => {
     const user = await prisma.user.create({
       data: { name: 'Test User', email: `test-${Date.now()}@example.com`, password: 'pw' },
@@ -462,6 +494,8 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        h264HardwareAcceleration: 'off',
+        hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
@@ -503,6 +537,8 @@ describe('TeamService', () => {
         videoStrategy: 'best_match',
         videoResolutions: ['480p', '720p', '1080p', '1440p', '2160p'],
         hardwareAcceleration: 'off',
+        h264HardwareAcceleration: 'off',
+        hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
         threads: 0,
@@ -557,6 +593,8 @@ describe('TeamService', () => {
         videoStrategy: 'multi',
         videoResolutions: ['720p', '1080p'],
         hardwareAcceleration: 'auto',
+        h264HardwareAcceleration: 'auto',
+        hevcHardwareAcceleration: 'auto',
         profile: { quality: 'compact' },
         videoProxyMode: 'h264_hevc',
         threads: 4,

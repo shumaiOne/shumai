@@ -349,6 +349,8 @@
   "all_resolutions": "所有分辨率",
   "all_resolutions_description": "生成不超过源质量的所有支持分辨率。",
   "hardware_acceleration": "硬件加速",
+  "hardware_acceleration_h264": "H.264 (AVC)",
+  "hardware_acceleration_hevc": "H.265 (HEVC)",
   "hardware_acceleration_off": "已禁用 (软件编码)",
   "hardware_acceleration_off_description": "使用 CPU 软件编码器（libx264 / libx265）及 CRF 恒定画质模式。",
   "hardware_acceleration_auto": "自动检测",
