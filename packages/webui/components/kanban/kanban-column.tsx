@@ -18,6 +18,9 @@ interface KanbanColumnProps {
   selectedGoalId: string | null
   scope: 'team' | 'my'
   currentUserId?: string
+  projectId?: string | null
+  roleFor?: (projectId?: string | null) => string | undefined
+  canCreate?: boolean
   currentUserRole?: string
   onTaskClick: (task: KanbanTaskInfo) => void
   onDeleteTask?: (task: KanbanTaskInfo) => void
@@ -30,6 +33,9 @@ export function KanbanColumn({
   selectedGoalId,
   scope,
   currentUserId,
+  projectId,
+  roleFor,
+  canCreate,
   currentUserRole,
   onTaskClick,
   onDeleteTask,
@@ -41,11 +47,18 @@ export function KanbanColumn({
   const assigneeId = scope === 'my' ? currentUserId : undefined
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
-    queryKey: ['teams', teamId, 'kanban', 'tasks', { status, goalId: selectedGoalId, assigneeId }],
+    queryKey: [
+      'teams',
+      teamId,
+      'kanban',
+      'tasks',
+      { projectId, status, goalId: selectedGoalId, assigneeId },
+    ],
     queryFn: async ({ pageParam = '' }) => {
       const res = await client.api.teams[':teamId'].kanban.tasks.$get({
         param: { teamId },
         query: {
+          projectId: projectId ?? undefined,
           status,
           goalId: selectedGoalId || undefined,
           assigneeId: assigneeId || undefined,
@@ -148,7 +161,7 @@ export function KanbanColumn({
                 isLast={index === allTasks.length - 1}
                 showBottomIndicator={isOverColumnEmptySpace && task.id === lastVisibleTask?.id}
                 currentUserId={currentUserId}
-                currentUserRole={currentUserRole}
+                currentUserRole={roleFor ? roleFor(task.projectId) : currentUserRole}
               />
             ))
           )}
@@ -164,7 +177,7 @@ export function KanbanColumn({
       </ScrollArea>
 
       {/* Fixed Column Footer: + Create Task */}
-      {isOwnerOrEditor && (
+      {(canCreate ?? isOwnerOrEditor) && (
         <div className="p-2 border-t border-border/50 bg-card/90 shrink-0">
           <Button
             variant="ghost"

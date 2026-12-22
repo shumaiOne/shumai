@@ -278,6 +278,7 @@ describe('Share API', () => {
         name: 'My Share',
         isDisabled: false,
         allowDownload: false,
+        latestVersionOnly: true,
         rootFolderId: 'folder1',
         projectId: 'project1',
         password: null,
@@ -298,7 +299,12 @@ describe('Share API', () => {
       })
 
       expect(res.status).toBe(200)
-      expect(shareService.verifyPublicAccess).toHaveBeenCalledWith('share1', 'folder1', 'pass')
+      expect(shareService.verifyPublicAccess).toHaveBeenCalledWith(
+        'share1',
+        'folder1',
+        'pass',
+        'listChildren',
+      )
       expect(assetService.listChildren).toHaveBeenCalledWith(
         expect.objectContaining({
           assetId: 'folder1',
@@ -306,7 +312,7 @@ describe('Share API', () => {
           sort: 'name',
           order: 'asc',
         }),
-        { excludeInternalComments: true },
+        { excludeInternalComments: true, latestVersionOnly: true },
       )
     })
 
@@ -929,6 +935,7 @@ describe('Share API', () => {
         name: 'test-share',
         isDisabled: false,
         allowDownload: false,
+        latestVersionOnly: false,
         rootFolderId: 'root1',
         projectId: 'project1',
         isExpired: false,
@@ -969,12 +976,13 @@ describe('Share API', () => {
       })
     })
 
-    test('Passes allowDownload to service', async () => {
+    test('Passes download and version settings to service', async () => {
       vi.spyOn(shareService, 'createShareLink').mockResolvedValue({
         id: 'share1',
         name: 'test-share',
         isDisabled: false,
         allowDownload: false,
+        latestVersionOnly: true,
         rootFolderId: 'root1',
         projectId: 'project1',
         isExpired: false,
@@ -988,13 +996,13 @@ describe('Share API', () => {
       const res = await app.request('/projects/project1/shares', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'My Share', allowDownload: false }),
+        body: JSON.stringify({ name: 'My Share', allowDownload: false, latestVersionOnly: true }),
       })
 
       expect(res.status).toBe(200)
       expect(shareService.createShareLink).toHaveBeenCalledWith(
         'project1',
-        { name: 'My Share', allowDownload: false },
+        { name: 'My Share', allowDownload: false, latestVersionOnly: true },
         'user1',
       )
     })
@@ -1129,6 +1137,7 @@ describe('Share API', () => {
         name: 'test-share',
         isDisabled: false,
         allowDownload: false,
+        latestVersionOnly: false,
         rootFolderId: 'root1',
         projectId: 'project1',
         isExpired: false,
@@ -1271,6 +1280,7 @@ describe('Share API', () => {
     test('Success for symlink asset in share', async () => {
       vi.mocked(vi.spyOn(shareService, 'verifyPublicAccess'), { partial: true }).mockResolvedValue({
         allowDownload: true,
+        latestVersionOnly: false,
       })
       vi.spyOn(assetService, 'getDownloadUrlWithAsset').mockResolvedValue({
         url: 'https://s3.example.com/download',
@@ -1291,6 +1301,7 @@ describe('Share API', () => {
       expect(assetService.getDownloadUrlWithAsset).toHaveBeenCalledWith(
         'symlink1',
         'files/target1/fly.png',
+        { latestVersionOnly: false },
       )
       expect(record).toHaveBeenCalledWith('share1', {
         kind: 'asset_downloaded',

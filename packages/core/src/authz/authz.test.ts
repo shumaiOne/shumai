@@ -652,7 +652,15 @@ describe('AuthzService', () => {
         })
 
       await expect(read(client, ownTask.id)).resolves.toBeUndefined()
-      await expect(read(client, assignedTask.id)).resolves.toBeUndefined()
+      await expect(read(client, assignedTask.id)).rejects.toThrow('User has only project scope')
+      await expect(
+        authzService.hasPermission({
+          type: ResourceType.KanbanTask,
+          id: assignedTask.id,
+          user: client,
+          permission: Permission.Edit,
+        }),
+      ).rejects.toThrow('User has only project scope')
       await expect(read(client, otherTask.id)).rejects.toThrow('User has only project scope')
       await expect(read(client, teamTask.id)).rejects.toThrow('User has only project scope')
 

@@ -33,6 +33,10 @@ export const getMeResponseSchema = z.object({
   email: z.string().optional(),
   role: z.enum(['owner', 'editor', 'reviewer', 'bot', 'unknown']),
   image: z.string().optional(),
+  scope: z.nativeEnum(TeamMemberScope).optional(),
+  projectRoles: z
+    .array(z.object({ projectId: z.string(), role: z.enum(['owner', 'editor', 'reviewer']) }))
+    .optional(),
   unreadNotificationCount: z.number().optional(),
 })
 export type GetMeResponse = z.infer<typeof getMeResponseSchema>

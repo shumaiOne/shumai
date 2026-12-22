@@ -106,7 +106,17 @@ export class NotificationJobService {
             },
           },
           user: { select: { id: true, name: true, email: true, type: true } },
-          kanbanTask: { select: { id: true, title: true, projectId: true } },
+          kanbanTask: {
+            select: {
+              id: true,
+              title: true,
+              projectId: true,
+              project: { select: { id: true, name: true } },
+              creatorId: true,
+              assigneeId: true,
+              reporterId: true,
+            },
+          },
         },
         orderBy: { id: 'asc' },
       })
@@ -313,6 +323,15 @@ export class NotificationJobService {
               continue
             }
 
+            // Queued notifications can predate a change in task scope or assignment.
+            if (member.scope === 'project' && n.kanbanTask) {
+              const task = n.kanbanTask
+              const readable = task.projectId
+                ? member.projectMembers.some((pm) => pm.projectId === task.projectId)
+                : [task.creatorId, task.reporterId, task.assigneeId].includes(member.userId)
+              if (!readable) continue
+            }
+
             // Project scope check
             if (member.scope === 'project' && n.projectId) {
               if (n.type !== NotificationType.mention && n.userId !== member.userId) {
@@ -366,6 +385,7 @@ export class NotificationJobService {
             const creatorAvatarUrl = await resolveAvatar(n.creatorId, n.creator?.image)
             const assetThumbnailUrl = await resolveThumbnail(n.assetId, n.asset?.media)
 
+            const project = n.kanbanTask ? n.kanbanTask.project : (n.project ?? n.asset?.project)
             const item: BatchedNotificationItem = {
               id: n.id,
               type: n.type || NotificationType.successful_file_uploaded,
@@ -373,8 +393,8 @@ export class NotificationJobService {
               creatorAvatarUrl,
               teamId: n.teamId,
               teamName: n.team?.name || 'Team',
-              projectId: n.projectId || n.asset?.projectId || undefined,
-              projectName: n.project?.name || n.asset?.project?.name || undefined,
+              projectId: project?.id,
+              projectName: project?.name,
               assetId: n.assetId || undefined,
               assetName: n.asset?.name || undefined,
               assetThumbnailUrl,

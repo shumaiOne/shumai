@@ -218,6 +218,7 @@ const route = app
         expireAt: shareLink.expireAt,
         isDisabled: shareLink.isDisabled,
         allowDownload: shareLink.allowDownload,
+        latestVersionOnly: shareLink.latestVersionOnly,
         isExpired: shareLink.isExpired,
         hasPassword: shareLink.hasPassword,
         rootFolderId: shareLink.rootFolderId,
@@ -260,7 +261,12 @@ const route = app
       const req = c.req.valid('query')
 
       try {
-        const shareLink = await shareService.verifyPublicAccess(shareId, folderId, password)
+        const shareLink = await shareService.verifyPublicAccess(
+          shareId,
+          folderId,
+          password,
+          'listChildren',
+        )
 
         let sort: string | undefined
         let order: string | undefined
@@ -279,7 +285,7 @@ const route = app
             sort,
             order,
           },
-          { excludeInternalComments: true },
+          { excludeInternalComments: true, latestVersionOnly: shareLink.latestVersionOnly },
         )
 
         if (shareLink.watermarkConfigId && res.data.length > 0) {
@@ -327,7 +333,7 @@ const route = app
 
       let asset = await assetService.getAsset(
         { assetId: fileId },
-        { excludeInternalComments: true },
+        { excludeInternalComments: true, latestVersionOnly: shareLink.latestVersionOnly },
       )
 
       // Only video/image/3d assets are subject to watermark protection; skip the
@@ -382,7 +388,9 @@ const route = app
           return c.json({ error: 'Invalid key' }, 400)
         }
 
-        const { url, assetId } = await assetService.getDownloadUrlWithAsset(fileId, key)
+        const { url, assetId } = await assetService.getDownloadUrlWithAsset(fileId, key, {
+          latestVersionOnly: shareLink.latestVersionOnly,
+        })
         if (assetId !== fileId) await shareService.verifyPublicAccess(shareId, assetId, password)
         if (purpose === 'download') {
           const userId = await getPublicShareUserId(c, shareId)
@@ -430,7 +438,7 @@ const route = app
       const shareLink = await shareService.verifyPublicAccess(shareId, fileId, password)
       let asset = await assetService.getAsset(
         { assetId: fileId },
-        { excludeInternalComments: true },
+        { excludeInternalComments: true, latestVersionOnly: shareLink.latestVersionOnly },
       )
       const targetAssetId = await assetService.resolveLatestVersionId(fileId)
 

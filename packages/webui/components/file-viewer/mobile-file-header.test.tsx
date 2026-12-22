@@ -243,6 +243,7 @@ describe('MobileFileHeader', () => {
             name: 'Client Review',
             isDisabled: false,
             allowDownload: true,
+            latestVersionOnly: false,
             hasPassword: false,
             rootFolderId: 'rf-1',
             projectId: 'proj-1',

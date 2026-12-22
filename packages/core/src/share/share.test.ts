@@ -61,6 +61,7 @@ describe('ShareService', () => {
 
     expect(shareLink.name).toBe('Public Share')
     expect(shareLink.allowDownload).toBe(true)
+    expect(shareLink.latestVersionOnly).toBe(false)
     expect(shareLink.rootFolderId).toBeDefined()
 
     const asset = await prisma.asset.findUnique({

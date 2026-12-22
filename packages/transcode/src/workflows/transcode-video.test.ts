@@ -22,6 +22,7 @@ import {
   extractPosterActivity,
   type VideoActivityParams,
 } from '../activities/transcode'
+import { triggerShareWatermarkTasksIfNeededActivity } from '../activities/watermark'
 
 vi.mock('@shumai/workflow-core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@shumai/workflow-core')>()
@@ -46,6 +47,10 @@ vi.mock('../activities/transcode', () => ({
   createEmbeddingTaskIfEnabledActivity: vi.fn(),
   createAutofillTaskIfEnabledActivity: vi.fn(),
   extractPosterActivity: vi.fn(),
+}))
+
+vi.mock('../activities/watermark', () => ({
+  triggerShareWatermarkTasksIfNeededActivity: vi.fn(),
 }))
 
 describe('transcodeVideoWorkflow', () => {
@@ -74,6 +79,9 @@ describe('transcodeVideoWorkflow', () => {
       deep: true,
     }),
     extractPosterActivity: vi.mocked(extractPosterActivity, { partial: true, deep: true }),
+    triggerShareWatermarkTasksIfNeededActivity: vi.mocked(
+      triggerShareWatermarkTasksIfNeededActivity,
+    ),
   }
 
   beforeEach(() => {
@@ -262,6 +270,10 @@ describe('transcodeVideoWorkflow', () => {
     expect(mockActivities.updateAssetStatusActivity).toHaveBeenCalledWith({
       assetId: 'asset-1',
       status: AssetStatus.processed,
+    })
+
+    expect(mockActivities.triggerShareWatermarkTasksIfNeededActivity).toHaveBeenCalledWith({
+      assetId: 'asset-1',
     })
 
     expect(mockActivities.createEmbeddingTaskIfEnabledActivity).toHaveBeenCalledWith({

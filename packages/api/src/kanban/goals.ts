@@ -58,7 +58,7 @@ const route = new Hono<{ Variables: { user: User } }>()
         id: teamId,
       })
 
-      const goals = await kanbanService.listGoals(teamId, req)
+      const goals = await kanbanService.listGoals(teamId, req, user.id)
       return c.json({ data: goals })
     },
   )
@@ -73,7 +73,10 @@ const route = new Hono<{ Variables: { user: User } }>()
       id: goalId,
     })
 
-    const goal = await kanbanService.getGoal(goalId)
+    const goal = await kanbanService.getGoal(goalId, {
+      teamId: c.req.param('teamId'),
+      userId: user.id,
+    })
     return c.json(goal)
   })
   .patch(

@@ -33,6 +33,7 @@ test.describe('ShareLinkCreatedDialog layout', () => {
   for (const viewport of [
     { name: 'desktop', width: 1280, height: 800 },
     { name: 'mobile', width: 375, height: 812 },
+    { name: 'small mobile', width: 320, height: 568 },
   ]) {
     test(`does not overflow horizontally on ${viewport.name} across default, edit, and expanded security states`, async ({
       page,
@@ -57,6 +58,10 @@ test.describe('ShareLinkCreatedDialog layout', () => {
       await switches.nth(0).click()
       await switches.nth(1).click()
       await expect(dialog.getByPlaceholder('Enter password')).toBeVisible()
+      await expect(dialog.getByRole('switch', { name: 'Latest version only' })).toBeVisible()
+      const done = dialog.getByRole('button', { name: 'Done' })
+      await done.scrollIntoViewIfNeeded()
+      await expect(done).toBeInViewport()
       await assertNoHorizontalOverflow(dialog, viewport.width)
     })
   }

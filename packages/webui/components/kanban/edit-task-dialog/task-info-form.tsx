@@ -1,8 +1,9 @@
+import { TaskProjectSelect } from '../task-project-select'
+import { useTaskMembers, useTaskAccess } from '../use-task-access'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
 import { m } from '@/ui/paraglide/messages.js'
-import { Button } from '@/ui/components/ui/button'
 import { Input } from '@/ui/components/ui/input'
 import { Textarea } from '@/ui/components/ui/textarea'
 import { Label } from '@/ui/components/ui/label'
@@ -39,8 +40,8 @@ import {
 import { TaskParentSelector } from '../task-parent-selector'
 import { TaskRelatedAssets } from '../task-related-assets'
 import { useMoveKanbanTask } from '../use-move-kanban-task'
-import { TaskTargetFolderDialog } from './task-target-folder-dialog'
-import { Bot, Folder, Target, Loader2 } from 'lucide-react'
+import { DeliveryFolderField } from './task-target-folder-dialog'
+import { Bot, Target, Loader2 } from 'lucide-react'
 import { cn } from '@/ui/lib/utils'
 
 interface TaskInfoFormProps {
@@ -74,8 +75,6 @@ export function TaskInfoForm({
   // Local state for debounced text inputs
   const [title, setTitle] = useState(task.title)
   const [description, setDescription] = useState(task.description || '')
-  const [isFolderPickerOpen, setIsFolderPickerOpen] = useState(false)
-  const [targetFolderName, setTargetFolderName] = useState<string | null>(null)
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingText = useRef<{ title?: string; description?: string }>({})
@@ -87,19 +86,8 @@ export function TaskInfoForm({
   }, [task.id, task.title, task.description])
 
   // Queries for selectors
-  const { data: members = [] } = useQuery({
-    queryKey: ['teams', teamId, 'members', 'human'],
-    queryFn: async () => {
-      const res = await client.api.teams[':teamId'].members.$get({
-        param: { teamId },
-        query: { includeAgents: 'false' },
-      })
-      if (!res.ok) return []
-      const data = await res.json()
-      return Array.isArray(data) ? data : []
-    },
-    enabled: !!teamId,
-  })
+  const members = useTaskMembers(teamId, task.projectId)
+  const access = useTaskAccess(teamId)
 
   const { data: agents = [] } = useQuery({
     queryKey: ['teams', teamId, 'agents'],
@@ -144,6 +132,7 @@ export function TaskInfoForm({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teams', teamId, 'kanban', 'task', task.id] })
       queryClient.invalidateQueries({ queryKey: ['teams', teamId, 'kanban', 'tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['teams', teamId, 'kanban', 'goals'] })
     },
     onError: (err) => {
       toast.error(err.message)
@@ -280,6 +269,33 @@ export function TaskInfoForm({
             <Switch checked={task.isAgentTask} disabled={true} />
           </div>
 
+          <div className="sm:col-span-2 space-y-1.5">
+            <Label className="text-xs font-medium text-muted-foreground">
+              {m.kanban_task_scope()}
+            </Label>
+            <TaskProjectSelect
+              teamId={teamId}
+              value={task.projectId}
+              name={task.projectName}
+              disabled={!canEdit || !access.canEdit(task.projectId) || isUpdating}
+              onChange={(id) => updateTask({ projectId: id })}
+            />
+          </div>
+          <DeliveryFolderField
+            teamId={teamId}
+            projectId={task.projectId}
+            disabled={!canEdit || isUpdating}
+            value={
+              task.targetFolderId && task.targetFolderProjectId && task.targetFolderName
+                ? {
+                    id: task.targetFolderId,
+                    projectId: task.targetFolderProjectId,
+                    name: task.targetFolderName,
+                  }
+                : null
+            }
+            onChange={(folder) => updateTask({ targetFolderId: folder?.id ?? null })}
+          />
           {/* Row 2: Status Selector */}
           <div className="sm:col-span-2 space-y-1.5" data-testid="task-status-field">
             <Label className="text-xs font-medium text-muted-foreground">{m.task_status()}</Label>
@@ -438,31 +454,6 @@ export function TaskInfoForm({
             </Select>
           </div>
 
-          {/* Row 5: Target Folder Selector (only for agent task) */}
-          {isAgentic && (
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">
-                {m.target_folder()}
-              </Label>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsFolderPickerOpen(true)}
-                  disabled={!canEdit}
-                  className="w-full justify-start h-8 text-xs bg-background truncate font-normal"
-                >
-                  <Folder className="w-3.5 h-3.5 mr-2 text-primary shrink-0" />
-                  <span className="truncate">
-                    {targetFolderName ||
-                      (task.targetFolderId ? 'Selected Folder' : m.select_target_folder())}
-                  </span>
-                </Button>
-              </div>
-            </div>
-          )}
-
           {/* Row 6: Start Date and Due Date */}
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-muted-foreground">{m.start_date()}</Label>
@@ -514,21 +505,6 @@ export function TaskInfoForm({
           </div>
         </div>
       </div>
-
-      {/* Target Folder Dialog */}
-      {isFolderPickerOpen && (
-        <TaskTargetFolderDialog
-          teamId={teamId}
-          currentProjectId={task.projectId}
-          currentTargetFolderId={task.targetFolderId}
-          isOpen={isFolderPickerOpen}
-          onClose={() => setIsFolderPickerOpen(false)}
-          onSelect={(projId, foldId, foldName) => {
-            setTargetFolderName(foldName || 'Selected Folder')
-            updateTask({ projectId: projId, targetFolderId: foldId })
-          }}
-        />
-      )}
     </ScrollArea>
   )
 }

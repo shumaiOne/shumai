@@ -59,6 +59,7 @@ import {
   getJpegKeyForWebp,
   isWebpKey,
 } from '@shumai/core/src/s3/preview-converter'
+import { hiddenVersionEntries } from './version-visibility'
 import { dedupeSymlinksToTarget } from './symlink'
 import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { generateKeyBetween } from 'jittered-fractional-indexing'
@@ -286,7 +287,7 @@ export class AssetService {
       if (!newParent.project) throw new Error('New parent folder is not associated with a project')
 
       if (newParent.type === AssetType.file) {
-        return this.reparentFileToFile(tx, newParent, req.assetIds, req.creatorId)
+        return await this.reparentFileToFile(tx, newParent, req.assetIds, req.creatorId)
       }
 
       if (newParent.type === AssetType.version_stack) {
@@ -409,18 +410,23 @@ export class AssetService {
       if (oldParent) {
         await this.dissolveStackIfEmpty(tx, oldParent)
       }
+
+      return newParent.type === AssetType.version_stack ? newParent.id : undefined
     }
 
     if (tx) {
       await runInTx(tx)
     } else {
-      await this.prismaClient.$transaction(runInTx)
+      const syncStackId = await this.prismaClient.$transaction(runInTx)
+      await watermarkService.syncWatermarksForAssetsBestEffort(
+        syncStackId ? [syncStackId] : req.assetIds,
+      )
     }
   }
 
   /** Copies assets into a folder. Returns the IDs of the copies, in the order of `assetIds`. */
   async copyAssets(req: CopyAssetsRequest): Promise<string[]> {
-    return this.prismaClient.$transaction(async (tx) => {
+    const copiedIds = await this.prismaClient.$transaction(async (tx) => {
       const newParent = await tx.asset.findUnique({
         where: { id: req.newParentId },
         include: { project: { include: { team: true } } },
@@ -498,6 +504,10 @@ export class AssetService {
       await this.updateAncestorsSize(tx, newParent.id, totalSize)
       return copiedIds
     })
+
+    await watermarkService.syncWatermarksForAssetsBestEffort(copiedIds)
+
+    return copiedIds
   }
 
   private async copyAssetRecursive(
@@ -750,11 +760,13 @@ export class AssetService {
     if (oldParent) {
       await this.dissolveStackIfEmpty(tx, oldParent)
     }
+
+    return stack.id
   }
 
   async listChildren(
     req: ListChildrenRequest,
-    options?: { excludeInternalComments?: boolean },
+    options?: { excludeInternalComments?: boolean; latestVersionOnly?: boolean },
   ): Promise<PaginatedData<AssetInfo[]>> {
     let typesToQuery: AssetType[]
     if (req.assetType === 'file') {
@@ -792,8 +804,15 @@ export class AssetService {
         parentId = asset.targetId
       }
 
+      // A share can also contain a link directly to a former latest file.
+      // Exclude those links before counting and paginating.
+      const hidden = options?.latestVersionOnly
+        ? await this.prismaClient.$queryRaw<{ id: string }[]>(hiddenVersionEntries({ parentId }))
+        : []
+
       where = {
         parentId,
+        ...(hidden.length > 0 && { id: { notIn: hidden.map(({ id }) => id) } }),
         isDeleted: false,
         OR: [
           { type: { in: typesToQuery } },
@@ -844,6 +863,7 @@ export class AssetService {
     const infos = await this.toAssetInfos(assets, undefined, {
       includeDeletedChildren: req.showDeleted,
       excludeInternalComments: options?.excludeInternalComments,
+      latestVersionOnly: options?.latestVersionOnly,
     })
 
     return { data: infos, pageInfo }
@@ -1122,7 +1142,7 @@ export class AssetService {
 
   async getAsset(
     req: GetAssetRequest,
-    options?: { excludeInternalComments?: boolean },
+    options?: { excludeInternalComments?: boolean; latestVersionOnly?: boolean },
   ): Promise<AssetInfo> {
     const a = await this.prismaClient.asset.findUnique({
       where: { id: req.assetId },
@@ -1148,6 +1168,7 @@ export class AssetService {
 
     const infos = await this.toAssetInfos([a], undefined, {
       excludeInternalComments: options?.excludeInternalComments,
+      latestVersionOnly: options?.latestVersionOnly,
     })
     const info = infos[0]
     info.ancestorFolders = afs
@@ -1953,6 +1974,8 @@ export class AssetService {
         await this.updateAncestorsSize(tx, a.parentId, Number(a.sizeByte))
       })
     }
+
+    await watermarkService.syncWatermarksForAssetsBestEffort(ids)
   }
 
   private async lockCommentAttachments(
@@ -2710,7 +2733,11 @@ export class AssetService {
   async toAssetInfos(
     assets: AssetWithIncludes[],
     previewFormat?: PreviewFormat,
-    options?: { includeDeletedChildren?: boolean; excludeInternalComments?: boolean },
+    options?: {
+      includeDeletedChildren?: boolean
+      excludeInternalComments?: boolean
+      latestVersionOnly?: boolean
+    },
   ): Promise<AssetInfo[]> {
     const includeDeletedChildren = options?.includeDeletedChildren ?? false
     const excludeInternalComments = options?.excludeInternalComments ?? false
@@ -2748,6 +2775,10 @@ export class AssetService {
           parentId: { in: Array.from(stackIds) },
           ...(includeDeletedChildren ? {} : { isDeleted: false }),
         },
+        ...(options?.latestVersionOnly && {
+          orderBy: [{ sortIndex: 'asc' as const }, { id: 'asc' as const }],
+          distinct: [Prisma.AssetScalarFieldEnum.parentId],
+        }),
         include: {
           creator: true,
           agent: { include: { user: true } },
@@ -2830,8 +2861,8 @@ export class AssetService {
       ) {
         const stackId = a.type === AssetType.symlink ? a.targetId! : a.id
         const versions = versionsMap.get(stackId) || []
-        if (versions.length > 0) {
-          latestVersion = versions[0]
+        if (versions.length > 0) latestVersion = versions[0]
+        if (versions.length > 0 && !options?.latestVersionOnly) {
           versionStack = {
             id: stackId,
             versions: await Promise.all(
@@ -3371,7 +3402,11 @@ export class AssetService {
     return (await this.getDownloadUrlWithAsset(assetId, key)).url
   }
 
-  async getDownloadUrlWithAsset(assetId: string, key: string) {
+  async getDownloadUrlWithAsset(
+    assetId: string,
+    key: string,
+    options?: { latestVersionOnly?: boolean },
+  ) {
     const targetAssetId = await this.resolveLatestVersionId(assetId)
     const asset = await this.prismaClient.asset.findUnique({
       where: { id: targetAssetId },
@@ -3398,6 +3433,11 @@ export class AssetService {
     let targetName = asset.name
     let targetStatus = asset.status
     let targetIsArchived = asset.storageKey.isArchived
+
+    // A stack ID must not be usable to sign keys from an older version.
+    if (options?.latestVersionOnly && !key.startsWith(assetDir)) {
+      throw new HTTPException(404, { message: 'Asset is not shared' })
+    }
 
     if (!key.startsWith(assetDir) && asset.parentId) {
       // A proxy can be nested below files/<storage ID>/ while the original is at the root.

@@ -4,11 +4,13 @@ import '@shumai/db/src/prisma-json-types'
 import { setupTestDbHooks } from '@shumai/db/test'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { transcodeService } from '@shumai/core/src/transcode/transcode'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import {
   initWatermarkFileActivity,
   waitForWatermarkFileActivity,
   transcodeWatermarkMediaActivity,
   completeWatermarkFileActivity,
+  triggerShareWatermarkTasksIfNeededActivity,
 } from './watermark'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -882,6 +884,20 @@ describe('Watermark Activities', () => {
         'files/arch/raw-1080p.mp4',
         expect.any(String),
       )
+    })
+  })
+
+  describe('triggerShareWatermarkTasksIfNeededActivity', () => {
+    it('delegates to watermarkService.syncWatermarksForAssetsBestEffort with the asset ID', async () => {
+      const spy = vi
+        .spyOn(watermarkService, 'syncWatermarksForAssetsBestEffort')
+        .mockResolvedValueOnce(2)
+
+      const count = await triggerShareWatermarkTasksIfNeededActivity({ assetId: 'asset-wm-1' })
+
+      expect(count).toBe(2)
+      expect(spy).toHaveBeenCalledWith(['asset-wm-1'])
+      spy.mockRestore()
     })
   })
 })

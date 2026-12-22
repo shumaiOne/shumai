@@ -7,6 +7,7 @@ import {
   RemoveStackVersionParams,
 } from '@shumai/dtos'
 import { dedupeSymlinksToTarget } from '../asset/symlink'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 
 function generateSortIndex(previous?: string | null): string {
   if (!previous) return generateKeyBetween(null, null)
@@ -23,7 +24,7 @@ export class VersionStackService {
       throw new Error('no file ids provided')
     }
 
-    return await this.prismaClient.$transaction(async (tx) => {
+    const stack = await this.prismaClient.$transaction(async (tx) => {
       const files = await tx.asset.findMany({
         where: { id: { in: fileIds } },
         include: { parent: true },
@@ -105,6 +106,10 @@ export class VersionStackService {
 
       return stack
     })
+
+    await watermarkService.syncWatermarksForAssetsBestEffort([stack.id])
+
+    return stack
   }
 
   async changeStackFileVersion(params: ChangeStackFileVersionParams): Promise<void> {
