@@ -132,6 +132,43 @@ export function handleCardClick({
   onSelect(item, event)
 }
 
+/**
+ * Whether the primary pointer is a finger (phones, tablets). Mouse and pen keep click-to-select.
+ */
+export function isCoarsePointer(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  )
+}
+
+export type TapAction = 'open' | 'toggle' | 'select'
+
+export interface ResolveTapActionOptions {
+  event: Pick<React.MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey'>
+  meta?: { isCheckbox?: boolean }
+  selectedCount: number
+  isTouch: boolean
+}
+
+/**
+ * On touch screens there is no double-click, so a tap on a card opens it, like other mobile file
+ * apps. The tick circle still selects, and once something is ticked a tap adds or removes the card
+ * from the selection instead of opening it. Without touch the click-to-select behaviour stays.
+ */
+export function resolveTapAction({
+  event,
+  meta,
+  selectedCount,
+  isTouch,
+}: ResolveTapActionOptions): TapAction {
+  if (!isTouch || meta?.isCheckbox || event.metaKey || event.ctrlKey || event.shiftKey) {
+    return 'select'
+  }
+  return selectedCount > 0 ? 'toggle' : 'open'
+}
+
 export function getSelectedRangeIds(
   lastSelectedItem: AssetInfo,
   currentItem: AssetInfo,
