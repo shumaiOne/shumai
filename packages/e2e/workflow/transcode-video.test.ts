@@ -361,17 +361,30 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
           await s3Service.downloadToFile(bucket, proxy.key!, output)
           const stream = await probeVideoStream(output)
           const main10 = proxy.codec === 'hevc'
+          const expectedPrimaries = main10 && hdr ? 'bt2020' : 'bt709'
+          const expectedTransfer =
+            main10 && hdr ? (source === 'hlg' ? 'arib-std-b67' : 'smpte2084') : 'bt709'
+          const expectedSpace = main10 && hdr ? 'bt2020nc' : 'bt709'
           /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
           expect(stream).toMatchObject({
             codec_name: proxy.codec,
             codec_tag_string: main10 ? 'hvc1' : 'avc1',
             pix_fmt: main10 ? 'yuv420p10le' : 'yuv420p',
-            color_primaries: main10 && hdr ? 'bt2020' : 'bt709',
-            color_transfer:
-              main10 && hdr ? (source === 'hlg' ? 'arib-std-b67' : 'smpte2084') : 'bt709',
-            color_space: main10 && hdr ? 'bt2020nc' : 'bt709',
+            color_primaries: expectedPrimaries,
+            color_transfer: expectedTransfer,
+            color_space: expectedSpace,
           })
           /* eslint-enable @typescript-eslint/naming-convention */
+          expect(proxy.size).toBe(fs.statSync(output).size)
+          expect(proxy.bitrate).toBeGreaterThan(0)
+          expect(proxy.codecString).toMatch(main10 ? /^hvc1\./ : /^avc1\./)
+          expect(proxy.bitDepth).toBe(main10 ? 10 : 8)
+          expect(proxy.colorPrimaries).toBe(expectedPrimaries)
+          expect(proxy.colorTransfer).toBe(expectedTransfer)
+          expect(proxy.colorSpace).toBe(expectedSpace)
+          if (typeof stream.color_range === 'string' && stream.color_range !== 'unknown') {
+            expect(proxy.colorRange).toBe(stream.color_range.toLowerCase())
+          }
           if (!main10 && hdr) expect(stream.color_range).toBe('tv')
           if (main10 && source === 'pq') {
             const sideData = Array.isArray(stream.side_data_list)
@@ -411,6 +424,15 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
               ? (hlsStream.side_data_list as Record<string, unknown>[])
               : []
             expect(readHdr10Metadata(hlsSideData)).toEqual(expectedPqHdr10)
+            expect(media.hls?.resolutions[0]).toMatchObject({
+              resolution: '480p',
+              codec: 'hevc',
+              bitDepth: 10,
+              colorPrimaries: 'bt2020',
+              colorTransfer: 'smpte2084',
+              colorSpace: 'bt2020nc',
+            })
+            expect(media.hls?.resolutions[0]?.size).toBeGreaterThan(0)
           }
           if (source === 'pq' && mode === 'h264_hevc') {
             const playlist = await assetService.getHlsMasterPlaylist({
@@ -750,6 +772,9 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     const rendition = mediaInfo.hls.resolutions[0]
     expect(rendition.peakBitrate).toBeGreaterThan(0)
     expect(rendition.bitrate).toBeGreaterThan(0)
+    expect(rendition.size).toBeGreaterThan(0)
+    expect(rendition.bitDepth).toBe(8)
+    expect(rendition.codecString).toMatch(/^avc1\./)
     expect(masterPlaylist).toContain(
       `BANDWIDTH=${rendition.peakBitrate},AVERAGE-BANDWIDTH=${rendition.bitrate},`,
     )

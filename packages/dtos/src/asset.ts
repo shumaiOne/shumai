@@ -67,6 +67,12 @@ export const ancestorFolderSchema = z.object({
 })
 export type AncestorFolder = z.infer<typeof ancestorFolderSchema>
 
+export const hdr10MetadataSchema = z.object({
+  masterDisplay: z.string().optional(),
+  maxCll: z.string().optional(),
+})
+export type Hdr10Metadata = z.infer<typeof hdr10MetadataSchema>
+
 export const mediaMetadataSchema = z.object({
   duration: z.number().optional(),
   originalWidth: z.number().optional(),
@@ -75,6 +81,23 @@ export const mediaMetadataSchema = z.object({
   frameRate: z.number().optional(),
   totalFrames: z.number().optional(),
   startTimecode: z.string().optional(),
+  bitRate: z.number().optional(),
+  videoBitRate: z.number().optional(),
+  videoBitDepth: z.number().optional(),
+  hasAudio: z.boolean().optional(),
+  videoCodec: z.string().optional(),
+  audioCodec: z.string().optional(),
+  audioChannels: z.number().optional(),
+  audioSampleRate: z.number().optional(),
+  audioBitDepth: z.number().optional(),
+  colorTransfer: z.string().optional(),
+  colorPrimaries: z.string().optional(),
+  colorSpace: z.string().optional(),
+  colorRange: z.string().optional(),
+  isHdr: z.boolean().optional(),
+  hdrType: z.enum(['pq', 'hlg', 'dovi_p5', 'dovi_p8', 'sdr']).optional(),
+  hdr10Metadata: hdr10MetadataSchema.optional(),
+  dvProfile: z.number().optional(),
 })
 export type MediaMetadata = z.infer<typeof mediaMetadataSchema>
 
@@ -95,8 +118,15 @@ const videoProxyRenditionSchema = z.object({
   codecString: z.string().optional(),
   videoRange: z.enum(['sdr', 'pq', 'hlg']).optional(),
   bitrate: z.number().optional(),
+  peakBitrate: z.number().optional(),
   masteringDisplay: z.boolean().optional(),
   codec: z.enum(['h264', 'hevc']).optional(),
+  size: z.number().optional(),
+  bitDepth: z.number().optional(),
+  colorPrimaries: z.string().optional(),
+  colorTransfer: z.string().optional(),
+  colorSpace: z.string().optional(),
+  colorRange: z.string().optional(),
 })
 
 const hlsPlaylistSchema = z.object({
@@ -446,6 +476,12 @@ export interface VideoTranscode {
   codecString?: string
   videoRange?: VideoProxyRange
   bitrate?: number
+  peakBitrate?: number
+  bitDepth?: number
+  colorPrimaries?: string
+  colorTransfer?: string
+  colorSpace?: string
+  colorRange?: string
   masteringDisplay?: boolean
 }
 

@@ -472,7 +472,7 @@ describe('MediaProbe', () => {
     expect((await probe.getVideoInfo('test.mp4')).videoBitRate).toBe(expected)
   })
 
-  it('reads the codec and bitrate from an MP4 video stream', async () => {
+  it('reads the codec, bitrate, bit depth, and color tags from an MP4 video stream', async () => {
     respond(
       JSON.stringify({
         streams: [
@@ -482,6 +482,11 @@ describe('MediaProbe', () => {
             width: 1280,
             height: 720,
             bit_rate: '4500000',
+            pix_fmt: 'yuv420p',
+            color_primaries: 'bt709',
+            color_transfer: 'bt709',
+            color_space: 'bt709',
+            color_range: 'tv',
           },
         ],
       }),
@@ -491,7 +496,68 @@ describe('MediaProbe', () => {
       height: 720,
       codecString: 'avc1.640028',
       bitrate: 4500000,
+      bitDepth: 8,
+      colorPrimaries: 'bt709',
+      colorTransfer: 'bt709',
+      colorSpace: 'bt709',
+      colorRange: 'tv',
     })
+  })
+
+  it('falls back to container bitrate and omits unknown color tags in inspectMp4Proxy', async () => {
+    respond(
+      JSON.stringify({
+        format: { bit_rate: '6200000' },
+        streams: [
+          {
+            codec_tag_string: 'avc1',
+            extradata: '00000000: 0164 0028  .d.(',
+            width: 1920,
+            height: 1080,
+            bits_per_raw_sample: '10',
+            color_primaries: 'bt2020',
+            color_transfer: 'smpte2084',
+            color_space: 'unknown',
+            color_range: 'unknown',
+          },
+        ],
+      }),
+    )
+    expect(await probe.inspectMp4Proxy('hdr.mp4')).toEqual({
+      width: 1920,
+      height: 1080,
+      codecString: 'avc1.640028',
+      bitrate: 6200000,
+      bitDepth: 10,
+      colorPrimaries: 'bt2020',
+      colorTransfer: 'smpte2084',
+    })
+  })
+
+  it.each([
+    { raw: 'tv', expected: 'tv' },
+    { raw: 'PC', expected: 'pc' },
+    { raw: 'unknown', expected: undefined },
+    { raw: undefined, expected: undefined },
+  ])('getVideoInfo normalizes color_range=$raw to $expected', async ({ raw, expected }) => {
+    respond(
+      JSON.stringify({
+        format: { duration: '10', bit_rate: '2000000' },
+        streams: [
+          {
+            codec_type: 'video',
+            width: 1920,
+            height: 1080,
+            color_primaries: 'bt709',
+            color_transfer: 'bt709',
+            color_space: 'bt709',
+            ...(raw !== undefined ? { color_range: raw } : {}),
+          },
+        ],
+      }),
+    )
+    const info = await probe.getVideoInfo('range.mp4')
+    expect(info.colorRange).toBe(expected)
   })
   /* eslint-enable @typescript-eslint/naming-convention */
   it('rejects missing MP4 configuration and missing audio', async () => {

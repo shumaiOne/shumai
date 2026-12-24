@@ -344,4 +344,69 @@ describe('FileViewerRightSidebar - Comments Export', () => {
       expect(toast.error).toHaveBeenCalledWith('Failed to export comments')
     })
   })
+
+  it('shows the video info card in the Fields tab for authenticated video files only', () => {
+    const videoFile: AssetInfo = {
+      ...mockFile,
+      sizeByte: 42_000_000,
+      media: {
+        metadata: {
+          originalWidth: 1920,
+          originalHeight: 1080,
+          duration: 120,
+          bitRate: 8_000_000,
+          frameRate: 24,
+          videoCodec: 'h264',
+        },
+      },
+    } as AssetInfo
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <FileViewerRightSidebar
+          teamId="team-1"
+          projectId="proj-1"
+          file={videoFile}
+          onSaveField={vi.fn()}
+          members={[{ id: 'user-1', name: 'User One', role: 'owner' }]}
+          isPublic={false}
+        />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Fields' }), { button: 0 })
+    fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
+    expect(screen.getByRole('button', { name: /video info/i })).toBeDefined()
+
+    // Public share link must not show the video info card
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FileViewerRightSidebar
+          teamId="team-1"
+          projectId="proj-1"
+          file={videoFile}
+          onSaveField={vi.fn()}
+          members={[]}
+          isPublic={true}
+          shareId="share-123"
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: /video info/i })).toBeNull()
+
+    // Non-video asset must not show the video info card
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <FileViewerRightSidebar
+          teamId="team-1"
+          projectId="proj-1"
+          file={{ ...videoFile, proxyType: 'image' }}
+          onSaveField={vi.fn()}
+          members={[{ id: 'user-1', name: 'User One', role: 'owner' }]}
+          isPublic={false}
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: /video info/i })).toBeNull()
+  })
 })

@@ -1,4 +1,5 @@
 import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
+import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import { client } from '@/ui/api/client'
 import { MessageCard } from '@/ui/components/chat/message-card'
@@ -452,30 +453,31 @@ export function MobileFileBottomSheet({
           )}
         >
           <ScrollArea className="flex-1 px-3 py-2 min-h-0 [&>div>div]:block!">
-            {sortedFields && sortedFields.length > 0 ? (
-              <div className="space-y-4 pb-6">
-                {sortedFields.map((field) => (
-                  <div key={field.id} className="space-y-1.5">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                      {field.config?.name}
-                    </label>
-                    <div className="min-h-[32px]">
-                      <FieldRenderer
-                        fieldId={field.id}
-                        config={field.config}
-                        value={itemFieldValueMap[field.id!]?.value}
-                        onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
-                        readOnly={readOnly || field.readOnly || !canEdit}
-                      />
+            <div className="space-y-4 pb-6">
+              {!isPublic && file?.proxyType === 'video' && <VideoInfoCard file={file} />}
+              {sortedFields && sortedFields.length > 0
+                ? sortedFields.map((field) => (
+                    <div key={field.id} className="space-y-1.5">
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {field.config?.name}
+                      </label>
+                      <div className="min-h-[32px]">
+                        <FieldRenderer
+                          fieldId={field.id}
+                          config={field.config}
+                          value={itemFieldValueMap[field.id!]?.value}
+                          onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
+                          readOnly={readOnly || field.readOnly || !canEdit}
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                No custom fields defined
-              </div>
-            )}
+                  ))
+                : !(!isPublic && file?.proxyType === 'video') && (
+                    <div className="py-8 text-center text-xs text-muted-foreground">
+                      No custom fields defined
+                    </div>
+                  )}
+            </div>
           </ScrollArea>
         </TabsContent>
       </Tabs>

@@ -43,6 +43,7 @@ export interface MediaMetadata {
   colorTransfer?: string
   colorPrimaries?: string
   colorSpace?: string
+  colorRange?: string
   isHdr?: boolean
   hdrType?: HdrType
   dvProfile?: number
@@ -50,6 +51,18 @@ export interface MediaMetadata {
   rotation?: number
   videoStreamIndex?: number
   audioStreamIndex?: number
+}
+
+export interface Mp4ProxyInfo {
+  width: number
+  height: number
+  codecString: string
+  bitrate?: number
+  bitDepth?: number
+  colorPrimaries?: string
+  colorTransfer?: string
+  colorSpace?: string
+  colorRange?: string
 }
 
 export interface EncoderTuning {

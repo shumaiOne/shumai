@@ -1,4 +1,5 @@
 import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
+import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import type { AssetInfo, CommentExportFormat, CommentInfo, FieldValueInfo } from '@shumai/dtos'
 import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
@@ -485,9 +486,11 @@ export function FileViewerRightSidebar({
         </TabsContent>
         <TabsContent value="fields" className="flex-1 flex flex-col overflow-hidden min-h-0 mt-4">
           <ScrollArea className="flex-1 px-4 min-h-0 [&>div>div]:block!">
-            {sortedFields && sortedFields.length > 0 && (
-              <div className="space-y-4 pb-4">
-                {sortedFields.map((field) => (
+            <div className="space-y-4 pb-4">
+              {!isPublic && file.proxyType === 'video' && <VideoInfoCard file={file} />}
+              {sortedFields &&
+                sortedFields.length > 0 &&
+                sortedFields.map((field) => (
                   <div key={field.id} className="space-y-1">
                     <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                       {field.config?.name}
@@ -503,8 +506,7 @@ export function FileViewerRightSidebar({
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
+            </div>
           </ScrollArea>
         </TabsContent>
       </Tabs>

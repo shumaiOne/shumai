@@ -1,4 +1,4 @@
-import type { MediaLogger, Hdr10Metadata, MediaMetadata, HdrType } from './types'
+import type { MediaLogger, Hdr10Metadata, MediaMetadata, HdrType, Mp4ProxyInfo } from './types'
 import { runFfprobe } from './process'
 import { dataFormatNames } from './dataFormatNames'
 import { getVideoBitDepth, readHdr10Metadata, readMp4VideoCodec } from './metadata'
@@ -22,6 +22,7 @@ export interface FfprobeStreamLike {
   color_transfer?: string
   color_primaries?: string
   color_space?: string
+  color_range?: string
   disposition?: Record<string, number | undefined>
   tags?: Record<string, string | undefined>
   side_data_list?: Array<Record<string, unknown>>
@@ -75,6 +76,13 @@ export class MediaProbe {
       }
     }
     return stream.codec_name
+  }
+
+  private normalizeColorTag(value: unknown): string | undefined {
+    if (typeof value !== 'string') return undefined
+    const normalized = value.trim().toLowerCase()
+    if (!normalized || normalized === 'unknown') return undefined
+    return normalized
   }
 
   private safeParseInt(value: unknown): number | undefined {
@@ -180,6 +188,7 @@ export class MediaProbe {
       typeof videoStream.color_space === 'string'
         ? videoStream.color_space.toLowerCase()
         : undefined
+    const colorRange = this.normalizeColorTag(videoStream.color_range)
 
     let dvProfile: number | undefined
     let dvCompatibilityId: number | undefined
@@ -305,6 +314,7 @@ export class MediaProbe {
       colorTransfer,
       colorPrimaries,
       colorSpace,
+      ...(colorRange !== undefined && { colorRange }),
       isHdr,
       hdrType,
       dvProfile,
@@ -343,25 +353,25 @@ export class MediaProbe {
     }
   }
 
-  async inspectMp4Proxy(inputFile: string): Promise<{
-    width: number
-    height: number
-    codecString: string
-    bitrate?: number
-  }> {
+  async inspectMp4Proxy(inputFile: string): Promise<Mp4ProxyInfo> {
     const { stdout } = await runFfprobe([
       '-v',
       'error',
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=codec_tag_string,extradata,width,height,bit_rate',
+      'stream=codec_tag_string,extradata,width,height,bit_rate,bits_per_raw_sample,pix_fmt,color_primaries,color_transfer,color_space,color_range:format=bit_rate',
       '-show_data',
       '-of',
       'json',
       inputFile,
     ])
-    const info = JSON.parse(stdout) as { streams?: FfprobeStreamLike[] }
+    const info = JSON.parse(stdout) as {
+      streams?: FfprobeStreamLike[]
+      /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON keys */
+      format?: { bit_rate?: string }
+      /* eslint-enable @typescript-eslint/naming-convention */
+    }
     const video = info.streams?.[0]
     if (
       !video?.width ||
@@ -371,11 +381,23 @@ export class MediaProbe {
     ) {
       throw new Error('Missing MP4 video codec configuration')
     }
+    const bitrate = this.safeParseInt(video.bit_rate) ?? this.safeParseInt(info.format?.bit_rate)
+    const bitDepth = getVideoBitDepth(video.bits_per_raw_sample, video.pix_fmt)
+    const colorPrimaries = this.normalizeColorTag(video.color_primaries)
+    const colorTransfer = this.normalizeColorTag(video.color_transfer)
+    const colorSpace = this.normalizeColorTag(video.color_space)
+    const colorRange = this.normalizeColorTag(video.color_range)
+
     return {
       width: video.width,
       height: video.height,
       codecString: readMp4VideoCodec(video.codec_tag_string, video.extradata),
-      bitrate: this.safeParseInt(video.bit_rate),
+      ...(bitrate !== undefined && { bitrate }),
+      ...(bitDepth !== undefined && { bitDepth }),
+      ...(colorPrimaries !== undefined && { colorPrimaries }),
+      ...(colorTransfer !== undefined && { colorTransfer }),
+      ...(colorSpace !== undefined && { colorSpace }),
+      ...(colorRange !== undefined && { colorRange }),
     }
   }
 

@@ -43,6 +43,7 @@ import {
   renderPdfPagesActivity,
   takeScreenshotsActivity,
   transcodeVideoActivity,
+  transcodeHlsActivity,
   transcodeAudioActivity,
   updateAssetMediaActivity,
   downloadMediaToTmpActivity,
@@ -87,6 +88,18 @@ vi.mock('@shumai/core/src/transcode/transcode', async (importOriginal) => {
         mimeType: 'application/pdf',
       }),
       transcodeVideo: vi.fn(),
+      transcodeHlsRendition: vi.fn(),
+      inspectMp4Proxy: vi.fn().mockResolvedValue({
+        width: 1280,
+        height: 720,
+        codecString: 'avc1.64001f',
+        bitrate: 2_400_000,
+        bitDepth: 8,
+        colorPrimaries: 'bt709',
+        colorTransfer: 'bt709',
+        colorSpace: 'bt709',
+        colorRange: 'tv',
+      }),
       transcodeAudio: vi.fn(),
       transcodeImage: vi.fn(),
       generateSprite: vi.fn(),
@@ -214,6 +227,10 @@ describe('Transcode Activities', () => {
       audioChannels: 2,
       audioSampleRate: 48000,
       audioBitDepth: 16,
+      colorPrimaries: 'bt709',
+      colorTransfer: 'bt709',
+      colorSpace: 'bt709',
+      colorRange: 'tv',
       rotation: -90,
       mimeType: 'video/mp4',
     })
@@ -235,6 +252,7 @@ describe('Transcode Activities', () => {
     expect(result.metadata?.audioChannels).toBe(2)
     expect(result.metadata?.audioSampleRate).toBe(48000)
     expect(result.metadata?.audioBitDepth).toBe(16)
+    expect(result.metadata?.colorRange).toBe('tv')
     expect(metadataService.updateAssetMetadata).toHaveBeenCalledWith(
       asset.id,
       expect.arrayContaining([
@@ -853,11 +871,139 @@ describe('Transcode Activities', () => {
         originalFps: 30,
       })
       expect(s3Service.headObject).toHaveBeenCalledWith(expect.any(String), key)
-      expect(result).toEqual({ ...videoSpec, key })
+      expect(transcodeService.inspectMp4Proxy).toHaveBeenCalled()
+      expect(result).toEqual({
+        ...videoSpec,
+        key,
+        size: 2048,
+        codecString: 'avc1.64001f',
+        bitrate: 2_400_000,
+        bitDepth: 8,
+        colorPrimaries: 'bt709',
+        colorTransfer: 'bt709',
+        colorSpace: 'bt709',
+        colorRange: 'tv',
+      })
       expect(transcodeService.transcodeVideo).not.toHaveBeenCalled()
       expect(s3Service.putObject).not.toHaveBeenCalled()
     },
   )
+
+  it('inspects freshly encoded H.264 proxies and saves size and color tags while skipping 180p preview inspection', async () => {
+    vi.mocked(s3Service.headObject).mockRejectedValue(new Error('Not found'))
+    vi.mocked(fs.statSync).mockReturnValue({ size: 123_456 } as fs.Stats)
+    vi.mocked(transcodeService.inspectMp4Proxy).mockClear()
+    vi.mocked(transcodeService.inspectMp4Proxy).mockResolvedValueOnce({
+      width: 1920,
+      height: 1080,
+      codecString: 'avc1.640028',
+      bitrate: 5_100_000,
+      bitDepth: 8,
+      colorPrimaries: 'bt709',
+      colorTransfer: 'bt709',
+      colorSpace: 'bt709',
+      colorRange: 'tv',
+    })
+
+    const fullProxy = await transcodeVideoActivity({
+      assetKey: 'files/clip.mp4',
+      filePath: '/tmp/clip.mp4',
+      videoSpec: { resolution: '1080p', width: 1920, height: 1080, codec: 'h264' },
+      duration: 10,
+      originalFps: 30,
+    })
+
+    expect(transcodeService.inspectMp4Proxy).toHaveBeenCalledTimes(1)
+    expect(fullProxy).toMatchObject({
+      key: 'files/clip-1080p.mp4',
+      size: 123_456,
+      codecString: 'avc1.640028',
+      bitrate: 5_100_000,
+      bitDepth: 8,
+      colorPrimaries: 'bt709',
+      colorTransfer: 'bt709',
+      colorSpace: 'bt709',
+      colorRange: 'tv',
+    })
+
+    vi.mocked(transcodeService.inspectMp4Proxy).mockClear()
+    const previewProxy = await transcodeVideoActivity({
+      assetKey: 'files/clip.mp4',
+      filePath: '/tmp/clip.mp4',
+      videoSpec: { resolution: '180p', width: 320, height: 180, codec: 'h264' },
+      duration: 10,
+      originalFps: 30,
+    })
+
+    expect(transcodeService.inspectMp4Proxy).not.toHaveBeenCalled()
+    expect(previewProxy.size).toBe(123_456)
+  })
+
+  it('transcodeHlsActivity sums uploaded rendition file sizes and persists inspected color metadata', async () => {
+    const playlist =
+      '#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:5.000000,\nsegment_000.m4s\n#EXT-X-ENDLIST\n'
+    const fileSizes: Record<string, number> = {
+      'index.m3u8': 120,
+      'init.mp4': 800,
+      'segment_000.m4s': 500_000,
+    }
+    vi.mocked(fs.readFileSync).mockImplementation(((p: fs.PathOrFileDescriptor) => {
+      if (String(p).endsWith('index.m3u8')) return playlist
+      return Buffer.from('fake data')
+    }) as typeof fs.readFileSync)
+    vi.spyOn(fs, 'readdirSync').mockReturnValueOnce(Object.keys(fileSizes) as never)
+    vi.mocked(fs.statSync).mockImplementation(((p: fs.PathLike) => {
+      const name = String(p).split('/').pop() ?? ''
+      return { size: fileSizes[name] ?? 9 } as fs.Stats
+    }) as typeof fs.statSync)
+    vi.mocked(transcodeService.inspectMp4Proxy).mockResolvedValueOnce({
+      width: 1280,
+      height: 720,
+      codecString: 'hvc1.2.4.L93.B0',
+      bitDepth: 10,
+      colorPrimaries: 'bt2020',
+      colorTransfer: 'smpte2084',
+      colorSpace: 'bt2020nc',
+      colorRange: 'tv',
+    })
+
+    const hls = await transcodeHlsActivity({
+      taskId: 'task-hls-1',
+      assetKey: 'files/hdr.mov',
+      filePath: '/tmp/hdr.mov',
+      ladders: ['720p'],
+      originalWidth: 1920,
+      originalHeight: 1080,
+      duration: 5,
+      originalFps: 30,
+      sourceIsHdr: true,
+      codec: 'hevc',
+      videoRange: 'pq',
+    })
+
+    expect(hls.codec).toBe('hevc')
+    expect(hls.resolutions).toHaveLength(1)
+    expect(hls.resolutions[0]).toMatchObject({
+      resolution: '720p',
+      width: 1280,
+      height: 720,
+      codec: 'hevc',
+      codecString: 'hvc1.2.4.L93.B0',
+      bitDepth: 10,
+      bitrate: 800_000,
+      peakBitrate: 800_000,
+      size: 500_920,
+      hdr: true,
+      videoRange: 'pq',
+      colorPrimaries: 'bt2020',
+      colorTransfer: 'smpte2084',
+      colorSpace: 'bt2020nc',
+      colorRange: 'tv',
+    })
+
+    vi.mocked(fs.readFileSync).mockReturnValue(Buffer.from('fake data') as never)
+    vi.mocked(fs.statSync).mockReturnValue({ size: 9 } as fs.Stats)
+  })
 
   it('should call transcodeService.transcodeVideo', async () => {
     vi.mocked(s3Service.headObject).mockRejectedValue(new Error('Not found'))

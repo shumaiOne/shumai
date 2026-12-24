@@ -151,4 +151,57 @@ describe('MobileFileBottomSheet', () => {
 
     expect(onHeightChange).toHaveBeenCalled()
   })
+
+  it('shows the video info card in the Fields tab for private video files and hides it on public shares', () => {
+    const videoFile: AssetInfo = {
+      ...mockFile,
+      sizeByte: 15_000_000,
+      media: {
+        metadata: {
+          originalWidth: 1920,
+          originalHeight: 1080,
+          duration: 60,
+          bitRate: 4_000_000,
+          frameRate: 30,
+          videoCodec: 'hevc',
+        },
+      },
+    } as AssetInfo
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <MobileFileBottomSheet
+          teamId="team-1"
+          projectId="proj-1"
+          file={videoFile}
+          onSaveField={vi.fn()}
+          members={[{ id: 'user-1', name: 'User One', role: 'owner' }]}
+          heightPercent={50}
+          onHeightPercentChange={vi.fn()}
+          isPublic={false}
+        />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /fields/i }), { button: 0 })
+    fireEvent.click(screen.getByRole('tab', { name: /fields/i }))
+    expect(screen.getByRole('button', { name: /video info/i })).toBeDefined()
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <MobileFileBottomSheet
+          teamId="team-1"
+          projectId="proj-1"
+          file={videoFile}
+          onSaveField={vi.fn()}
+          members={[]}
+          heightPercent={50}
+          onHeightPercentChange={vi.fn()}
+          isPublic={true}
+          shareId="share-1"
+        />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: /video info/i })).toBeNull()
+  })
 })

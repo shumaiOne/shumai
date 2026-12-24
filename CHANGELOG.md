@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **video**: Save quality details (codec, resolution, bitrate, bit depth, file size, and NCLC color tags and range) for generated MP4 and HLS video proxies, and display a clickable Video Info summary card at the top of the Fields panel that opens a dialog with full technical details for the original video and each proxy.
+
 ### Fixed
 
 ### Changed
