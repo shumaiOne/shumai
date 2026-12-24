@@ -534,6 +534,61 @@ describe('MediaProbe', () => {
     })
   })
 
+  it('falls back when stream bit_rate is 0 and ignores playlist format.bit_rate for .m3u8 inputs', async () => {
+    respond(
+      JSON.stringify({
+        format: { bit_rate: '5400000' },
+        streams: [
+          {
+            codec_tag_string: 'avc1',
+            extradata: '00000000: 0164 0028  .d.(',
+            width: 1280,
+            height: 720,
+            bit_rate: '0',
+          },
+        ],
+      }),
+    )
+    expect(await probe.inspectMp4Proxy('zero-stream-rate.mp4')).toEqual({
+      width: 1280,
+      height: 720,
+      codecString: 'avc1.640028',
+      bitrate: 5400000,
+    })
+
+    respond(
+      JSON.stringify({
+        format: { bit_rate: '1184' },
+        streams: [
+          {
+            codec_tag_string: 'avc1',
+            extradata: '00000000: 0164 0028  .d.(',
+            width: 1280,
+            height: 720,
+            bit_rate: '0',
+            pix_fmt: 'yuv420p',
+          },
+        ],
+      }),
+    )
+    expect(await probe.inspectMp4Proxy('/tmp/hls/720p/index.m3u8')).toEqual({
+      width: 1280,
+      height: 720,
+      codecString: 'avc1.640028',
+      bitDepth: 8,
+    })
+  })
+
+  it('normalizes non-numeric format.bit_rate to 0 in getVideoInfo', async () => {
+    respond(
+      JSON.stringify({
+        format: { duration: '10', bit_rate: 'N/A' },
+        streams: [{ codec_type: 'video', width: 1280, height: 720 }],
+      }),
+    )
+    expect((await probe.getVideoInfo('no-container-rate.mkv')).bitRate).toBe(0)
+  })
+
   it.each([
     { raw: 'tv', expected: 'tv' },
     { raw: 'PC', expected: 'pc' },

@@ -11,6 +11,7 @@ import {
   formatVideoCodec,
   getDisplayVideoProxies,
   getHdrBadgeLabel,
+  resolveProxyCodec,
 } from './media-info'
 
 describe('media-info formatting helpers', () => {
@@ -73,6 +74,9 @@ describe('media-info formatting helpers', () => {
   it.each([
     { input: { isHdr: true, hdrType: 'dovi_p5' }, expected: 'Dolby Vision' },
     { input: { isHdr: true, hdrType: 'dovi_p8' }, expected: 'Dolby Vision' },
+    { input: { isHdr: true, hdrType: 'hlg', dvProfile: 8 }, expected: 'Dolby Vision' },
+    { input: { isHdr: true, hdrType: 'pq', dvProfile: 8 }, expected: 'Dolby Vision' },
+    { input: { isHdr: false, hdrType: 'sdr', dvProfile: 8 }, expected: null },
     { input: { isHdr: true, hdrType: 'pq' }, expected: 'HDR10' },
     { input: { isHdr: true, hdrType: 'hlg' }, expected: 'HLG' },
     { input: { isHdr: true, videoRange: 'pq' }, expected: 'HDR10' },
@@ -87,11 +91,22 @@ describe('media-info formatting helpers', () => {
     { bps: 120_000_000, expected: '120 Mbps' },
     { bps: 24_560_000, expected: '24.6 Mbps' },
     { bps: 4_250_000, expected: '4.25 Mbps' },
+    { bps: 999_600, expected: '1 Mbps' },
     { bps: 850_000, expected: '850 kbps' },
     { bps: 0, expected: null },
     { bps: undefined, expected: null },
   ])('formatBitrate formats $bps to $expected', ({ bps, expected }) => {
     expect(formatBitrate(bps)).toBe(expected)
+  })
+
+  it.each([
+    { item: { codec: 'hevc' }, fallback: undefined, expected: 'hevc' },
+    { item: { codecString: 'hvc1.2.4.L120.B0' }, fallback: undefined, expected: 'hevc' },
+    { item: { codecString: 'avc1.64001f' }, fallback: undefined, expected: 'h264' },
+    { item: {}, fallback: 'h264' as const, expected: 'h264' },
+    { item: {}, fallback: undefined, expected: undefined },
+  ])('resolveProxyCodec resolves $expected', ({ item, fallback, expected }) => {
+    expect(resolveProxyCodec(item, fallback)).toBe(expected)
   })
 
   it.each([

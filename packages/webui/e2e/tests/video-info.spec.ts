@@ -27,6 +27,7 @@ test.describe('VideoInfoCard and VideoInfoDialog layout', () => {
     await expect(dialog).toBeVisible()
 
     const viewport = dialog.locator('[data-slot="scroll-area-viewport"]')
+    await expect(viewport).toHaveAttribute('tabindex', '0')
     const metrics = await viewport.evaluate((el) => ({
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,

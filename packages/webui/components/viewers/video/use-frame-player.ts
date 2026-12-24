@@ -362,6 +362,10 @@ export function useFramePlayer(
   // Keyboard Shortcuts Keydown Listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        return
+      }
+
       const target = e.target as HTMLElement
       if (
         target instanceof HTMLInputElement ||

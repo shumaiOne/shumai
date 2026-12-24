@@ -285,6 +285,7 @@ export function MobileFileBottomSheet({
   }
 
   const isCollapsed = heightPercent <= 15
+  const showVideoInfo = !isPublic && file?.proxyType === 'video'
 
   return (
     <div
@@ -454,11 +455,11 @@ export function MobileFileBottomSheet({
         >
           <ScrollArea className="flex-1 px-3 py-2 min-h-0 [&>div>div]:block!">
             <div className="space-y-4 pb-6">
-              {!isPublic && file?.proxyType === 'video' && <VideoInfoCard file={file} />}
+              {showVideoInfo && file && <VideoInfoCard file={file} />}
               {sortedFields && sortedFields.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                    <span className="text-xs font-bold text-foreground">
+                    <span className="text-xs font-semibold text-foreground">
                       {m.all_fields({ count: sortedFields.length })}
                     </span>
                   </div>
@@ -480,9 +481,9 @@ export function MobileFileBottomSheet({
                   ))}
                 </>
               ) : (
-                !(!isPublic && file?.proxyType === 'video') && (
+                !showVideoInfo && (
                   <div className="py-8 text-center text-xs text-muted-foreground">
-                    No custom fields defined
+                    {m.no_fields_found()}
                   </div>
                 )
               )}

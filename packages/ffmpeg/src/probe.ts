@@ -85,6 +85,11 @@ export class MediaProbe {
     return normalized
   }
 
+  private parsePositiveInt(value: unknown): number | undefined {
+    const parsed = this.safeParseInt(value)
+    return parsed !== undefined && parsed > 0 ? parsed : undefined
+  }
+
   private safeParseInt(value: unknown): number | undefined {
     if (value === undefined || value === null) return undefined
     const parsed =
@@ -290,12 +295,14 @@ export class MediaProbe {
     const originalWidth = isRotatedVertical ? rawHeight : rawWidth
     const originalHeight = isRotatedVertical ? rawWidth : rawHeight
 
+    const rawBitRate = parseFloat(info.format.bit_rate)
+
     return {
       originalWidth,
       originalHeight,
       rotation: rotation || undefined,
       duration,
-      bitRate: parseFloat(info.format.bit_rate),
+      bitRate: Number.isFinite(rawBitRate) ? rawBitRate : 0,
       videoBitRate,
       videoBitDepth,
       hdr10Metadata: colorTransfer === 'smpte2084' ? hdr10Metadata : undefined,
@@ -381,7 +388,10 @@ export class MediaProbe {
     ) {
       throw new Error('Missing MP4 video codec configuration')
     }
-    const bitrate = this.safeParseInt(video.bit_rate) ?? this.safeParseInt(info.format?.bit_rate)
+    const isHlsPlaylist = inputFile.toLowerCase().endsWith('.m3u8')
+    const bitrate =
+      this.parsePositiveInt(video.bit_rate) ??
+      (isHlsPlaylist ? undefined : this.parsePositiveInt(info.format?.bit_rate))
     const bitDepth = getVideoBitDepth(video.bits_per_raw_sample, video.pix_fmt)
     const colorPrimaries = this.normalizeColorTag(video.color_primaries)
     const colorTransfer = this.normalizeColorTag(video.color_transfer)

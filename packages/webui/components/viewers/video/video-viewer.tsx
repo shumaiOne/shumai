@@ -703,6 +703,10 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
 
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          return
+        }
+
         const activeEl = document.activeElement
         if (
           activeEl &&

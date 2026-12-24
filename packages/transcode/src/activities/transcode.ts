@@ -413,8 +413,8 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
       if (!shouldInspect) {
         return { ...params.videoSpec, key, ...(size !== undefined && { size }) }
       }
-      await ensureLocalMediaFile(key, outputFile)
-      const encoded = await transcodeService.inspectMp4Proxy(outputFile)
+      const cachedInput = await s3Service.resolveInput(bucket, key)
+      const encoded = await transcodeService.inspectMp4Proxy(cachedInput)
       return { ...params.videoSpec, key, ...(size !== undefined && { size }), ...encoded }
     }
 
@@ -495,6 +495,7 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
       lowerMsg.includes('spawn') ||
       lowerMsg.includes('format') ||
       lowerMsg.includes('no video stream found') ||
+      lowerMsg.includes('codec configuration') ||
       lowerMsg.includes('zscale') ||
       lowerMsg.includes('tonemap')
     ) {
@@ -707,6 +708,7 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
       lowerMsg.includes('spawn') ||
       lowerMsg.includes('format') ||
       lowerMsg.includes('no video stream found') ||
+      lowerMsg.includes('codec configuration') ||
       lowerMsg.includes('zscale') ||
       lowerMsg.includes('tonemap')
     ) {

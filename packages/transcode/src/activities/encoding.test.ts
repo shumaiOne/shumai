@@ -28,6 +28,8 @@ describe('video encoding', () => {
     height: 480,
     bitrate: 250000,
     peakBitrate: 350000,
+    size: 100000,
+    bitDepth: 8,
     hdr: false,
   } as const
   const previous = { key: 'master.m3u8', resolutions: [rendition] }
@@ -94,6 +96,26 @@ describe('video encoding', () => {
           ...params,
           ladders: [ladder],
           codec,
+        })
+        expect(cached).toBeUndefined()
+        expect(get).not.toHaveBeenCalled()
+      } finally {
+        get.mockRestore()
+      }
+    },
+  )
+
+  it.each([
+    { name: 'size', missing: { size: undefined } },
+    { name: 'bitDepth', missing: { bitDepth: undefined } },
+  ])(
+    'rejects legacy HLS rendition missing $name so re-transcode backfills metadata',
+    async ({ missing }) => {
+      const get = vi.spyOn(s3Service, 'getObject')
+      try {
+        const cached = await reusableHls('bucket', 'master.m3u8', {
+          ...params,
+          previous: { key: 'master.m3u8', resolutions: [{ ...rendition, ...missing }] },
         })
         expect(cached).toBeUndefined()
         expect(get).not.toHaveBeenCalled()

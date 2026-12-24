@@ -1,4 +1,4 @@
-import type { AssetInfo } from '@shumai/dtos'
+import type { AssetInfo, VideoProxyCodec } from '@shumai/dtos'
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import {
   formatVideoCodec,
   getDisplayVideoProxies,
   getHdrBadgeLabel,
+  resolveProxyCodec,
   type VideoProxyItem,
 } from '@/ui/lib/media-info'
 import { m } from '@/ui/paraglide/messages.js'
@@ -81,14 +82,17 @@ function DetailItem({
 
 function ProxyRenditionCard({
   item,
+  fallbackCodec,
   showPeakBitrate = false,
 }: {
   item: VideoProxyItem
+  fallbackCodec?: VideoProxyCodec
   showPeakBitrate?: boolean
 }) {
   const resLabel = getVideoResolutionLabel(item)
   const dimensions = formatResolution(item.width, item.height)
-  const codecLabel = item.codec ? getVideoDownloadFormat(item.codec) : EMPTY_VALUE
+  const resolvedCodec = resolveProxyCodec(item, fallbackCodec)
+  const codecBadgeLabel = resolvedCodec ? formatVideoCodec(resolvedCodec) : null
   const hdrBadge = getHdrBadgeLabel({ isHdr: item.hdr, videoRange: item.videoRange })
   const bitrate = formatBitrate(item.bitrate)
   const peakBitrate = showPeakBitrate ? formatBitrate(item.peakBitrate) : null
@@ -108,9 +112,11 @@ function ProxyRenditionCard({
           {dimensions && <span className="text-xs text-muted-foreground">{dimensions}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
-            {codecLabel}
-          </Badge>
+          {codecBadgeLabel && (
+            <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-medium">
+              {codecBadgeLabel}
+            </Badge>
+          )}
           {bitDepth && (
             <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-medium">
               {bitDepth}
@@ -127,7 +133,7 @@ function ProxyRenditionCard({
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2">
         <DetailItem
           label={m.video_info_codec()}
-          value={item.codecString ?? codecLabel}
+          value={item.codecString ?? codecBadgeLabel ?? EMPTY_VALUE}
           mono={Boolean(item.codecString)}
         />
         <DetailItem label={m.video_info_bitrate()} value={bitrate ?? EMPTY_VALUE} />
@@ -172,14 +178,23 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
   const originalVideoBitrate = formatBitrate(meta?.videoBitRate)
   const originalFps = formatFrameRate(meta?.frameRate)
   const originalDuration = formatDuration(meta?.duration)
-  const originalHdrBadge = getHdrBadgeLabel({ isHdr: meta?.isHdr, hdrType: meta?.hdrType })
+  const originalHdrBadge = getHdrBadgeLabel({
+    isHdr: meta?.isHdr,
+    hdrType: meta?.hdrType,
+    dvProfile: meta?.dvProfile,
+  })
   const originalNclc = formatNclcInfo({
     colorPrimaries: meta?.colorPrimaries,
     colorTransfer: meta?.colorTransfer,
     colorSpace: meta?.colorSpace,
   })
   const originalColorRange = formatLocalizedColorRange(meta?.colorRange)
-  const originalAudio = formatAudioSummary(meta ?? undefined)
+  const originalAudio = formatAudioSummary(meta ?? undefined, {
+    mono: m.video_info_audio_mono(),
+    stereo: m.video_info_audio_stereo(),
+    channels: (count) => m.video_info_audio_channels({ count }),
+    bitDepth: (bits) => m.video_info_bit_depth_value({ bits }),
+  })
   const originalBitDepth =
     meta?.videoBitDepth && meta.videoBitDepth > 0
       ? m.video_info_bit_depth_value({ bits: meta.videoBitDepth })
@@ -200,7 +215,7 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
 
         <ScrollArea
           className="flex flex-col flex-1 min-h-0 overflow-hidden [&>div>div]:block!"
-          viewportProps={{ className: 'flex-1 min-h-0' }}
+          viewportProps={{ className: 'flex-1 min-h-0', tabIndex: 0 }}
         >
           <div className="px-6 py-5 space-y-6">
             {/* Original Video Section */}
@@ -263,8 +278,11 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
                     label={m.video_info_dynamic_range()}
                     value={
                       originalHdrBadge
-                        ? meta?.dvProfile
-                          ? `${originalHdrBadge} (Profile ${meta.dvProfile})`
+                        ? meta?.dvProfile != null
+                          ? m.video_info_dv_profile({
+                              label: originalHdrBadge,
+                              profile: meta.dvProfile,
+                            })
                           : originalHdrBadge
                         : 'SDR'
                     }
@@ -368,6 +386,7 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
                             `${group.codec}-${rendition.resolution ?? rendition.height}-${index}`
                           }
                           item={rendition}
+                          fallbackCodec={group.codec}
                           showPeakBitrate
                         />
                       ))}

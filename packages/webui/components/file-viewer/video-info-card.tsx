@@ -27,8 +27,13 @@ export function VideoInfoCard({ file }: VideoInfoCardProps) {
   const codecLabel =
     formatVideoCodec(meta?.videoCodec || file.media?.original?.codec) ?? EMPTY_VALUE
   const resolutionLabel = formatResolution(meta?.originalWidth, meta?.originalHeight) ?? EMPTY_VALUE
-  const bitrateLabel = formatBitrate(meta?.bitRate ?? meta?.videoBitRate) ?? EMPTY_VALUE
-  const hdrBadge = getHdrBadgeLabel({ isHdr: meta?.isHdr, hdrType: meta?.hdrType })
+  const bitrateLabel =
+    formatBitrate(meta?.bitRate) ?? formatBitrate(meta?.videoBitRate) ?? EMPTY_VALUE
+  const hdrBadge = getHdrBadgeLabel({
+    isHdr: meta?.isHdr,
+    hdrType: meta?.hdrType,
+    dvProfile: meta?.dvProfile,
+  })
 
   return (
     <>

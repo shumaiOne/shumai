@@ -871,7 +871,9 @@ describe('Transcode Activities', () => {
         originalFps: 30,
       })
       expect(s3Service.headObject).toHaveBeenCalledWith(expect.any(String), key)
-      expect(transcodeService.inspectMp4Proxy).toHaveBeenCalled()
+      expect(s3Service.resolveInput).toHaveBeenCalledWith(expect.any(String), key)
+      expect(s3Service.downloadToFile).not.toHaveBeenCalled()
+      expect(transcodeService.inspectMp4Proxy).toHaveBeenCalledWith(`https://mock-url/${key}`)
       expect(result).toEqual({
         ...videoSpec,
         key,
@@ -888,6 +890,55 @@ describe('Transcode Activities', () => {
       expect(s3Service.putObject).not.toHaveBeenCalled()
     },
   )
+
+  it('fails with non-retryable ApplicationFailure when inspecting a corrupt cached MP4 proxy fails', async () => {
+    const key = 'files/corrupt-720p.mp4'
+    vi.mocked(s3Service.headObject).mockResolvedValueOnce({
+      key,
+      size: 128,
+      contentType: 'video/mp4',
+      lastModified: new Date(),
+      eTag: 'corrupt',
+    })
+    vi.mocked(transcodeService.inspectMp4Proxy).mockRejectedValueOnce(
+      new Error('Missing MP4 video codec configuration'),
+    )
+
+    await expect(
+      transcodeVideoActivity({
+        assetKey: 'files/corrupt.mp4',
+        filePath: '/tmp/corrupt.mp4',
+        videoSpec: { resolution: '720p', width: 1280, height: 720, codec: 'h264' },
+        duration: 10,
+        originalFps: 30,
+      }),
+    ).rejects.toMatchObject({
+      nonRetryable: true,
+      message: expect.stringContaining('Missing MP4 video codec configuration'),
+    })
+    expect(transcodeService.transcodeVideo).not.toHaveBeenCalled()
+    expect(s3Service.putObject).not.toHaveBeenCalled()
+  })
+
+  it('wraps inspectMp4Proxy codec configuration errors as non-retryable ApplicationFailure', async () => {
+    vi.mocked(s3Service.headObject).mockRejectedValue(new Error('Not found'))
+    vi.mocked(transcodeService.inspectMp4Proxy).mockRejectedValueOnce(
+      new Error('Missing MP4 video codec configuration'),
+    )
+
+    await expect(
+      transcodeVideoActivity({
+        assetKey: 'files/bad.mp4',
+        filePath: '/tmp/bad.mp4',
+        videoSpec: { resolution: '720p', width: 1280, height: 720, codec: 'h264' },
+        duration: 10,
+        originalFps: 30,
+      }),
+    ).rejects.toMatchObject({
+      nonRetryable: true,
+      message: expect.stringContaining('Missing MP4 video codec configuration'),
+    })
+  })
 
   it('inspects freshly encoded H.264 proxies and saves size and color tags while skipping 180p preview inspection', async () => {
     vi.mocked(s3Service.headObject).mockRejectedValue(new Error('Not found'))

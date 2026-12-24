@@ -74,14 +74,14 @@ export const hdr10MetadataSchema = z.object({
 export type Hdr10Metadata = z.infer<typeof hdr10MetadataSchema>
 
 export const mediaMetadataSchema = z.object({
-  duration: z.number().optional(),
+  duration: z.number().nullish(),
   originalWidth: z.number().optional(),
   originalHeight: z.number().optional(),
   rotation: z.number().optional(),
   frameRate: z.number().optional(),
   totalFrames: z.number().optional(),
   startTimecode: z.string().optional(),
-  bitRate: z.number().optional(),
+  bitRate: z.number().nullish(),
   videoBitRate: z.number().optional(),
   videoBitDepth: z.number().optional(),
   hasAudio: z.boolean().optional(),
@@ -185,7 +185,6 @@ export const assetInfoSchema = z.object({
             id: z.string().optional(),
             url: z.string().optional(),
             key: z.string().optional(),
-            size: z.number().optional(),
           }),
         )
         .optional(),

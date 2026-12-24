@@ -1,4 +1,4 @@
-import type { AssetInfo } from '@shumai/dtos'
+import type { AssetInfo, VideoProxyCodec } from '@shumai/dtos'
 
 interface NclcEntry {
   code: number
@@ -177,9 +177,11 @@ export function getHdrBadgeLabel(info: {
   isHdr?: boolean | null
   hdrType?: string | null
   videoRange?: string | null
+  dvProfile?: number | null
 }): string | null {
   const hdrType = normalizeTag(info.hdrType)
   if (hdrType === 'dovi_p5' || hdrType === 'dovi_p8') return 'Dolby Vision'
+  if (info.isHdr && info.dvProfile !== undefined && info.dvProfile !== null) return 'Dolby Vision'
   if (hdrType === 'pq') return 'HDR10'
   if (hdrType === 'hlg') return 'HLG'
 
@@ -193,7 +195,7 @@ export function getHdrBadgeLabel(info: {
 
 export function formatBitrate(bps?: number | null): string | null {
   if (bps === undefined || bps === null || !Number.isFinite(bps) || bps <= 0) return null
-  if (bps >= 1_000_000) {
+  if (bps >= 1_000_000 || Math.round(bps / 1_000) >= 1_000) {
     const mbps = bps / 1_000_000
     const decimals = mbps >= 100 ? 0 : mbps >= 10 ? 1 : 2
     return `${Number(mbps.toFixed(decimals))} Mbps`
@@ -202,6 +204,19 @@ export function formatBitrate(bps?: number | null): string | null {
     return `${Math.round(bps / 1_000)} kbps`
   }
   return `${Math.round(bps)} bps`
+}
+
+export function resolveProxyCodec(
+  item: { codec?: string | null; codecString?: string | null },
+  fallbackCodec?: VideoProxyCodec,
+): VideoProxyCodec | undefined {
+  if (item.codec === 'hevc' || item.codec === 'h264') return item.codec
+  const codecStr = item.codecString?.trim().toLowerCase()
+  if (codecStr) {
+    if (codecStr.startsWith('hvc1') || codecStr.startsWith('hev1')) return 'hevc'
+    if (codecStr.startsWith('avc')) return 'h264'
+  }
+  return fallbackCodec
 }
 
 export function formatVideoCodec(codec?: string | null): string | null {
@@ -237,26 +252,43 @@ export function formatDuration(seconds?: number | null): string | null {
   return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`
 }
 
-export function formatAudioSummary(meta?: {
-  audioCodec?: string | null
-  audioChannels?: number | null
-  audioSampleRate?: number | null
-  audioBitDepth?: number | null
-}): string | null {
+export interface AudioSummaryLabels {
+  mono: string
+  stereo: string
+  channels: (count: number) => string
+  bitDepth: (bits: number) => string
+}
+
+const DEFAULT_AUDIO_SUMMARY_LABELS: AudioSummaryLabels = {
+  mono: 'Mono',
+  stereo: 'Stereo',
+  channels: (count) => `${count} ch`,
+  bitDepth: (bits) => `${bits}-bit`,
+}
+
+export function formatAudioSummary(
+  meta?: {
+    audioCodec?: string | null
+    audioChannels?: number | null
+    audioSampleRate?: number | null
+    audioBitDepth?: number | null
+  },
+  labels: AudioSummaryLabels = DEFAULT_AUDIO_SUMMARY_LABELS,
+): string | null {
   if (!meta) return null
   const parts: string[] = []
   if (meta.audioCodec) parts.push(meta.audioCodec.toUpperCase())
   if (meta.audioChannels && meta.audioChannels > 0) {
-    if (meta.audioChannels === 1) parts.push('Mono')
-    else if (meta.audioChannels === 2) parts.push('Stereo')
-    else parts.push(`${meta.audioChannels} ch`)
+    if (meta.audioChannels === 1) parts.push(labels.mono)
+    else if (meta.audioChannels === 2) parts.push(labels.stereo)
+    else parts.push(labels.channels(meta.audioChannels))
   }
   if (meta.audioSampleRate && meta.audioSampleRate > 0) {
     const khz = Number((meta.audioSampleRate / 1000).toFixed(1))
     parts.push(`${khz} kHz`)
   }
   if (meta.audioBitDepth && meta.audioBitDepth > 0) {
-    parts.push(`${meta.audioBitDepth}-bit`)
+    parts.push(labels.bitDepth(meta.audioBitDepth))
   }
   return parts.length > 0 ? parts.join(' · ') : null
 }

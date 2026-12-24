@@ -192,7 +192,8 @@ describe('VideoInfoCard', () => {
           originalWidth: 1920,
           originalHeight: 1080,
           duration: 15,
-          bitRate: 6_400_000,
+          bitRate: 0,
+          videoBitRate: 6_400_000,
           videoCodec: 'h264',
           isHdr: false,
           hdrType: 'sdr',
@@ -203,7 +204,6 @@ describe('VideoInfoCard', () => {
             resolution: '720p',
             width: 1280,
             height: 720,
-            codec: 'h264',
           },
         ],
       },
@@ -215,12 +215,52 @@ describe('VideoInfoCard', () => {
     expect(within(cardButton).queryByText(/HDR|HLG|Dolby Vision/)).toBeNull()
     expect(within(cardButton).getByText('12 MB')).toBeTruthy()
     expect(within(cardButton).getByText('H.264')).toBeTruthy()
+    expect(within(cardButton).getByText('6.4 Mbps')).toBeTruthy()
 
     fireEvent.click(cardButton)
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('720p')).toBeTruthy()
     expect(within(dialog).getByText('1280 × 720')).toBeTruthy()
+    // Should not render an empty dash badge when proxy codec is missing
+    const badges = Array.from(dialog.querySelectorAll('[data-slot="badge"]'))
+    expect(badges.some((b) => b.textContent?.trim() === '—')).toBe(false)
     expect(within(dialog).getAllByText('—').length).toBeGreaterThan(0)
+  })
+
+  it('shows Dolby Vision badge and profile for Dolby Vision Profile 8 HLG recordings', () => {
+    const file = assetFixture({
+      name: 'iphone-dv8.mov',
+      proxyType: 'video',
+      sizeByte: 80_000_000,
+      media: {
+        proxyType: 'video',
+        metadata: {
+          originalWidth: 3840,
+          originalHeight: 2160,
+          duration: 20,
+          bitRate: 32_000_000,
+          videoCodec: 'hevc',
+          videoBitDepth: 10,
+          isHdr: true,
+          hdrType: 'hlg',
+          dvProfile: 8,
+          colorPrimaries: 'bt2020',
+          colorTransfer: 'arib-std-b67',
+          colorSpace: 'bt2020nc',
+          colorRange: 'tv',
+        },
+      },
+    })
+
+    render(<VideoInfoCard file={file} />)
+
+    const cardButton = screen.getByRole('button', { name: /video info/i })
+    expect(within(cardButton).getByText('Dolby Vision')).toBeTruthy()
+
+    fireEvent.click(cardButton)
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Dolby Vision (Profile 8)')).toBeTruthy()
   })
 })
