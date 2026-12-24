@@ -1086,7 +1086,7 @@ export function TeamSettingsPage() {
                         {VIDEO_PROXY_MODE_OPTIONS.map(({ value, title, description }) => {
                           const id = `video-proxy-mode-${value}`
                           return (
-                            <div key={value}>
+                            <div key={value} className="relative">
                               <input
                                 id={id}
                                 type="radio"
@@ -1218,7 +1218,7 @@ export function TeamSettingsPage() {
                                 <label
                                   key={value}
                                   className={cn(
-                                    'cursor-pointer rounded-lg border p-3 text-sm hover:border-primary',
+                                    'relative cursor-pointer rounded-lg border p-3 text-sm hover:border-primary',
                                     'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
                                     current === value &&
                                       'border-primary bg-primary/5 forced-colors:border-[3px] forced-colors:p-2.5',

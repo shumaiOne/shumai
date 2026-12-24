@@ -32,7 +32,7 @@ export function ProxyProfileCard({
           className="grid grid-cols-3 gap-2"
         >
           {options.map(([value, label]) => (
-            <label key={value} className="cursor-pointer">
+            <label key={value} className="relative cursor-pointer">
               <input
                 type="radio"
                 name="proxy-quality"
