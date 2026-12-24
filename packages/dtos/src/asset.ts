@@ -84,6 +84,7 @@ export const mediaMetadataSchema = z.object({
   bitRate: z.number().nullish(),
   videoBitRate: z.number().optional(),
   videoBitDepth: z.number().optional(),
+  pixelFormat: z.string().optional(),
   hasAudio: z.boolean().optional(),
   videoCodec: z.string().optional(),
   audioCodec: z.string().optional(),
@@ -123,6 +124,7 @@ const videoProxyRenditionSchema = z.object({
   codec: z.enum(['h264', 'hevc']).optional(),
   size: z.number().optional(),
   bitDepth: z.number().optional(),
+  pixelFormat: z.string().optional(),
   colorPrimaries: z.string().optional(),
   colorTransfer: z.string().optional(),
   colorSpace: z.string().optional(),
@@ -477,6 +479,7 @@ export interface VideoTranscode {
   bitrate?: number
   peakBitrate?: number
   bitDepth?: number
+  pixelFormat?: string
   colorPrimaries?: string
   colorTransfer?: string
   colorSpace?: string

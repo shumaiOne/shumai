@@ -29,6 +29,7 @@ export interface MediaMetadata {
   bitRate: number
   videoBitRate?: number
   videoBitDepth?: number
+  pixelFormat?: string
   hdr10Metadata?: Hdr10Metadata
   frameRate: number
   totalFrames: number
@@ -59,6 +60,7 @@ export interface Mp4ProxyInfo {
   codecString: string
   bitrate?: number
   bitDepth?: number
+  pixelFormat?: string
   colorPrimaries?: string
   colorTransfer?: string
   colorSpace?: string

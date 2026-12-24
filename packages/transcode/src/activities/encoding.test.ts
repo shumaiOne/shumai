@@ -30,6 +30,7 @@ describe('video encoding', () => {
     peakBitrate: 350000,
     size: 100000,
     bitDepth: 8,
+    pixelFormat: 'yuv420p',
     hdr: false,
   } as const
   const previous = { key: 'master.m3u8', resolutions: [rendition] }
@@ -106,6 +107,7 @@ describe('video encoding', () => {
   )
 
   it.each([
+    { name: 'pixelFormat', missing: { pixelFormat: undefined } },
     { name: 'size', missing: { size: undefined } },
     { name: 'bitDepth', missing: { bitDepth: undefined } },
   ])(

@@ -78,7 +78,7 @@ export class MediaProbe {
     return stream.codec_name
   }
 
-  private normalizeColorTag(value: unknown): string | undefined {
+  private normalizeStreamTag(value: unknown): string | undefined {
     if (typeof value !== 'string') return undefined
     const normalized = value.trim().toLowerCase()
     if (!normalized || normalized === 'unknown') return undefined
@@ -119,7 +119,8 @@ export class MediaProbe {
       throw new Error('No video stream found')
     }
 
-    const videoBitDepth = getVideoBitDepth(videoStream.bits_per_raw_sample, videoStream.pix_fmt)
+    const pixelFormat = this.normalizeStreamTag(videoStream.pix_fmt)
+    const videoBitDepth = getVideoBitDepth(videoStream.bits_per_raw_sample, pixelFormat)
 
     let fps = 0
     if (videoStream.avg_frame_rate) {
@@ -193,7 +194,7 @@ export class MediaProbe {
       typeof videoStream.color_space === 'string'
         ? videoStream.color_space.toLowerCase()
         : undefined
-    const colorRange = this.normalizeColorTag(videoStream.color_range)
+    const colorRange = this.normalizeStreamTag(videoStream.color_range)
 
     let dvProfile: number | undefined
     let dvCompatibilityId: number | undefined
@@ -305,6 +306,7 @@ export class MediaProbe {
       bitRate: Number.isFinite(rawBitRate) ? rawBitRate : 0,
       videoBitRate,
       videoBitDepth,
+      pixelFormat,
       hdr10Metadata: colorTransfer === 'smpte2084' ? hdr10Metadata : undefined,
       frameRate: fps || 30,
       totalFrames: totalFrames || 0,
@@ -392,11 +394,12 @@ export class MediaProbe {
     const bitrate =
       this.parsePositiveInt(video.bit_rate) ??
       (isHlsPlaylist ? undefined : this.parsePositiveInt(info.format?.bit_rate))
-    const bitDepth = getVideoBitDepth(video.bits_per_raw_sample, video.pix_fmt)
-    const colorPrimaries = this.normalizeColorTag(video.color_primaries)
-    const colorTransfer = this.normalizeColorTag(video.color_transfer)
-    const colorSpace = this.normalizeColorTag(video.color_space)
-    const colorRange = this.normalizeColorTag(video.color_range)
+    const pixelFormat = this.normalizeStreamTag(video.pix_fmt)
+    const bitDepth = getVideoBitDepth(video.bits_per_raw_sample, pixelFormat)
+    const colorPrimaries = this.normalizeStreamTag(video.color_primaries)
+    const colorTransfer = this.normalizeStreamTag(video.color_transfer)
+    const colorSpace = this.normalizeStreamTag(video.color_space)
+    const colorRange = this.normalizeStreamTag(video.color_range)
 
     return {
       width: video.width,
@@ -404,6 +407,7 @@ export class MediaProbe {
       codecString: readMp4VideoCodec(video.codec_tag_string, video.extradata),
       ...(bitrate !== undefined && { bitrate }),
       ...(bitDepth !== undefined && { bitDepth }),
+      ...(pixelFormat !== undefined && { pixelFormat }),
       ...(colorPrimaries !== undefined && { colorPrimaries }),
       ...(colorTransfer !== undefined && { colorTransfer }),
       ...(colorSpace !== undefined && { colorSpace }),

@@ -28,6 +28,7 @@ describe('VideoInfoCard', () => {
           bitRate: 48_000_000,
           videoBitRate: 46_500_000,
           videoBitDepth: 10,
+          pixelFormat: 'yuv422p10le',
           frameRate: 23.976,
           startTimecode: '01:00:00:00',
           hasAudio: true,
@@ -70,6 +71,7 @@ describe('VideoInfoCard', () => {
             bitrate: 8_500_000,
             size: 44_600_000,
             bitDepth: 10,
+            pixelFormat: 'yuv420p10le',
             hdr: true,
             videoRange: 'pq',
             colorPrimaries: 'bt2020',
@@ -87,6 +89,7 @@ describe('VideoInfoCard', () => {
             bitrate: 6_200_000,
             size: 32_500_000,
             bitDepth: 8,
+            pixelFormat: 'yuv420p',
             hdr: false,
             videoRange: 'sdr',
             colorPrimaries: 'bt709',
@@ -109,6 +112,7 @@ describe('VideoInfoCard', () => {
               peakBitrate: 4_500_000,
               size: 16_300_000,
               bitDepth: 8,
+              pixelFormat: 'yuv420p',
               hdr: false,
               videoRange: 'sdr',
               colorPrimaries: 'bt709',
@@ -129,9 +133,10 @@ describe('VideoInfoCard', () => {
               codec: 'hevc',
               codecString: 'hvc1.2.4.L120.B0',
               bitrate: 7_400_000,
-              peakBitrate: 9_800_000,
+              peakBitrate: 7_400_000,
               size: 38_900_000,
               bitDepth: 10,
+              pixelFormat: 'yuv420p10le',
               hdr: true,
               videoRange: 'pq',
               colorPrimaries: 'bt2020',
@@ -163,6 +168,21 @@ describe('VideoInfoCard', () => {
     expect(within(dialog).getByText('23.976 fps')).toBeTruthy()
     expect(within(dialog).getByText('01:00:00:00')).toBeTruthy()
     expect(within(dialog).getByText('1000,400')).toBeTruthy()
+
+    const valuesFor = (label: string) =>
+      within(dialog)
+        .getAllByText(label)
+        .map((term) => term.nextElementSibling?.textContent)
+    expect(valuesFor('Pixel Format')).toEqual([
+      'yuv422p10le',
+      'yuv420p10le',
+      'yuv420p',
+      'yuv420p',
+      'yuv420p10le',
+    ])
+    expect(valuesFor('Bitrate')).toEqual(['48 Mbps', '8.5 Mbps', '6.2 Mbps'])
+    expect(valuesFor('Average Stream Bandwidth')).toEqual(['3.1 Mbps', '7.4 Mbps'])
+    expect(valuesFor('Peak Stream Bandwidth')).toEqual(['4.5 Mbps', '7.4 Mbps'])
 
     // MP4 and HLS proxies shown with color tags & sizes
     expect(within(dialog).getByText('MP4 Proxies')).toBeTruthy()
@@ -222,6 +242,8 @@ describe('VideoInfoCard', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('720p')).toBeTruthy()
     expect(within(dialog).getByText('1280 × 720')).toBeTruthy()
+    const formats = within(dialog).getAllByText('Pixel Format')
+    expect(formats.map((term) => term.nextElementSibling?.textContent)).toEqual(['—', '—'])
     // Should not render an empty dash badge when proxy codec is missing
     const badges = Array.from(dialog.querySelectorAll('[data-slot="badge"]'))
     expect(badges.some((b) => b.textContent?.trim() === '—')).toBe(false)
@@ -242,6 +264,7 @@ describe('VideoInfoCard', () => {
           bitRate: 32_000_000,
           videoCodec: 'hevc',
           videoBitDepth: 10,
+          pixelFormat: 'yuv422p10le',
           isHdr: true,
           hdrType: 'hlg',
           dvProfile: 8,

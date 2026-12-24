@@ -77,6 +77,7 @@ export async function reusableHls(bucket: string, masterKey: string, params: Hls
       !item.bitrate ||
       !item.size ||
       !item.bitDepth ||
+      !item.pixelFormat ||
       item.videoRange !== params.videoRange ||
       item.hdr !== Boolean(params.sourceIsHdr && !params.toneMapToSdr)
     )

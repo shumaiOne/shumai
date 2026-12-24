@@ -95,6 +95,7 @@ vi.mock('@shumai/core/src/transcode/transcode', async (importOriginal) => {
         codecString: 'avc1.64001f',
         bitrate: 2_400_000,
         bitDepth: 8,
+        pixelFormat: 'yuv420p',
         colorPrimaries: 'bt709',
         colorTransfer: 'bt709',
         colorSpace: 'bt709',
@@ -219,6 +220,7 @@ describe('Transcode Activities', () => {
       duration: 10,
       bitRate: 1000,
       videoBitRate: 850000,
+      pixelFormat: 'yuv422p10le',
       frameRate: 30,
       totalFrames: 300,
       hasAudio: true,
@@ -247,6 +249,7 @@ describe('Transcode Activities', () => {
     expect(result.metadata?.originalWidth).toBe(1920)
     expect(result.metadata?.rotation).toBe(-90)
     expect(result.metadata?.videoBitRate).toBe(850000)
+    expect(result.metadata?.pixelFormat).toBe('yuv422p10le')
     expect(result.metadata?.videoCodec).toBe('Advanced Video Coding')
     expect(result.metadata?.audioCodec).toBe('MPEG-4 Audio')
     expect(result.metadata?.audioChannels).toBe(2)
@@ -881,6 +884,7 @@ describe('Transcode Activities', () => {
         codecString: 'avc1.64001f',
         bitrate: 2_400_000,
         bitDepth: 8,
+        pixelFormat: 'yuv420p',
         colorPrimaries: 'bt709',
         colorTransfer: 'bt709',
         colorSpace: 'bt709',
@@ -950,6 +954,7 @@ describe('Transcode Activities', () => {
       codecString: 'avc1.640028',
       bitrate: 5_100_000,
       bitDepth: 8,
+      pixelFormat: 'yuv420p',
       colorPrimaries: 'bt709',
       colorTransfer: 'bt709',
       colorSpace: 'bt709',
@@ -971,6 +976,7 @@ describe('Transcode Activities', () => {
       codecString: 'avc1.640028',
       bitrate: 5_100_000,
       bitDepth: 8,
+      pixelFormat: 'yuv420p',
       colorPrimaries: 'bt709',
       colorTransfer: 'bt709',
       colorSpace: 'bt709',
@@ -1012,6 +1018,7 @@ describe('Transcode Activities', () => {
       height: 720,
       codecString: 'hvc1.2.4.L93.B0',
       bitDepth: 10,
+      pixelFormat: 'yuv420p10le',
       colorPrimaries: 'bt2020',
       colorTransfer: 'smpte2084',
       colorSpace: 'bt2020nc',
@@ -1041,6 +1048,7 @@ describe('Transcode Activities', () => {
       codec: 'hevc',
       codecString: 'hvc1.2.4.L93.B0',
       bitDepth: 10,
+      pixelFormat: 'yuv420p10le',
       bitrate: 800_000,
       peakBitrate: 800_000,
       size: 500_920,

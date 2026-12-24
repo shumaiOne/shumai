@@ -17,6 +17,7 @@ describe('MediaProbe', () => {
         {
           codec_type: 'video',
           codec_name: 'h264',
+          pix_fmt: 'yuv422p10le',
           width: 1920,
           height: 1080,
           r_frame_rate: '30/1',
@@ -42,6 +43,7 @@ describe('MediaProbe', () => {
 
     const info = await probe.getVideoInfo('test.mp4')
 
+    expect(info.pixelFormat).toBe('yuv422p10le')
     expect(info.originalWidth).toBe(1920)
     expect(info.originalHeight).toBe(1080)
     expect(info.duration).toBe(10.5)
@@ -497,6 +499,7 @@ describe('MediaProbe', () => {
       codecString: 'avc1.640028',
       bitrate: 4500000,
       bitDepth: 8,
+      pixelFormat: 'yuv420p',
       colorPrimaries: 'bt709',
       colorTransfer: 'bt709',
       colorSpace: 'bt709',
@@ -517,6 +520,7 @@ describe('MediaProbe', () => {
             bits_per_raw_sample: '10',
             color_primaries: 'bt2020',
             color_transfer: 'smpte2084',
+            pix_fmt: 'unknown',
             color_space: 'unknown',
             color_range: 'unknown',
           },
@@ -576,6 +580,7 @@ describe('MediaProbe', () => {
       height: 720,
       codecString: 'avc1.640028',
       bitDepth: 8,
+      pixelFormat: 'yuv420p',
     })
   })
 

@@ -25,6 +25,10 @@ test.describe('VideoInfoCard and VideoInfoDialog layout', () => {
     await card.click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Pixel Format')).toHaveCount(7)
+    await expect(dialog.getByText('yuv422p10le')).toBeVisible()
+    await expect(dialog.getByText('Average Stream Bandwidth')).toHaveCount(3)
+    await expect(dialog.getByText('Peak Stream Bandwidth')).toHaveCount(3)
 
     const viewport = dialog.locator('[data-slot="scroll-area-viewport"]')
     await expect(viewport).toHaveAttribute('tabindex', '0')
@@ -40,5 +44,8 @@ test.describe('VideoInfoCard and VideoInfoDialog layout', () => {
       return el.scrollTop
     })
     expect(scrolled).toBeGreaterThan(0)
+
+    await page.setViewportSize({ width: 375, height: 667 })
+    await expect.poll(() => viewport.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 })

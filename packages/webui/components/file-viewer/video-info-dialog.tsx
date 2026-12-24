@@ -82,20 +82,18 @@ function DetailItem({
 
 function ProxyRenditionCard({
   item,
-  fallbackCodec,
-  showPeakBitrate = false,
+  hlsCodec,
 }: {
   item: VideoProxyItem
-  fallbackCodec?: VideoProxyCodec
-  showPeakBitrate?: boolean
+  hlsCodec?: VideoProxyCodec
 }) {
   const resLabel = getVideoResolutionLabel(item)
   const dimensions = formatResolution(item.width, item.height)
-  const resolvedCodec = resolveProxyCodec(item, fallbackCodec)
+  const resolvedCodec = resolveProxyCodec(item, hlsCodec)
   const codecBadgeLabel = resolvedCodec ? formatVideoCodec(resolvedCodec) : null
   const hdrBadge = getHdrBadgeLabel({ isHdr: item.hdr, videoRange: item.videoRange })
   const bitrate = formatBitrate(item.bitrate)
-  const peakBitrate = showPeakBitrate ? formatBitrate(item.peakBitrate) : null
+  const peakBandwidth = hlsCodec ? formatBitrate(item.peakBitrate) : null
   const size = item.size && item.size > 0 ? formatSize(item.size) : null
   const colorLine = formatColorLine(item)
   const nclc = formatNclcInfo(item)
@@ -130,26 +128,30 @@ function ProxyRenditionCard({
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2">
+      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2">
         <DetailItem
           label={m.video_info_codec()}
           value={item.codecString ?? codecBadgeLabel ?? EMPTY_VALUE}
           mono={Boolean(item.codecString)}
         />
-        <DetailItem label={m.video_info_bitrate()} value={bitrate ?? EMPTY_VALUE} />
-        {showPeakBitrate && peakBitrate && peakBitrate !== bitrate ? (
-          <DetailItem label={m.video_info_peak_bitrate()} value={peakBitrate} />
-        ) : null}
+        <DetailItem
+          label={m.video_info_pixel_format()}
+          value={item.pixelFormat ?? EMPTY_VALUE}
+          mono
+        />
         <DetailItem label={m.video_info_size()} value={size ?? EMPTY_VALUE} />
         <DetailItem
           label={m.video_info_color_tags()}
           value={colorLine ?? EMPTY_VALUE}
-          className={
-            showPeakBitrate && peakBitrate && peakBitrate !== bitrate
-              ? 'col-span-2 sm:col-span-4'
-              : 'col-span-2 sm:col-span-1'
-          }
+          className={peakBandwidth ? undefined : 'sm:col-span-2'}
         />
+        <DetailItem
+          label={hlsCodec ? m.video_info_average_stream_bandwidth() : m.video_info_bitrate()}
+          value={bitrate ?? EMPTY_VALUE}
+        />
+        {peakBandwidth && (
+          <DetailItem label={m.video_info_peak_stream_bandwidth()} value={peakBandwidth} />
+        )}
       </dl>
 
       {nclc && (nclc.primariesLabel || nclc.transferLabel || nclc.matrixLabel) && (
@@ -250,6 +252,11 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
                           : originalCodec
                         : EMPTY_VALUE
                     }
+                  />
+                  <DetailItem
+                    label={m.video_info_pixel_format()}
+                    value={meta?.pixelFormat ?? EMPTY_VALUE}
+                    mono
                   />
                   <DetailItem
                     label={m.video_info_bitrate()}
@@ -386,8 +393,7 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
                             `${group.codec}-${rendition.resolution ?? rendition.height}-${index}`
                           }
                           item={rendition}
-                          fallbackCodec={group.codec}
-                          showPeakBitrate
+                          hlsCodec={group.codec}
                         />
                       ))}
                     </div>

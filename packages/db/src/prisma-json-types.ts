@@ -154,6 +154,7 @@ declare global {
       peakBitrate?: number
       size?: number
       bitDepth?: number
+      pixelFormat?: string
       colorPrimaries?: string
       colorTransfer?: string
       colorSpace?: string
@@ -191,6 +192,7 @@ declare global {
       bitRate: number
       videoBitRate?: number
       videoBitDepth?: number
+      pixelFormat?: string
       frameRate: number
       totalFrames: number
       startTimecode: string

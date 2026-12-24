@@ -211,6 +211,7 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
           bitRate: info.bitRate,
           videoBitRate: info.videoBitRate,
           videoBitDepth: info.videoBitDepth,
+          pixelFormat: info.pixelFormat,
           hdr10Metadata: info.hdr10Metadata,
           frameRate: info.frameRate,
           totalFrames: info.totalFrames,
