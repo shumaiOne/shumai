@@ -198,7 +198,10 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 min-h-0 [&>div>div]:block!">
+        <ScrollArea
+          className="flex flex-col flex-1 min-h-0 overflow-hidden [&>div>div]:block!"
+          viewportProps={{ className: 'flex-1 min-h-0' }}
+        >
           <div className="px-6 py-5 space-y-6">
             {/* Original Video Section */}
             <section className="space-y-3">

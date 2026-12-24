@@ -7,7 +7,8 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router'
-import type { ShareLinkInfo } from '@shumai/dtos'
+import type { AssetInfo, FieldInfo, ShareLinkInfo } from '@shumai/dtos'
+import { FileViewerRightSidebar } from '@/ui/components/file-viewer-right-sidebar'
 import { ShareLinkCreatedDialog } from '@/ui/components/share-link-created-dialog'
 import type { MediaController } from '@/ui/components/viewers/types'
 import VideoPlayer from '@/ui/components/viewers/video/video-viewer'
@@ -342,6 +343,229 @@ function ShareDialogHarness(): ReactElement {
   )
 }
 
+const VIDEO_INFO_HARNESS_ASSET: AssetInfo = {
+  id: 'video-info-1',
+  name: 'hero_master_4k_hdr10.mov',
+  type: 'file',
+  status: 'processed',
+  fileCount: 0,
+  sizeByte: 420_000_000,
+  proxyType: 'video',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  fieldValues: [
+    { fieldId: 'custom-director', value: 'Jane Doe' },
+    { fieldId: 'custom-stage', value: 'review' },
+  ],
+  media: {
+    proxyType: 'video',
+    original: {
+      key: 'files/hero_master_4k_hdr10.mov',
+      filesizeInBytes: 420_000_000,
+      codec: 'hevc',
+    },
+    metadata: {
+      originalWidth: 3840,
+      originalHeight: 2160,
+      duration: 95,
+      bitRate: 35_400_000,
+      videoBitRate: 34_000_000,
+      videoBitDepth: 10,
+      frameRate: 23.976,
+      totalFrames: 2278,
+      startTimecode: '01:00:00:00',
+      hasAudio: true,
+      videoCodec: 'hevc',
+      audioCodec: 'pcm_s24le',
+      audioChannels: 2,
+      audioSampleRate: 48000,
+      audioBitDepth: 24,
+      colorPrimaries: 'bt2020',
+      colorTransfer: 'smpte2084',
+      colorSpace: 'bt2020nc',
+      colorRange: 'tv',
+      isHdr: true,
+      hdrType: 'pq',
+      hdr10Metadata: {
+        masterDisplay: 'G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+        maxCll: '1000,400',
+      },
+    },
+    videoTranscodes: [
+      {
+        key: 'files/hero-1080p-hdr-hevc.mp4',
+        resolution: '1080p',
+        width: 1920,
+        height: 1080,
+        codec: 'hevc',
+        codecString: 'hvc1.2.4.L120.B0',
+        bitrate: 8_500_000,
+        size: 101_000_000,
+        bitDepth: 10,
+        hdr: true,
+        videoRange: 'pq',
+        colorPrimaries: 'bt2020',
+        colorTransfer: 'smpte2084',
+        colorSpace: 'bt2020nc',
+        colorRange: 'tv',
+      },
+      {
+        key: 'files/hero-1080p.mp4',
+        resolution: '1080p',
+        width: 1920,
+        height: 1080,
+        codec: 'h264',
+        codecString: 'avc1.640028',
+        bitrate: 6_200_000,
+        size: 74_000_000,
+        bitDepth: 8,
+        hdr: false,
+        videoRange: 'sdr',
+        colorPrimaries: 'bt709',
+        colorTransfer: 'bt709',
+        colorSpace: 'bt709',
+        colorRange: 'tv',
+      },
+      {
+        key: 'files/hero-720p.mp4',
+        resolution: '720p',
+        width: 1280,
+        height: 720,
+        codec: 'h264',
+        codecString: 'avc1.64001f',
+        bitrate: 3_200_000,
+        size: 38_000_000,
+        bitDepth: 8,
+        hdr: false,
+        videoRange: 'sdr',
+        colorPrimaries: 'bt709',
+        colorTransfer: 'bt709',
+        colorSpace: 'bt709',
+        colorRange: 'tv',
+      },
+    ],
+    hls: {
+      key: 'files/hls/master.m3u8',
+      codec: 'h264',
+      resolutions: [
+        {
+          resolution: '1080p',
+          width: 1920,
+          height: 1080,
+          codec: 'h264',
+          codecString: 'avc1.640028',
+          bitrate: 5_800_000,
+          peakBitrate: 7_900_000,
+          size: 69_000_000,
+          bitDepth: 8,
+          hdr: false,
+          videoRange: 'sdr',
+          colorPrimaries: 'bt709',
+          colorTransfer: 'bt709',
+          colorSpace: 'bt709',
+          colorRange: 'tv',
+        },
+        {
+          resolution: '720p',
+          width: 1280,
+          height: 720,
+          codec: 'h264',
+          codecString: 'avc1.64001f',
+          bitrate: 3_100_000,
+          peakBitrate: 4_500_000,
+          size: 37_000_000,
+          bitDepth: 8,
+          hdr: false,
+          videoRange: 'sdr',
+          colorPrimaries: 'bt709',
+          colorTransfer: 'bt709',
+          colorSpace: 'bt709',
+          colorRange: 'tv',
+        },
+      ],
+    },
+    hevcHls: {
+      key: 'files/hls/hevc/master.m3u8',
+      codec: 'hevc',
+      resolutions: [
+        {
+          resolution: '1080p',
+          width: 1920,
+          height: 1080,
+          codec: 'hevc',
+          codecString: 'hvc1.2.4.L120.B0',
+          bitrate: 7_400_000,
+          peakBitrate: 9_800_000,
+          size: 88_000_000,
+          bitDepth: 10,
+          hdr: true,
+          videoRange: 'pq',
+          colorPrimaries: 'bt2020',
+          colorTransfer: 'smpte2084',
+          colorSpace: 'bt2020nc',
+          colorRange: 'tv',
+        },
+      ],
+    },
+  },
+}
+
+const VIDEO_INFO_HARNESS_FIELDS: FieldInfo[] = [
+  {
+    id: 'custom-director',
+    scope: 'PROJECT',
+    readOnly: false,
+    visible: true,
+    description: '',
+    config: {
+      name: 'Director',
+      type: 'text',
+      text: {},
+    },
+  },
+  {
+    id: 'custom-stage',
+    scope: 'PROJECT',
+    readOnly: false,
+    visible: true,
+    description: '',
+    config: {
+      name: 'Review Stage',
+      type: 'select',
+      select: {
+        options: [{ id: 'review', displayName: 'Needs Review', color: 'red' }],
+      },
+    },
+  },
+]
+
+function VideoInfoHarness(): ReactElement {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false, enabled: false },
+        },
+      }),
+  )
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <div className="h-screen w-80 border-r border-border bg-background">
+        <FileViewerRightSidebar
+          teamId="team-1"
+          projectId="proj-1"
+          file={VIDEO_INFO_HARNESS_ASSET}
+          onSaveField={() => {}}
+          members={[]}
+          publicFields={VIDEO_INFO_HARNESS_FIELDS}
+          isPublic={false}
+        />
+      </div>
+    </QueryClientProvider>
+  )
+}
+
 const rootElement = document.getElementById('root')
 if (!rootElement) {
   throw new Error('Harness root element not found')
@@ -355,6 +579,8 @@ ReactDOM.createRoot(rootElement).render(
     <UploaderHarness />
   ) : currentView === 'share-dialog' ? (
     <ShareDialogHarness />
+  ) : currentView === 'video-info' ? (
+    <VideoInfoHarness />
   ) : (
     <Harness />
   ),

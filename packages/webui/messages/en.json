@@ -1914,5 +1914,6 @@
   "video_info_rotation": "Rotation",
   "video_info_bit_depth_value": "{bits}-bit",
   "video_info_hdr_mastering": "HDR10 Mastering",
-  "video_info_hdr_max_cll": "MaxCLL / MaxFALL"
+  "video_info_hdr_max_cll": "MaxCLL / MaxFALL",
+  "all_fields": "All Fields ({count})"
 }

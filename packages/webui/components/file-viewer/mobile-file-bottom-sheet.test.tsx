@@ -168,6 +168,25 @@ describe('MobileFileBottomSheet', () => {
       },
     } as AssetInfo
 
+    const customFields = [
+      {
+        id: 'field-1',
+        scope: 'PROJECT',
+        readOnly: false,
+        visible: true,
+        description: '',
+        config: { name: 'Director', type: 'text' as const, text: {} },
+      },
+      {
+        id: 'field-2',
+        scope: 'PROJECT',
+        readOnly: false,
+        visible: true,
+        description: '',
+        config: { name: 'Notes', type: 'longText' as const, longText: {} },
+      },
+    ]
+
     const { rerender } = render(
       <QueryClientProvider client={queryClient}>
         <MobileFileBottomSheet
@@ -176,6 +195,7 @@ describe('MobileFileBottomSheet', () => {
           file={videoFile}
           onSaveField={vi.fn()}
           members={[{ id: 'user-1', name: 'User One', role: 'owner' }]}
+          publicFields={customFields}
           heightPercent={50}
           onHeightPercentChange={vi.fn()}
           isPublic={false}
@@ -186,6 +206,7 @@ describe('MobileFileBottomSheet', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: /fields/i }), { button: 0 })
     fireEvent.click(screen.getByRole('tab', { name: /fields/i }))
     expect(screen.getByRole('button', { name: /video info/i })).toBeDefined()
+    expect(screen.getByText('All Fields (2)')).toBeDefined()
 
     rerender(
       <QueryClientProvider client={queryClient}>

@@ -1914,5 +1914,6 @@
   "video_info_rotation": "旋转角度",
   "video_info_bit_depth_value": "{bits}-bit",
   "video_info_hdr_mastering": "HDR10 母版元数据",
-  "video_info_hdr_max_cll": "MaxCLL / MaxFALL"
+  "video_info_hdr_max_cll": "MaxCLL / MaxFALL",
+  "all_fields": "所有字段 ({count})"
 }

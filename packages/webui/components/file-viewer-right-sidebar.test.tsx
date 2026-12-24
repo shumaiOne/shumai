@@ -361,6 +361,25 @@ describe('FileViewerRightSidebar - Comments Export', () => {
       },
     } as AssetInfo
 
+    const customFields = [
+      {
+        id: 'field-1',
+        scope: 'PROJECT',
+        readOnly: false,
+        visible: true,
+        description: '',
+        config: { name: 'Director', type: 'text' as const, text: {} },
+      },
+      {
+        id: 'field-2',
+        scope: 'PROJECT',
+        readOnly: false,
+        visible: true,
+        description: '',
+        config: { name: 'Notes', type: 'longText' as const, longText: {} },
+      },
+    ]
+
     const { rerender } = render(
       <QueryClientProvider client={queryClient}>
         <FileViewerRightSidebar
@@ -369,6 +388,7 @@ describe('FileViewerRightSidebar - Comments Export', () => {
           file={videoFile}
           onSaveField={vi.fn()}
           members={[{ id: 'user-1', name: 'User One', role: 'owner' }]}
+          publicFields={customFields}
           isPublic={false}
         />
       </QueryClientProvider>,
@@ -377,6 +397,7 @@ describe('FileViewerRightSidebar - Comments Export', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Fields' }), { button: 0 })
     fireEvent.click(screen.getByRole('tab', { name: 'Fields' }))
     expect(screen.getByRole('button', { name: /video info/i })).toBeDefined()
+    expect(screen.getByText('All Fields (2)')).toBeDefined()
 
     // Public share link must not show the video info card
     rerender(

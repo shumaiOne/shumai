@@ -488,24 +488,31 @@ export function FileViewerRightSidebar({
           <ScrollArea className="flex-1 px-4 min-h-0 [&>div>div]:block!">
             <div className="space-y-4 pb-4">
               {!isPublic && file.proxyType === 'video' && <VideoInfoCard file={file} />}
-              {sortedFields &&
-                sortedFields.length > 0 &&
-                sortedFields.map((field) => (
-                  <div key={field.id} className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                      {field.config?.name}
-                    </label>
-                    <div className="min-h-[28px]">
-                      <FieldRenderer
-                        fieldId={field.id}
-                        config={field.config}
-                        value={itemFieldValueMap[field.id!]?.value}
-                        onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
-                        readOnly={readOnly || field.readOnly || !canEdit}
-                      />
-                    </div>
+              {sortedFields && sortedFields.length > 0 && (
+                <>
+                  <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                    <span className="text-xs font-semibold text-foreground">
+                      {m.all_fields({ count: sortedFields.length })}
+                    </span>
                   </div>
-                ))}
+                  {sortedFields.map((field) => (
+                    <div key={field.id} className="space-y-1">
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {field.config?.name}
+                      </label>
+                      <div className="min-h-[28px]">
+                        <FieldRenderer
+                          fieldId={field.id}
+                          config={field.config}
+                          value={itemFieldValueMap[field.id!]?.value}
+                          onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
+                          readOnly={readOnly || field.readOnly || !canEdit}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           </ScrollArea>
         </TabsContent>

@@ -1844,5 +1844,6 @@
   "video_info_rotation": "회전",
   "video_info_bit_depth_value": "{bits}-bit",
   "video_info_hdr_mastering": "HDR10 마스터링",
-  "video_info_hdr_max_cll": "MaxCLL / MaxFALL"
+  "video_info_hdr_max_cll": "MaxCLL / MaxFALL",
+  "all_fields": "모든 필드 ({count})"
 }
