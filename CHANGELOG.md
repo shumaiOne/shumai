@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **video**: Click the Video Info card in the Fields panel to compare the original video and each MP4 and HLS proxy. Details include codec, resolution, pixel format, bit depth, color tags, color range, file size, and bitrate. HLS streams show average and peak stream bandwidth.
+
 ### Fixed
 
 ### Changed

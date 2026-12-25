@@ -1,4 +1,5 @@
 import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
+import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import { client } from '@/ui/api/client'
 import { MessageCard } from '@/ui/components/chat/message-card'
@@ -284,6 +285,7 @@ export function MobileFileBottomSheet({
   }
 
   const isCollapsed = heightPercent <= 15
+  const showVideoInfo = !isPublic && file?.proxyType === 'video'
 
   return (
     <div
@@ -452,30 +454,40 @@ export function MobileFileBottomSheet({
           )}
         >
           <ScrollArea className="flex-1 px-3 py-2 min-h-0 [&>div>div]:block!">
-            {sortedFields && sortedFields.length > 0 ? (
-              <div className="space-y-4 pb-6">
-                {sortedFields.map((field) => (
-                  <div key={field.id} className="space-y-1.5">
-                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                      {field.config?.name}
-                    </label>
-                    <div className="min-h-[32px]">
-                      <FieldRenderer
-                        fieldId={field.id}
-                        config={field.config}
-                        value={itemFieldValueMap[field.id!]?.value}
-                        onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
-                        readOnly={readOnly || field.readOnly || !canEdit}
-                      />
-                    </div>
+            <div className="space-y-4 pb-6">
+              {showVideoInfo && file && <VideoInfoCard file={file} />}
+              {sortedFields && sortedFields.length > 0 ? (
+                <>
+                  <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                    <span className="text-xs font-semibold text-foreground">
+                      {m.all_fields({ count: sortedFields.length })}
+                    </span>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                No custom fields defined
-              </div>
-            )}
+                  {sortedFields.map((field) => (
+                    <div key={field.id} className="space-y-1.5">
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                        {field.config?.name}
+                      </label>
+                      <div className="min-h-[32px]">
+                        <FieldRenderer
+                          fieldId={field.id}
+                          config={field.config}
+                          value={itemFieldValueMap[field.id!]?.value}
+                          onSave={canEdit ? (val) => onSaveField(field.id!, val) : undefined}
+                          readOnly={readOnly || field.readOnly || !canEdit}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                !showVideoInfo && (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    {m.no_fields_found()}
+                  </div>
+                )
+              )}
+            </div>
           </ScrollArea>
         </TabsContent>
       </Tabs>

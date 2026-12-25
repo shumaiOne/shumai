@@ -152,6 +152,13 @@ declare global {
       videoRange?: import('@shumai/dtos').VideoProxyRange
       bitrate?: number
       peakBitrate?: number
+      size?: number
+      bitDepth?: number
+      pixelFormat?: string
+      colorPrimaries?: string
+      colorTransfer?: string
+      colorSpace?: string
+      colorRange?: string
       masteringDisplay?: boolean
     }
 
@@ -185,6 +192,7 @@ declare global {
       bitRate: number
       videoBitRate?: number
       videoBitDepth?: number
+      pixelFormat?: string
       frameRate: number
       totalFrames: number
       startTimecode: string
@@ -196,6 +204,7 @@ declare global {
       colorTransfer?: string
       colorPrimaries?: string
       colorSpace?: string
+      colorRange?: string
       isHdr?: boolean
       hdrType?: HdrType
       hdr10Metadata?: Hdr10Metadata

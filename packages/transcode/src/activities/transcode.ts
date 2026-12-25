@@ -211,6 +211,7 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
           bitRate: info.bitRate,
           videoBitRate: info.videoBitRate,
           videoBitDepth: info.videoBitDepth,
+          pixelFormat: info.pixelFormat,
           hdr10Metadata: info.hdr10Metadata,
           frameRate: info.frameRate,
           totalFrames: info.totalFrames,
@@ -224,6 +225,7 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
           colorTransfer: info.colorTransfer,
           colorPrimaries: info.colorPrimaries,
           colorSpace: info.colorSpace,
+          ...(info.colorRange !== undefined && { colorRange: info.colorRange }),
           isHdr: info.isHdr,
           hdrType: info.hdrType,
           dvProfile: info.dvProfile,
@@ -402,13 +404,19 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
     })
   }
 
+  const isPreview = res === '180p'
+  const shouldInspect = isHevc || !isPreview
+
   try {
     const existing = await s3Service.headObject(bucket, key).catch(() => undefined)
     if (existing) {
-      if (!isHevc) return { ...params.videoSpec, key }
-      await ensureLocalMediaFile(key, outputFile)
-      const encoded = await transcodeService.inspectMp4Proxy(outputFile)
-      return { ...params.videoSpec, key, ...encoded }
+      const size = existing.size > 0 ? existing.size : undefined
+      if (!shouldInspect) {
+        return { ...params.videoSpec, key, ...(size !== undefined && { size }) }
+      }
+      const cachedInput = await s3Service.resolveInput(bucket, key)
+      const encoded = await transcodeService.inspectMp4Proxy(cachedInput)
+      return { ...params.videoSpec, key, ...(size !== undefined && { size }), ...encoded }
     }
 
     await ensureLocalMediaFile(params.assetKey, params.filePath)
@@ -455,14 +463,14 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
     })
 
     signal?.throwIfAborted()
-    const encoded = isHevc ? await transcodeService.inspectMp4Proxy(outputFile) : undefined
+    const encoded = shouldInspect ? await transcodeService.inspectMp4Proxy(outputFile) : undefined
     const stat = fs.statSync(outputFile)
     const stream = Bun.file(outputFile).stream()
     await ensureAssetNotPurging(params.assetKey)
     signal?.throwIfAborted()
     await s3Service.putObject(bucket, key, stream, stat.size, 'video/mp4')
 
-    return { ...params.videoSpec, key, ...encoded }
+    return { ...params.videoSpec, key, size: stat.size, ...encoded }
   } catch (err) {
     const { code, message } = getErrorDetails(err)
     const lowerMsg = message.toLowerCase()
@@ -488,6 +496,7 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
       lowerMsg.includes('spawn') ||
       lowerMsg.includes('format') ||
       lowerMsg.includes('no video stream found') ||
+      lowerMsg.includes('codec configuration') ||
       lowerMsg.includes('zscale') ||
       lowerMsg.includes('tonemap')
     ) {
@@ -612,7 +621,7 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
 
       signal?.throwIfAborted()
       const { bitrate, peakBitrate } = measureHlsBandwidth(ladderDir)
-      const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'init.mp4'))
+      const encoded = await transcodeService.inspectMp4Proxy(path.join(ladderDir, 'index.m3u8'))
       renditionSpecs.push({
         resolution: ladder,
         ...encoded,
@@ -623,23 +632,14 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
         hasAudio,
       })
 
-      mediaResolutions.push({
-        resolution: ladder,
-        ...encoded,
-        bitrate,
-        peakBitrate,
-        hdr: isHdr,
-        codec: params.codec,
-        videoRange: params.videoRange,
-        masteringDisplay: isHevc && Boolean(params.hdr10Metadata?.masterDisplay),
-      })
-
       await ensureAssetNotPurging(params.assetKey)
       const files = fs.readdirSync(ladderDir)
+      let renditionSize = 0
       for (const file of files) {
         signal?.throwIfAborted()
         const localFilePath = path.join(ladderDir, file)
         const stat = fs.statSync(localFilePath)
+        renditionSize += stat.size
         const s3Key = path.posix.join(hlsDirKey, ladder, file)
         let contentType = 'application/octet-stream'
         if (file.endsWith('.m3u8')) {
@@ -653,6 +653,18 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
         const stream = Bun.file(localFilePath).stream()
         await s3Service.putObject(bucket, s3Key, stream, stat.size, contentType)
       }
+
+      mediaResolutions.push({
+        resolution: ladder,
+        ...encoded,
+        bitrate,
+        peakBitrate,
+        size: renditionSize,
+        hdr: isHdr,
+        codec: params.codec,
+        videoRange: params.videoRange,
+        masteringDisplay: isHevc && Boolean(params.hdr10Metadata?.masterDisplay),
+      })
     }
 
     const masterContent = buildHlsMasterPlaylist(renditionSpecs)
@@ -697,6 +709,7 @@ async function encodeHls(params: HlsActivityParams): Promise<PrismaJson.HlsInfo>
       lowerMsg.includes('spawn') ||
       lowerMsg.includes('format') ||
       lowerMsg.includes('no video stream found') ||
+      lowerMsg.includes('codec configuration') ||
       lowerMsg.includes('zscale') ||
       lowerMsg.includes('tonemap')
     ) {

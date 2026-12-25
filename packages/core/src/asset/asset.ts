@@ -3013,7 +3013,7 @@ export class AssetService {
         media.original = {
           key,
           filesizeInBytes: Number(latestVersion.sizeByte),
-          codec: '',
+          codec: media.metadata?.videoCodec ?? '',
         }
       }
 
