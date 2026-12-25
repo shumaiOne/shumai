@@ -439,6 +439,20 @@ describe('transcodeVideoWorkflow', () => {
       expectedHevc: { hdr: true, videoRange: 'pq', masteringDisplay: true },
     },
     {
+      name: 'Dolby Vision Profile 8.2 (SDR)',
+      metadata: {
+        videoBitDepth: 10,
+        isHdr: false,
+        hdrType: 'sdr' as const,
+        dvProfile: 8,
+        dvCompatibilityId: 2,
+        colorTransfer: 'bt709',
+        colorPrimaries: 'bt709',
+        colorSpace: 'bt709',
+      },
+      expectedHevc: { hdr: false, videoRange: 'sdr', masteringDisplay: false },
+    },
+    {
       name: 'Dolby Vision Profile 5',
       metadata: {
         videoBitDepth: 10,
@@ -514,6 +528,18 @@ describe('transcodeVideoWorkflow', () => {
     await transcodeVideoWorkflow(task)
 
     if (expectedHevc) {
+      const expectH264ToneMap = expectedHevc.hdr
+      expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toneMapToSdr: expectH264ToneMap,
+          videoSpec: expect.objectContaining({
+            resolution: '1080p',
+            codec: 'h264',
+            hdr: false,
+            videoRange: expectH264ToneMap ? 'sdr' : undefined,
+          }),
+        }),
+      )
       expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
         expect.objectContaining({
           toneMapToSdr: false,

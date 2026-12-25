@@ -233,6 +233,8 @@ describe('Transcode Activities', () => {
       colorTransfer: 'bt709',
       colorSpace: 'bt709',
       colorRange: 'tv',
+      dvProfile: 8,
+      dvCompatibilityId: 2,
       rotation: -90,
       mimeType: 'video/mp4',
     })
@@ -256,6 +258,8 @@ describe('Transcode Activities', () => {
     expect(result.metadata?.audioSampleRate).toBe(48000)
     expect(result.metadata?.audioBitDepth).toBe(16)
     expect(result.metadata?.colorRange).toBe('tv')
+    expect(result.metadata?.dvProfile).toBe(8)
+    expect(result.metadata?.dvCompatibilityId).toBe(2)
     expect(metadataService.updateAssetMetadata).toHaveBeenCalledWith(
       asset.id,
       expect.arrayContaining([

@@ -226,6 +226,7 @@ describe('MediaProbe', () => {
             {
               side_data_type: 'DOVI configuration record',
               dv_profile: 8,
+              dv_bl_signal_compatibility_id: 2,
             },
           ],
         },
@@ -239,7 +240,132 @@ describe('MediaProbe', () => {
     expect(info.isHdr).toBe(false)
     expect(info.hdrType).toBe('sdr')
     expect(info.dvProfile).toBe(8)
+    expect(info.dvCompatibilityId).toBe(2)
   })
+
+  it.each([
+    {
+      name: 'Profile 8.1 with unknown transfer falls back to PQ and probes HDR10 metadata',
+      compatId: 1,
+      streamTransfer: 'unknown',
+      /* eslint-disable @typescript-eslint/naming-convention */
+      frameSideData: [
+        {
+          side_data_type: 'Mastering display metadata',
+          green_x: '13250/50000',
+          green_y: '34500/50000',
+          blue_x: '7500/50000',
+          blue_y: '3000/50000',
+          red_x: '34000/50000',
+          red_y: '16000/50000',
+          white_point_x: '15635/50000',
+          white_point_y: '16450/50000',
+          max_luminance: '10000000/10000',
+          min_luminance: '50/10000',
+        },
+        {
+          side_data_type: 'Content light level metadata',
+          max_content: 1000,
+          max_average: 400,
+        },
+      ],
+      /* eslint-enable @typescript-eslint/naming-convention */
+      expectedHdrType: 'pq' as const,
+      expectedTransfer: 'smpte2084',
+      expectHdr10: true,
+    },
+    {
+      name: 'Profile 8.6 with omitted transfer falls back to PQ',
+      compatId: 6,
+      streamTransfer: undefined,
+      frameSideData: [],
+      expectedHdrType: 'pq' as const,
+      expectedTransfer: 'smpte2084',
+      expectHdr10: false,
+    },
+    {
+      name: 'Profile 8.4 with unknown transfer falls back to HLG',
+      compatId: 4,
+      streamTransfer: 'unknown',
+      frameSideData: [],
+      expectedHdrType: 'hlg' as const,
+      expectedTransfer: 'arib-std-b67',
+      expectHdr10: false,
+    },
+    {
+      name: 'Profile 8.4 with bt2020-10 transfer and no HLG frame SEI falls back to HLG',
+      compatId: 4,
+      streamTransfer: 'bt2020-10',
+      frameSideData: [],
+      expectedHdrType: 'hlg' as const,
+      expectedTransfer: 'bt2020-10',
+      expectHdr10: false,
+    },
+  ])(
+    'getVideoInfo $name',
+    async ({
+      compatId,
+      streamTransfer,
+      frameSideData,
+      expectedHdrType,
+      expectedTransfer,
+      expectHdr10,
+    }) => {
+      /* eslint-disable @typescript-eslint/naming-convention */
+      const streamOutput = JSON.stringify({
+        format: { duration: '10.0', bit_rate: '25000000' },
+        streams: [
+          {
+            index: 0,
+            codec_type: 'video',
+            codec_name: 'hevc',
+            pix_fmt: 'yuv420p10le',
+            width: 3840,
+            height: 2160,
+            r_frame_rate: '24/1',
+            ...(streamTransfer !== undefined ? { color_transfer: streamTransfer } : {}),
+            color_primaries: 'unknown',
+            color_space: 'unknown',
+            side_data_list: [
+              {
+                side_data_type: 'DOVI configuration record',
+                dv_profile: 8,
+                dv_bl_signal_compatibility_id: compatId,
+              },
+            ],
+          },
+        ],
+      })
+      const frameOutput = JSON.stringify({
+        frames: [{ side_data_list: frameSideData }],
+      })
+      /* eslint-enable @typescript-eslint/naming-convention */
+
+      mockExec((_file, args, done) => {
+        done(null, {
+          stdout: args.includes('frame=color_transfer:frame_side_data')
+            ? frameOutput
+            : streamOutput,
+          stderr: '',
+        })
+      })
+
+      const info = await probe.getVideoInfo('dovi-p8-fallback.mp4')
+      expect(info.isHdr).toBe(true)
+      expect(info.hdrType).toBe(expectedHdrType)
+      expect(info.dvProfile).toBe(8)
+      expect(info.dvCompatibilityId).toBe(compatId)
+      expect(info.colorTransfer).toBe(expectedTransfer)
+      expect(info.colorPrimaries).toBeUndefined()
+      expect(info.colorSpace).toBeUndefined()
+      if (expectHdr10) {
+        expect(info.hdr10Metadata).toEqual({
+          masterDisplay: 'G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+          maxCll: '1000,400',
+        })
+      }
+    },
+  )
 
   it('getVideoInfo swaps width and height when Display Matrix side data has rotation -90', async () => {
     /* eslint-disable @typescript-eslint/naming-convention */

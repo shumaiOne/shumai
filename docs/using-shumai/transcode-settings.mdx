@@ -39,7 +39,7 @@ Choose a review format for sources with 10-bit color or higher. Shumai uses this
 | **H.264 + HEVC Main10**  | Create both copies. Shumai automatically plays Main10 when supported and falls back to H.264. Generating both copies takes more processing time and storage. |
 | **HEVC Main10 only**     | Create only the 10-bit review copy when reviewers have Main10-capable browsers or local players.                                                             |
 
-Main10 retains 10-bit color precision, which can reduce banding in gradients. It preserves HDR10 and HLG, including HDR10 static metadata when present. The H.264 path tone-maps HDR10 and HLG to 8-bit Rec.709 SDR in both H.264-only and dual mode. Dolby Vision Profile 8 sources use their compatible HDR10, HLG, or SDR base layer for Main10 proxies, while other Dolby Vision profiles (such as Profile 5) follow the H.264 path.
+Main10 retains 10-bit color precision, which can reduce banding in gradients. It preserves HDR10 and HLG, including HDR10 static metadata when present. The H.264 path tone-maps HDR10 and HLG to 8-bit Rec.709 SDR in both H.264-only and dual mode. Dolby Vision Profile 8 sources with a compatible HDR10, HLG, or SDR base layer also support Main10 proxies using that base layer, while incompatible Dolby Vision streams (such as Profile 5) fall back to H.264 only.
 
 In dual mode, Shumai checks browser support for Main10 and, for HDR, whether the browser and display can present HDR. The resolution selector shows the resolutions available for the codec Shumai chooses. If you use **HEVC Main10 only** and playback is unavailable, choose **Download video** when downloads are allowed and open the MP4 in a local player that supports HEVC Main10.
 

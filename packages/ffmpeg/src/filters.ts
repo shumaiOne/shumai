@@ -38,6 +38,7 @@ export function buildVideoInputArgs(
     | 'width'
     | 'height'
     | 'toneMapToSdr'
+    | 'hdr'
     | 'sourceHdrType'
     | 'sourceColorTransfer'
     | 'codec'
@@ -78,16 +79,28 @@ export function buildVideoInputArgs(
       }) +
       ',setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709' +
       ',sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA' +
-      ',sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL'
+      ',sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL' +
+      ',sidedata=mode=delete:type=DYNAMIC_HDR_PLUS' +
+      ',sidedata=mode=delete:type=DOVI_RPU_BUFFER' +
+      ',sidedata=mode=delete:type=DOVI_METADATA'
     : ''
+
+  const hdrTag =
+    params.hdr && !params.toneMapToSdr && !hwDecodeConfig
+      ? `,setparams=color_primaries=bt2020:color_trc=${
+          params.sourceHdrType === 'hlg' || params.sourceColorTransfer === 'arib-std-b67'
+            ? 'arib-std-b67'
+            : 'smpte2084'
+        }:colorspace=bt2020nc`
+      : ''
 
   let filterComplex: string
   if (params.overlayFile) {
     args.push('-i', params.overlayFile)
     const overlayFormat = params.codec === 'hevc' ? ':format=yuv420p10' : ''
-    filterComplex = `[${vPad}]scale=${params.width}:${params.height}${toneMap}[vscaled];[vscaled][1:v]overlay=0:0${overlayFormat}`
+    filterComplex = `[${vPad}]scale=${params.width}:${params.height}${toneMap}[vscaled];[vscaled][1:v]overlay=0:0${overlayFormat}${hdrTag}`
   } else {
-    filterComplex = `[${vPad}]${baseScale}${toneMap}`
+    filterComplex = `[${vPad}]${baseScale}${toneMap}${hdrTag}`
   }
 
   if (frameRate) {

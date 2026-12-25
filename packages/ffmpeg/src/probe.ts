@@ -182,18 +182,9 @@ export class MediaProbe {
       }
     }
 
-    let colorTransfer =
-      typeof videoStream.color_transfer === 'string'
-        ? videoStream.color_transfer.toLowerCase()
-        : undefined
-    const colorPrimaries =
-      typeof videoStream.color_primaries === 'string'
-        ? videoStream.color_primaries.toLowerCase()
-        : undefined
-    const colorSpace =
-      typeof videoStream.color_space === 'string'
-        ? videoStream.color_space.toLowerCase()
-        : undefined
+    let colorTransfer = this.normalizeStreamTag(videoStream.color_transfer)
+    const colorPrimaries = this.normalizeStreamTag(videoStream.color_primaries)
+    const colorSpace = this.normalizeStreamTag(videoStream.color_space)
     const colorRange = this.normalizeStreamTag(videoStream.color_range)
 
     let dvProfile: number | undefined
@@ -219,14 +210,25 @@ export class MediaProbe {
       colorPrimaries === 'bt2020' &&
       (videoBitDepth ?? 0) >= 10 &&
       colorTransfer !== 'arib-std-b67'
-    if (dvProfile !== 5 && (colorTransfer === 'smpte2084' || mayUseHlgSei)) {
+    const isDv8PqCompat = dvProfile === 8 && (dvCompatibilityId === 1 || dvCompatibilityId === 6)
+    const needsDv8ColorProbe =
+      dvProfile === 8 &&
+      !colorTransfer &&
+      (dvCompatibilityId === 1 || dvCompatibilityId === 4 || dvCompatibilityId === 6)
+    if (
+      dvProfile !== 5 &&
+      (colorTransfer === 'smpte2084' || mayUseHlgSei || isDv8PqCompat || needsDv8ColorProbe)
+    ) {
       const streamMetadata = readHdr10Metadata(videoStream.side_data_list ?? [])
       if (streamMetadata.masterDisplay && streamMetadata.maxCll) {
         hdr10Metadata = streamMetadata
       } else {
         const frame = await this.probeVideoColor(inputFile, videoStream.index)
-        if (frame?.color_transfer === 'arib-std-b67' && colorTransfer !== 'smpte2084') {
-          colorTransfer = frame.color_transfer
+        const frameTransfer = this.normalizeStreamTag(frame?.color_transfer)
+        if (frameTransfer === 'arib-std-b67' && colorTransfer !== 'smpte2084') {
+          colorTransfer = frameTransfer
+        } else if (frameTransfer === 'smpte2084' && !colorTransfer) {
+          colorTransfer = frameTransfer
         }
         hdr10Metadata = {
           ...streamMetadata,
@@ -241,28 +243,23 @@ export class MediaProbe {
     if (dvProfile === 5) {
       isHdr = true
       hdrType = 'dovi_p5'
-    } else if (dvProfile !== undefined) {
-      if (colorTransfer === 'smpte2084') {
-        isHdr = true
-        hdrType = 'pq'
-      } else if (colorTransfer === 'arib-std-b67') {
-        isHdr = true
-        hdrType = 'hlg'
-      } else {
-        isHdr = false
-        hdrType = 'sdr'
-      }
+    } else if (colorTransfer === 'smpte2084') {
+      isHdr = true
+      hdrType = 'pq'
+    } else if (colorTransfer === 'arib-std-b67') {
+      isHdr = true
+      hdrType = 'hlg'
+    } else if (dvProfile === 8 && (dvCompatibilityId === 1 || dvCompatibilityId === 6)) {
+      isHdr = true
+      hdrType = 'pq'
+      colorTransfer ??= 'smpte2084'
+    } else if (dvProfile === 8 && dvCompatibilityId === 4) {
+      isHdr = true
+      hdrType = 'hlg'
+      colorTransfer ??= 'arib-std-b67'
     } else {
-      if (colorTransfer === 'smpte2084') {
-        isHdr = true
-        hdrType = 'pq'
-      } else if (colorTransfer === 'arib-std-b67') {
-        isHdr = true
-        hdrType = 'hlg'
-      } else {
-        isHdr = false
-        hdrType = 'sdr'
-      }
+      isHdr = false
+      hdrType = 'sdr'
     }
 
     let rotation = 0
@@ -307,7 +304,7 @@ export class MediaProbe {
       videoBitRate,
       videoBitDepth,
       pixelFormat,
-      hdr10Metadata: colorTransfer === 'smpte2084' ? hdr10Metadata : undefined,
+      hdr10Metadata: hdrType === 'pq' ? hdr10Metadata : undefined,
       frameRate: fps || 30,
       totalFrames: totalFrames || 0,
       startTimecode,

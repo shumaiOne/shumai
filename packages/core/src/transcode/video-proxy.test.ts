@@ -28,6 +28,12 @@ describe('getVideoProxyCodecs', () => {
       expected: ['h264', 'hevc'],
     },
     {
+      name: 'Dolby Vision Profile 8.6 (Blu-ray HDR10 PQ) in dual mode',
+      mode: 'h264_hevc' as const,
+      video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 6, hdrType: 'pq' as const },
+      expected: ['h264', 'hevc'],
+    },
+    {
       name: 'Dolby Vision Profile 8.4 (HLG / iPhone) in dual mode',
       mode: 'h264_hevc' as const,
       video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 4, hdrType: 'hlg' as const },
@@ -46,9 +52,20 @@ describe('getVideoProxyCodecs', () => {
       expected: ['h264', 'hevc'],
     },
     {
-      name: 'Dolby Vision Profile 8 without compatibility ID when base layer is resolved',
+      name: 'Dolby Vision Profile 8 PQ without compatibility ID',
       mode: 'h264_hevc' as const,
       video: { videoBitDepth: 10, dvProfile: 8, hdrType: 'pq' as const },
+      expected: ['h264', 'hevc'],
+    },
+    {
+      name: 'Dolby Vision Profile 8 SDR without compatibility ID when transfer is bt709',
+      mode: 'h264_hevc' as const,
+      video: {
+        videoBitDepth: 10,
+        dvProfile: 8,
+        hdrType: 'sdr' as const,
+        colorTransfer: 'bt709',
+      },
       expected: ['h264', 'hevc'],
     },
     {
@@ -61,6 +78,30 @@ describe('getVideoProxyCodecs', () => {
       name: 'Dolby Vision Profile 8 with incompatible base layer (id 0)',
       mode: 'h264_hevc' as const,
       video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 0, hdrType: 'pq' as const },
+      expected: ['h264'],
+    },
+    {
+      name: 'Dolby Vision Profile 8 SDR with missing compatibility ID and unknown transfer',
+      mode: 'h264_hevc' as const,
+      video: { videoBitDepth: 10, dvProfile: 8, hdrType: 'sdr' as const },
+      expected: ['h264'],
+    },
+    {
+      name: 'Dolby Vision Profile 8 with mismatched compatibility ID (PQ id with SDR hdrType)',
+      mode: 'h264_hevc' as const,
+      video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 1, hdrType: 'sdr' as const },
+      expected: ['h264'],
+    },
+    {
+      name: 'Dolby Vision Profile 8 with mismatched compatibility ID (HLG id with SDR hdrType)',
+      mode: 'h264_hevc' as const,
+      video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 4, hdrType: 'sdr' as const },
+      expected: ['h264'],
+    },
+    {
+      name: 'Dolby Vision Profile 8 with reserved compatibility ID (id 5)',
+      mode: 'h264_hevc' as const,
+      video: { videoBitDepth: 10, dvProfile: 8, dvCompatibilityId: 5, hdrType: 'sdr' as const },
       expected: ['h264'],
     },
     {
