@@ -209,6 +209,7 @@ declare global {
       hdrType?: HdrType
       hdr10Metadata?: Hdr10Metadata
       dvProfile?: number
+      dvCompatibilityId?: number
       videoStreamIndex?: number
       audioStreamIndex?: number
       format: unknown

@@ -27,7 +27,16 @@ export function software(codec: VideoProxyCodec): EncoderConfig {
       ],
     }
   }
-  const presetArgs = ['-preset', 'medium', '-profile:v', 'main10', '-forced-idr', '1']
+  const presetArgs = [
+    '-preset',
+    'medium',
+    '-profile:v',
+    'main10',
+    '-forced-idr',
+    '1',
+    '-dolbyvision',
+    '0',
+  ]
   return {
     name: 'libx265',
     presetArgs,

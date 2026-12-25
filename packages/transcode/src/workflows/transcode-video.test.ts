@@ -405,6 +405,146 @@ describe('transcodeVideoWorkflow', () => {
     },
   )
 
+  it.each([
+    {
+      name: 'Dolby Vision Profile 8.4 (HLG)',
+      metadata: {
+        videoBitDepth: 10,
+        isHdr: true,
+        hdrType: 'hlg' as const,
+        dvProfile: 8,
+        dvCompatibilityId: 4,
+        colorTransfer: 'arib-std-b67',
+        colorPrimaries: 'bt2020',
+        colorSpace: 'bt2020nc',
+      },
+      expectedHevc: { hdr: true, videoRange: 'hlg', masteringDisplay: false },
+    },
+    {
+      name: 'Dolby Vision Profile 8.1 (PQ)',
+      metadata: {
+        videoBitDepth: 10,
+        isHdr: true,
+        hdrType: 'pq' as const,
+        dvProfile: 8,
+        dvCompatibilityId: 1,
+        colorTransfer: 'smpte2084',
+        colorPrimaries: 'bt2020',
+        colorSpace: 'bt2020nc',
+        hdr10Metadata: {
+          masterDisplay: 'G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+          maxCll: '1000,400',
+        },
+      },
+      expectedHevc: { hdr: true, videoRange: 'pq', masteringDisplay: true },
+    },
+    {
+      name: 'Dolby Vision Profile 5',
+      metadata: {
+        videoBitDepth: 10,
+        isHdr: true,
+        hdrType: 'dovi_p5' as const,
+        dvProfile: 5,
+      },
+      expectedHevc: null,
+    },
+  ])('handles $name in H.264 + HEVC Main10 mode', async ({ metadata, expectedHevc }) => {
+    const task: WorkflowTask = {
+      id: 'task-dv',
+      assetId: 'asset-dv',
+      type: WorkflowTaskType.transcode_video,
+      status: WorkflowTaskStatus.pending,
+      sessionId: null,
+      output: null,
+      payload: {
+        projectId: 'proj-1',
+        transcode: {
+          videoStrategy: 'best_match',
+          videoProxyMode: 'h264_hevc',
+          hlsEnabled: true,
+        },
+      },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      heartbeat: null,
+      teamId: 'team-1',
+      projectId: 'proj-1',
+      uid: 'task-uid-dv',
+      model: null,
+      inputTokens: 0,
+      outputTokens: 0,
+    }
+
+    mockActivities.getAssetActivity.mockResolvedValue({
+      id: 'asset-dv',
+      storageKey: { key: 'dv.mov' },
+      mediaType: 'video/quicktime',
+    })
+
+    mockActivities.getMediaInfoActivity.mockResolvedValue({
+      proxyType: 'video',
+      metadata: {
+        originalWidth: 1920,
+        originalHeight: 1080,
+        duration: 10,
+        frameRate: 30,
+        totalFrames: 300,
+        startTimecode: '00:00:00:00',
+        bitRate: 20_000_000,
+        hasAudio: false,
+        format: {},
+        ...metadata,
+      },
+      videoTranscodes: [],
+      imageTranscodes: [],
+    })
+
+    mockActivities.transcodeVideoActivity.mockImplementation(
+      async ({ videoSpec }: VideoActivityParams) => ({
+        ...videoSpec,
+        key: `dv-${videoSpec.resolution}-${videoSpec.codec}.mp4`,
+      }),
+    )
+    mockActivities.transcodeHlsActivity.mockImplementation(async ({ codec }) => ({
+      key: codec === 'hevc' ? 'hls/hevc/master.m3u8' : 'hls/master.m3u8',
+      resolutions: [],
+      ...(codec === 'hevc' ? { codec: 'hevc' as const } : {}),
+    }))
+
+    await transcodeVideoWorkflow(task)
+
+    if (expectedHevc) {
+      expect(mockActivities.transcodeVideoActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toneMapToSdr: false,
+          videoSpec: expect.objectContaining({
+            resolution: '1080p',
+            codec: 'hevc',
+            ...expectedHevc,
+          }),
+        }),
+      )
+      expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledTimes(2)
+      expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledWith(
+        expect.objectContaining({
+          codec: 'hevc',
+          toneMapToSdr: false,
+          videoRange: expectedHevc.videoRange,
+        }),
+      )
+    } else {
+      expect(mockActivities.transcodeVideoActivity).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          videoSpec: expect.objectContaining({ codec: 'hevc' }),
+        }),
+      )
+      expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledTimes(1)
+      expect(mockActivities.transcodeHlsActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ codec: 'h264' }),
+      )
+    }
+  })
+
   it('should run audio transcoding workflow successfully', async () => {
     const task: WorkflowTask = {
       id: 'task-audio',

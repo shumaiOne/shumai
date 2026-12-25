@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **video**: Generate HEVC Main10 review copies for Dolby Vision Profile 8 videos (such as iPhone HDR and HDR10-compatible Dolby Vision) using their standard base layer when HEVC Main10 proxies are enabled, while keeping incompatible Dolby Vision profiles (such as Profile 5) on H.264.
+
 ### Changed
 
 ## [0.7.6] - 2026-12-22

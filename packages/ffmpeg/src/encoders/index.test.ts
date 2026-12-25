@@ -64,7 +64,7 @@ describe.each(outputs)('$format baseline at 720p', ({ output }) => {
     [H264_ENCODER_CONFIGS.libx264, '-preset fast -crf 23 -bf 0 -maxrate 2500k -bufsize 5000k'],
     [
       HEVC_ENCODER_CONFIGS.libx265,
-      '-preset medium -profile:v main10 -forced-idr 1 -crf 25 -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p10le',
+      '-preset medium -profile:v main10 -forced-idr 1 -dolbyvision 0 -crf 25 -maxrate 2500k -bufsize 5000k -pix_fmt yuv420p10le',
     ],
     [H264_ENCODER_CONFIGS.h264_videotoolbox, '-b:v 2500k'],
     [HEVC_ENCODER_CONFIGS.hevc_videotoolbox, '-profile:v main10 -b:v 2500k'],

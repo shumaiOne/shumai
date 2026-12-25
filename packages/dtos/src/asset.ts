@@ -99,6 +99,7 @@ export const mediaMetadataSchema = z.object({
   hdrType: z.enum(['pq', 'hlg', 'dovi_p5', 'dovi_p8', 'sdr']).optional(),
   hdr10Metadata: hdr10MetadataSchema.optional(),
   dvProfile: z.number().optional(),
+  dvCompatibilityId: z.number().optional(),
 })
 export type MediaMetadata = z.infer<typeof mediaMetadataSchema>
 

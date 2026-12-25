@@ -229,6 +229,7 @@ export const getMediaInfoActivity = defineStep(async function getMediaInfoActivi
           isHdr: info.isHdr,
           hdrType: info.hdrType,
           dvProfile: info.dvProfile,
+          dvCompatibilityId: info.dvCompatibilityId,
           rotation: info.rotation,
           videoStreamIndex: info.videoStreamIndex,
           audioStreamIndex: info.audioStreamIndex,
