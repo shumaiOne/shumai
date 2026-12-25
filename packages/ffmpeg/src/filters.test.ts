@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSdrToneMapFilterChain } from './filters'
+import { buildSdrToneMapFilterChain, buildVideoInputArgs } from './filters'
 
 describe('HDR tone mapping', () => {
   it('buildSdrToneMapFilterChain constructs zscale + tonemap filter chain for PQ and HLG', () => {
@@ -63,4 +63,49 @@ describe('HDR tone mapping', () => {
       }),
     ).toThrow(/zscale and tonemap filters are required for HDR tone mapping/)
   })
+
+  it('buildVideoInputArgs strips static and dynamic HDR/DOVI side data when tone-mapping to SDR', () => {
+    const args = buildVideoInputArgs(
+      {
+        inputFile: 'dovi81.mp4',
+        width: 1280,
+        height: 720,
+        toneMapToSdr: true,
+        sourceHdrType: 'pq',
+        codec: 'h264',
+      },
+      { isVaapi: false, isQsv: false, isHevc: false },
+    )
+    const filter = args[args.indexOf('-filter_complex') + 1]
+    expect(filter).toContain('sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA')
+    expect(filter).toContain('sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL')
+    expect(filter).toContain('sidedata=mode=delete:type=DYNAMIC_HDR_PLUS')
+    expect(filter).toContain('sidedata=mode=delete:type=DOVI_RPU_BUFFER')
+    expect(filter).toContain('sidedata=mode=delete:type=DOVI_METADATA')
+  })
+
+  it.each([
+    { sourceHdrType: 'pq' as const, expectedTrc: 'smpte2084' },
+    { sourceHdrType: 'hlg' as const, expectedTrc: 'arib-std-b67' },
+  ])(
+    'buildVideoInputArgs sets explicit BT.2020/$expectedTrc frame params on HDR $sourceHdrType output',
+    ({ sourceHdrType, expectedTrc }) => {
+      const args = buildVideoInputArgs(
+        {
+          inputFile: 'dovi8-missing-vui.mp4',
+          width: 1280,
+          height: 720,
+          hdr: true,
+          toneMapToSdr: false,
+          sourceHdrType,
+          codec: 'hevc',
+        },
+        { isVaapi: false, isQsv: false, isHevc: true },
+      )
+      const filter = args[args.indexOf('-filter_complex') + 1]
+      expect(filter).toContain(
+        `setparams=color_primaries=bt2020:color_trc=${expectedTrc}:colorspace=bt2020nc`,
+      )
+    },
+  )
 })

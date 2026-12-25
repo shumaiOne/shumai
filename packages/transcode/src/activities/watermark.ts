@@ -244,6 +244,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
       let videoStreamIndex: number | undefined
       let audioStreamIndex: number | undefined
       let dvProfile: number | undefined
+      let dvCompatibilityId: number | undefined
 
       if (isVideo || is3d) {
         const info = await transcodeService.getVideoInfo(rawFilePath)
@@ -266,6 +267,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
         videoStreamIndex = info.videoStreamIndex
         audioStreamIndex = info.audioStreamIndex
         dvProfile = info.dvProfile
+        dvCompatibilityId = info.dvCompatibilityId
       } else if (isImage) {
         const info = await transcodeService.getImageInfo(rawFilePath)
         originalWidth = info.originalWidth
@@ -333,6 +335,7 @@ export const transcodeWatermarkMediaActivity = defineStep(
           isHdr: isHdr ?? originalMedia?.metadata?.isHdr,
           hdrType: hdrType ?? originalMedia?.metadata?.hdrType,
           dvProfile: dvProfile ?? originalMedia?.metadata?.dvProfile,
+          dvCompatibilityId: dvCompatibilityId ?? originalMedia?.metadata?.dvCompatibilityId,
           format: originalMedia?.metadata?.format ?? {},
         },
         original: {

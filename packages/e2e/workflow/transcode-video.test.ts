@@ -513,6 +513,274 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
     55000,
   )
 
+  it.each([
+    {
+      name: 'Dolby Vision Profile 8.1 (PQ) with missing VUI transfer',
+      dvProfile: 8,
+      compatId: 1,
+      omitTransferTag: true,
+      expectedHdrType: 'pq' as const,
+      expectedCodecs: ['h264', 'hevc'] as const,
+      expectedHevcTransfer: 'smpte2084',
+      expectedVideoRange: 'PQ',
+    },
+    {
+      name: 'Dolby Vision Profile 8.4 (HLG)',
+      dvProfile: 8,
+      compatId: 4,
+      omitTransferTag: false,
+      expectedHdrType: 'hlg' as const,
+      expectedCodecs: ['h264', 'hevc'] as const,
+      expectedHevcTransfer: 'arib-std-b67',
+      expectedVideoRange: 'HLG',
+    },
+    {
+      name: 'Dolby Vision Profile 5 (IPTPQc2)',
+      dvProfile: 5,
+      compatId: 0,
+      omitTransferTag: false,
+      expectedHdrType: 'dovi_p5' as const,
+      expectedCodecs: ['h264'] as const,
+      expectedHevcTransfer: undefined,
+      expectedVideoRange: undefined,
+    },
+  ])(
+    'transcodes synthetic $name end-to-end with real FFmpeg',
+    async ({
+      dvProfile,
+      compatId,
+      omitTransferTag,
+      expectedHdrType,
+      expectedCodecs,
+      expectedHevcTransfer,
+      expectedVideoRange,
+    }) => {
+      const buildDvvcBox = (profile: number, blCompatId: number): Buffer => {
+        const buf = Buffer.alloc(32)
+        buf.writeUInt32BE(32, 0)
+        buf.write('dvvC', 4, 'ascii')
+        buf[8] = 1
+        buf[9] = 0
+        const packed = ((profile & 0x7f) << 9) | ((3 & 0x3f) << 3) | (1 << 2) | (0 << 1) | 1
+        buf.writeUInt16BE(packed, 10)
+        buf[12] = (blCompatId & 0x0f) << 4
+        return buf
+      }
+
+      const injectBoxIntoHvc1 = (mp4: Buffer, child: Buffer): Buffer => {
+        const containers = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl'])
+        const walk = (start: number, end: number): Buffer => {
+          const chunks: Buffer[] = []
+          let pos = start
+          while (pos + 8 <= end) {
+            const size = mp4.readUInt32BE(pos)
+            const type = mp4.toString('ascii', pos + 4, pos + 8)
+            const boxEnd = pos + size
+            if (containers.has(type)) {
+              const inner = walk(pos + 8, boxEnd)
+              const hdr = Buffer.alloc(8)
+              hdr.writeUInt32BE(8 + inner.length, 0)
+              hdr.write(type, 4, 'ascii')
+              chunks.push(hdr, inner)
+            } else if (type === 'stsd') {
+              const inner = walk(pos + 16, boxEnd)
+              const hdr = Buffer.from(mp4.subarray(pos, pos + 16))
+              hdr.writeUInt32BE(16 + inner.length, 0)
+              chunks.push(hdr, inner)
+            } else if (type === 'hvc1') {
+              const updated = Buffer.concat([mp4.subarray(pos, boxEnd), child])
+              updated.writeUInt32BE(updated.length, 0)
+              chunks.push(updated)
+            } else {
+              chunks.push(mp4.subarray(pos, boxEnd))
+            }
+            pos = boxEnd
+          }
+          return Buffer.concat(chunks)
+        }
+        return walk(0, mp4.length)
+      }
+
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-dovi-'))
+      const bucket = process.env.S3_BUCKET!
+      const key = `proxy-modes/dovi-p${dvProfile}-c${compatId}/source.mp4`
+      const baseFile = path.join(directory, 'base.mp4')
+      const sourceFile = path.join(directory, 'source.mp4')
+
+      try {
+        const isHlg = expectedHdrType === 'hlg'
+        const x265Params = [
+          'pools=1',
+          'log-level=error',
+          ...(expectedHdrType === 'pq'
+            ? [
+                'master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)',
+                'max-cll=1000,400',
+              ]
+            : []),
+          ...(isHlg ? ['atc-sei=18'] : []),
+        ].join(':')
+
+        await execFileAsync('ffmpeg', [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=s=320x180:r=25:d=0.5',
+          ...(omitTransferTag
+            ? []
+            : [
+                '-vf',
+                `setparams=range=limited:color_primaries=bt2020:color_trc=${isHlg ? 'bt2020-10' : 'smpte2084'}:colorspace=bt2020nc`,
+                '-color_primaries',
+                'bt2020',
+                '-color_trc',
+                isHlg ? 'bt2020-10' : 'smpte2084',
+                '-colorspace',
+                'bt2020nc',
+              ]),
+          '-pix_fmt',
+          'yuv420p10le',
+          '-c:v',
+          'libx265',
+          '-tag:v',
+          'hvc1',
+          '-x265-params',
+          x265Params,
+          ...(omitTransferTag ? [] : ['-movflags', '+write_colr']),
+          baseFile,
+        ])
+
+        const doviBuffer = injectBoxIntoHvc1(
+          fs.readFileSync(baseFile),
+          buildDvvcBox(dvProfile, compatId),
+        )
+        fs.writeFileSync(sourceFile, doviBuffer)
+        await s3Service.putObject(bucket, key, doviBuffer, doviBuffer.length, 'video/mp4')
+
+        const team = await prisma.team.create({ data: { name: 'DOVI Proxy Test' } })
+        const project = await prisma.project.create({
+          data: { name: 'DOVI Proxies', teamId: team.id },
+        })
+        const storageKey = await prisma.storageKey.create({ data: { key } })
+        const asset = await prisma.asset.create({
+          data: {
+            name: 'source.mp4',
+            type: 'file',
+            status: 'uploaded',
+            mediaType: 'video/mp4',
+            projectId: project.id,
+            storageKeyId: storageKey.id,
+          },
+        })
+
+        const task = await prisma.workflowTask.create({
+          data: {
+            type: 'transcode_video',
+            status: 'pending',
+            assetId: asset.id,
+            projectId: project.id,
+            teamId: team.id,
+            payload: {
+              projectId: project.id,
+              transcode: {
+                videoProxyMode: 'h264_hevc',
+                hlsEnabled: true,
+                hlsResolutions: ['480p'],
+                h264HardwareAcceleration: 'off',
+                hevcHardwareAcceleration: 'off',
+              },
+            },
+          },
+        })
+
+        expect((await workflowService.executeWait(task, 45000)).status).toBe('completed')
+
+        const media = (await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })).media!
+        expect(media.metadata?.dvProfile).toBe(dvProfile)
+        expect(media.metadata?.dvCompatibilityId).toBe(compatId)
+        expect(media.metadata?.hdrType).toBe(expectedHdrType)
+        expect(media.videoTranscodes.map(({ codec }) => codec)).toEqual(expectedCodecs)
+
+        const probeVideoStream = async (file: string) => {
+          const { stdout } = await execFileAsync('ffprobe', [
+            '-v',
+            'error',
+            '-select_streams',
+            'v:0',
+            '-show_streams',
+            '-of',
+            'json',
+            file,
+          ])
+          return JSON.parse(stdout).streams[0] as Record<string, unknown>
+        }
+
+        const hasDoviSideData = (stream: Record<string, unknown>) =>
+          Array.isArray(stream.side_data_list) &&
+          (stream.side_data_list as Record<string, unknown>[]).some((entry) =>
+            String(entry.side_data_type ?? '')
+              .toLowerCase()
+              .includes('dovi'),
+          )
+
+        if (expectedHevcTransfer && expectedVideoRange) {
+          const hevcProxy = media.videoTranscodes.find(({ codec }) => codec === 'hevc')
+          assert(hevcProxy?.key)
+          const hevcFile = path.join(directory, 'out-hevc.mp4')
+          await s3Service.downloadToFile(bucket, hevcProxy.key, hevcFile)
+          const hevcStream = await probeVideoStream(hevcFile)
+          /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
+          expect(hevcStream).toMatchObject({
+            codec_name: 'hevc',
+            codec_tag_string: 'hvc1',
+            pix_fmt: 'yuv420p10le',
+            color_primaries: 'bt2020',
+            color_transfer: expectedHevcTransfer,
+            color_space: 'bt2020nc',
+          })
+          /* eslint-enable @typescript-eslint/naming-convention */
+          expect(hasDoviSideData(hevcStream)).toBe(false)
+
+          expect(media.hevcHls?.key).toBeDefined()
+          const hevcPlaylist = await assetService.getHlsMasterPlaylist({
+            assetId: asset.id,
+            codec: 'hevc',
+          })
+          expect(hevcPlaylist).toContain('CODECS="hvc1.')
+          expect(hevcPlaylist).toContain(`VIDEO-RANGE=${expectedVideoRange}`)
+
+          const hlsBaseDir = path.posix.dirname(media.hevcHls!.key)
+          const [initObj, segObj] = await Promise.all([
+            s3Service.getObject(bucket, path.posix.join(hlsBaseDir, '480p', 'init.mp4')),
+            s3Service.getObject(bucket, path.posix.join(hlsBaseDir, '480p', 'segment_000.m4s')),
+          ])
+          const hlsFile = path.join(directory, 'out-hevc-hls.mp4')
+          fs.writeFileSync(hlsFile, Buffer.concat([initObj.buffer, segObj.buffer]))
+          const hlsStream = await probeVideoStream(hlsFile)
+          /* eslint-disable @typescript-eslint/naming-convention -- FFprobe JSON field names. */
+          expect(hlsStream).toMatchObject({
+            codec_name: 'hevc',
+            codec_tag_string: 'hvc1',
+            pix_fmt: 'yuv420p10le',
+            color_primaries: 'bt2020',
+            color_transfer: expectedHevcTransfer,
+            color_space: 'bt2020nc',
+          })
+          /* eslint-enable @typescript-eslint/naming-convention */
+          expect(hasDoviSideData(hlsStream)).toBe(false)
+        } else {
+          expect(media.hevcHls).toBeUndefined()
+        }
+      } finally {
+        fs.rmSync(directory, { recursive: true, force: true })
+      }
+    },
+    55000,
+  )
+
   it('should run transcodeMedia workflow for a video asset successfully', async () => {
     // 1. Seed Database
     const team = await prisma.team.create({

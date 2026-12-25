@@ -590,6 +590,8 @@ describe('Watermark Activities', () => {
           hasAudio: false,
           format: {},
           bitRate: 1000,
+          dvProfile: 8,
+          dvCompatibilityId: 4,
         },
         original: { key: 'files/asset/raw.mp4', filesizeInBytes: 1000, codec: 'h264' },
         finishedAt: new Date().toISOString(),
@@ -627,6 +629,8 @@ describe('Watermark Activities', () => {
       })
 
       expect(media.hevcHls?.key).toContain(`hls-watermark-${config.id}-hevc/master.m3u8`)
+      expect(media.metadata?.dvProfile).toBe(8)
+      expect(media.metadata?.dvCompatibilityId).toBe(4)
       expect(transcodeService.transcodeVideo).toHaveBeenCalledWith(
         expect.objectContaining({ codec: 'h264', hardwareAcceleration: 'off' }),
       )
