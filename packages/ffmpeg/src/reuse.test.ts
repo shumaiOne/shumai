@@ -50,9 +50,28 @@ describe('MP4 reuse', () => {
     ).toBeUndefined()
   })
 
-  function packets(keys: number[]) {
-    return Array.from({ length: 250 }, (_, i) => `${i},1,${keys.includes(i) ? 'K__' : '___'}`)
+  function packets(keys: number[], count = 250, step = 1) {
+    return Array.from(
+      { length: count },
+      (_, i) => `${i * step},${step},${keys.includes(i) ? 'K__' : '___'}`,
+    )
   }
+
+  it.each([
+    { rate: 24000, step: 1001, gop: 120 },
+    { rate: 30000, step: 1001, gop: 150 },
+    { rate: 60000, step: 1001, gop: 300 },
+    { rate: 100, step: 1, gop: 501 },
+  ])('allows up to 5.010 seconds per GOP at $rate/$step fps', ({ rate, step, gop }) => {
+    const count = 2 * gop
+    const video = { time_base: `1/${rate}`, nb_frames: String(count), duration_ts: count * step }
+    const accepts = (secondKey: number) =>
+      hasReviewTiming(packets([0, secondKey], count, step).join('\n'), video, rate / step)
+
+    expect(accepts(gop)).toBe(true)
+    expect(accepts(gop + 1)).toBe(false)
+    expect(accepts(gop - 1)).toBe(false) // The final GOP is one frame too long.
+  })
 
   it('accepts five-second keyframe intervals including reordered B-frames', () => {
     const rows = packets([0, 125])

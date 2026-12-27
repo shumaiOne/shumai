@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **video**: Teams can reuse compatible MP4 uploads as matching review copies to preserve quality and save storage and processing time.
+- **video**: Teams can reuse compatible MP4 uploads as matching review copies to preserve quality and save storage and processing time. This includes videos with five-second keyframe intervals at 23.976, 29.97, and 59.94 fps.
 
 - **video**: Click the Video Info card in the Fields panel to compare the original video and each MP4 and HLS proxy. Details include codec, resolution, pixel format, bit depth, color tags, color range, file size, and bitrate. HLS streams show average and peak stream bandwidth.
 

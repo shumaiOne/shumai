@@ -1,6 +1,9 @@
 import { open } from 'node:fs/promises'
 import { runFfprobe } from './process'
 
+// A nominal five-second GOP at 30000/1001 fps spans 5.005 seconds (150 frames).
+const MAX_GOP_MS = 5000 + 10
+
 // Only a top-level moov before media data enables progressive playback.
 // Skip box payloads, including extended-size boxes, without reading the whole file.
 async function hasFastStart(file: string, size: number): Promise<boolean> {
@@ -108,7 +111,7 @@ export function hasReviewTiming(
   if (frames[0] !== 2) return false
   let lastKey = 0
   for (let i = 1; i <= count; i++) {
-    if ((i - lastKey) * step * num > 5 * den) return false
+    if ((i - lastKey) * step * num * 1000 > MAX_GOP_MS * den) return false
     if (frames[i] === 2) lastKey = i
   }
   return true
