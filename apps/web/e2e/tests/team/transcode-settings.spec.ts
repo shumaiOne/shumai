@@ -90,7 +90,13 @@ test('owner can opt in to original video reuse and disable it again', async ({ o
   await page.goto(`/teams/${teamId}/settings#transcode`)
   const toggle = page.getByRole('switch', { name: 'Reuse original video as proxy' })
   await expect(toggle).not.toBeChecked()
-  await expect(toggle).toHaveAccessibleDescription(/even when downloads are disabled/)
+  await expect(toggle).toHaveAccessibleDescription(
+    /only to the MP4 proxy.*resolution and codec.*HLS streams/,
+  )
+  await expect(page.getByRole('link', { name: 'View compatibility requirements' })).toHaveAttribute(
+    'href',
+    'https://docs.shumai.one/using-shumai/transcode-settings#reuse-original-video-as-proxy',
+  )
   for (const enabled of [true, false]) {
     await toggle.click()
     await expect(toggle).toBeChecked({ checked: enabled })

@@ -82,9 +82,11 @@ function DetailItem({
 
 function ProxyRenditionCard({
   item,
+  usesOriginal,
   hlsCodec,
 }: {
   item: VideoProxyItem
+  usesOriginal?: boolean
   hlsCodec?: VideoProxyCodec
 }) {
   const resLabel = getVideoResolutionLabel(item)
@@ -108,6 +110,11 @@ function ProxyRenditionCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {resLabel && <span className="text-xs font-semibold text-foreground">{resLabel}</span>}
           {dimensions && <span className="text-xs text-muted-foreground">{dimensions}</span>}
+          {usesOriginal && (
+            <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-medium">
+              {m.video_info_uses_original()}
+            </Badge>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {codecBadgeLabel && (
@@ -366,6 +373,7 @@ export function VideoInfoDialog({ open, onOpenChange, file }: VideoInfoDialogPro
                         proxy.key ?? `${proxy.resolution ?? proxy.height}-${proxy.codec ?? index}`
                       }
                       item={proxy}
+                      usesOriginal={Boolean(proxy.key) && proxy.key === file.media?.original?.key}
                     />
                   ))}
                 </div>

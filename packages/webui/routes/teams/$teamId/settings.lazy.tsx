@@ -1142,7 +1142,19 @@ export function TeamSettingsPage() {
                         {m.reuse_original_video()}
                       </CardTitle>
                       <CardDescription id="reuse-original-video-description">
-                        {m.reuse_original_video_description()}
+                        {m.reuse_original_video_description()}{' '}
+                        <a
+                          href={
+                            getLocale() === 'zh'
+                              ? 'https://docs.shumai.one/zh/using-shumai/transcode-settings#将原始视频用作代理'
+                              : 'https://docs.shumai.one/using-shumai/transcode-settings#reuse-original-video-as-proxy'
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary underline underline-offset-4"
+                        >
+                          {m.reuse_original_video_requirements()}
+                        </a>
                       </CardDescription>
                       <CardAction>
                         <Switch
