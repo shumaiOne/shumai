@@ -1,5 +1,5 @@
 import { measureHlsBandwidth } from './hls-bandwidth'
-import { runFfmpeg as executeFfmpeg } from '@shumai/ffmpeg'
+import { canReuseMp4, runFfmpeg as executeFfmpeg } from '@shumai/ffmpeg'
 import { encodeOptions, logEncode, reusableHls } from './encoding'
 import { AssetStatus, prisma, WorkflowTaskType, WorkflowTaskStatus } from '@shumai/db'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -356,6 +356,7 @@ export interface VideoActivityParams {
   assetKey: string
   filePath: string
   videoSpec: PrismaJson.VideoTranscode
+  reuseOriginalVideo?: boolean
   duration: number
   originalFps: number
   profile?: PrismaJson.TaskSpec['profile']
@@ -380,6 +381,16 @@ function profileDirectory({
   hardwareAcceleration,
 }: VideoActivityParams | HlsActivityParams) {
   return profile ? `p1-${profile.quality}-${hardwareAcceleration ?? 'off'}` : ''
+}
+
+export function withinReuseBitrate(
+  size: number,
+  duration: number,
+  limit = process.env.TRANSCODE_REUSE_MAX_BITRATE_MBPS,
+) {
+  const mbps = Number(limit)
+  const maxBps = (Number.isFinite(mbps) && mbps > 0 ? mbps : 40) * 1_000_000
+  return size > 0 && Number.isFinite(duration) && duration > 0 && (size * 8) / duration <= maxBps
 }
 
 async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.VideoTranscode> {
@@ -409,6 +420,36 @@ async function encodeVideo(params: VideoActivityParams): Promise<PrismaJson.Vide
   const shouldInspect = isHevc || !isPreview
 
   try {
+    if (params.reuseOriginalVideo && params.videoSpec.codec) {
+      await ensureLocalMediaFile(params.assetKey, params.filePath)
+      const size = fs.statSync(params.filePath).size
+      try {
+        if (
+          withinReuseBitrate(size, params.duration) &&
+          (await canReuseMp4(
+            params.filePath,
+            size,
+            params.videoSpec.codec,
+            params.originalFps,
+            signal,
+          ))
+        ) {
+          const info = await transcodeService.inspectMp4Proxy(params.filePath)
+          signal?.throwIfAborted()
+          logger.info(
+            { assetId: params.assetId, resolution: res, codec: params.videoSpec.codec },
+            'Reusing original MP4 as video proxy',
+          )
+          return { ...params.videoSpec, ...info, key: params.assetKey, size }
+        }
+      } catch (error) {
+        signal?.throwIfAborted()
+        logger.warn(
+          { error, assetId: params.assetId },
+          'Could not verify original MP4, encoding proxy',
+        )
+      }
+    }
     const existing = await s3Service.headObject(bucket, key).catch(() => undefined)
     if (existing) {
       const size = existing.size > 0 ? existing.size : undefined

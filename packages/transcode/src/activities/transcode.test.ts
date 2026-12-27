@@ -37,6 +37,7 @@ vi.mock('@shumai/core/src/transcode/video-chunk-sprite', () => ({
   sampleVideoChunkSprite: vi.fn(),
 }))
 import {
+  withinReuseBitrate,
   ensureLocalMediaFile,
   getMediaInfoActivity,
   overlayAnnotationsActivity,
@@ -946,6 +947,28 @@ describe('Transcode Activities', () => {
       nonRetryable: true,
       message: expect.stringContaining('Missing MP4 video codec configuration'),
     })
+  })
+
+  it('encodes a separate copy when the reuse probe cannot read the original', async () => {
+    vi.mocked(s3Service.headObject).mockRejectedValueOnce(new Error('Not found'))
+    vi.mocked(fs.statSync).mockReturnValue({ size: 123_456 } as fs.Stats)
+    const result = await transcodeVideoActivity({
+      assetKey: 'files/source.mp4',
+      filePath: '/tmp/missing-reuse-probe/source.mp4',
+      videoSpec: { resolution: '1080p', width: 1920, height: 1080, codec: 'h264' },
+      reuseOriginalVideo: true,
+      duration: 10,
+      originalFps: 30,
+    })
+    expect(transcodeService.transcodeVideo).toHaveBeenCalledOnce()
+    expect(result.key).toBe('files/source-1080p.mp4')
+    expect(s3Service.putObject).toHaveBeenCalledWith(
+      expect.any(String),
+      result.key,
+      expect.anything(),
+      123_456,
+      'video/mp4',
+    )
   })
 
   it('inspects freshly encoded H.264 proxies and saves size and color tags while skipping 180p preview inspection', async () => {
@@ -2465,5 +2488,28 @@ describe('Transcode Activities', () => {
         delete process.env.ENABLE_EMBEDDING_AGENT
       }
     })
+  })
+})
+
+describe('original reuse bitrate', () => {
+  it.each(['', '0', '-10', 'NaN', 'Infinity', '40'])(
+    'applies the 40 Mbps boundary for "%s"',
+    (value) => {
+      expect(withinReuseBitrate(10_000_000, 2, value)).toBe(true)
+      expect(withinReuseBitrate(10_000_001, 2, value)).toBe(false)
+    },
+  )
+
+  it('uses the worker limit for the entire file and rejects invalid durations', () => {
+    vi.stubEnv('TRANSCODE_REUSE_MAX_BITRATE_MBPS', '8.5')
+    try {
+      expect(withinReuseBitrate(1_062_500, 1)).toBe(true)
+      expect(withinReuseBitrate(1_062_501, 1)).toBe(false)
+      expect(withinReuseBitrate(1, 0)).toBe(false)
+      expect(withinReuseBitrate(1, Infinity)).toBe(false)
+      expect(withinReuseBitrate(0, 1)).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

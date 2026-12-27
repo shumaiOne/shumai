@@ -1,3 +1,4 @@
+import { availableMedia } from '@shumai/core/src/transcode/available-media'
 import { GoogleGenAI } from '@google/genai'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import {
@@ -209,7 +210,7 @@ export const getEmbeddingContextActivity = defineStep(
 
     return {
       agent,
-      asset,
+      asset: { ...asset, media: availableMedia(asset) },
       chunkDuration,
       chunkOverlap,
       embeddingProvider,

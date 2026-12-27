@@ -1,3 +1,4 @@
+import { availableMedia, originalUnavailable } from '@shumai/core/src/transcode/available-media'
 import { runFfmpeg } from '@shumai/ffmpeg'
 import { assetService } from '@shumai/core/src/asset/asset'
 import { logger } from '@shumai/core/src/logger'
@@ -253,7 +254,7 @@ export class CommentFrameService {
       throw new HTTPException(404, { message: 'Asset not found' })
     }
 
-    const media = asset.media as PrismaJson.MediaInfo | null
+    const media = availableMedia(asset)
     const proxyType = media?.proxyType ?? this.inferProxyType(asset.mediaType)
 
     if (proxyType !== 'video' && proxyType !== '3d' && proxyType !== 'pdf') {
@@ -404,9 +405,7 @@ export class CommentFrameService {
       targetKey = selectBestVideoProxyKey(params.media?.videoTranscodes)
       if (!targetKey) {
         const originalKey = params.asset.storageKey?.key
-        const isArchived =
-          Boolean(params.asset.storageKey?.isArchived) || params.asset.status === 'archived'
-        if (!originalKey || isArchived) {
+        if (!originalKey || originalUnavailable(params.asset)) {
           throw new HTTPException(422, {
             message: 'Original video file is archived and no proxy is available',
           })

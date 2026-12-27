@@ -8,6 +8,7 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
     'MP4 Transcoding',
     '10-bit video proxies',
     'Proxy quality',
+    'Reuse original video as proxy',
     'HLS Streaming',
     'Hardware Acceleration',
     'FFmpeg Threads',
@@ -82,6 +83,20 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
         (await borderWidth('H.264 + HEVC Main10')) - (await borderWidth('HEVC Main10 only')),
     )
     .toBeGreaterThan(0)
+})
+
+test('owner can opt in to original video reuse and disable it again', async ({ owner }) => {
+  const { page, teamId } = owner
+  await page.goto(`/teams/${teamId}/settings#transcode`)
+  const toggle = page.getByRole('switch', { name: 'Reuse original video as proxy' })
+  await expect(toggle).not.toBeChecked()
+  await expect(toggle).toHaveAccessibleDescription(/even when downloads are disabled/)
+  for (const enabled of [true, false]) {
+    await toggle.click()
+    await expect(toggle).toBeChecked({ checked: enabled })
+    await page.reload()
+    await expect(toggle).toBeChecked({ checked: enabled })
+  }
 })
 
 test('owner can change and persist proxy quality', async ({ owner }) => {

@@ -186,6 +186,19 @@ export async function transcodeVideoWorkflow(task: WorkflowTask): Promise<void> 
             hardwareAcceleration: getHardwareAcceleration(spec, codec),
             profile: isPreview ? undefined : spec.profile,
             videoSpec,
+            reuseOriginalVideo: Boolean(
+              spec.reuseOriginalVideo &&
+              !isPreview &&
+              asset.mediaType === 'video/mp4' &&
+              // Local storage chooses the inline playback MIME type by extension.
+              key.toLowerCase().endsWith('.mp4') &&
+              width === metadata.originalWidth &&
+              height === metadata.originalHeight &&
+              !metadata.rotation &&
+              !toneMapToSdr &&
+              metadata.dvProfile === undefined &&
+              (!metadata.isHdr || (codec === 'hevc' && hdrRange)),
+            ),
             toneMapToSdr,
           })
           if (isPreview) {

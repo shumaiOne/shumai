@@ -1,3 +1,4 @@
+import { availableMedia, originalUnavailable } from '@shumai/core/src/transcode/available-media'
 import { cancelWorkflowTask, prisma } from '@shumai/db'
 import {
   AncestorFolder,
@@ -2967,15 +2968,8 @@ export class AssetService {
         }
       }
 
-      const isOriginalUnavailable =
-        latestVersion.status === AssetStatus.archiving ||
-        latestVersion.status === AssetStatus.archived ||
-        latestVersion.status === AssetStatus.restoring ||
-        Boolean(latestVersion.storageKey?.isArchived)
-
-      let media: AssetInfo['media'] = latestVersion.media
-        ? structuredClone(latestVersion.media)
-        : null
+      const isOriginalUnavailable = originalUnavailable(latestVersion)
+      let media: AssetInfo['media'] = structuredClone(availableMedia(latestVersion))
       if (media && media.videoPreview?.key) {
         media.videoPreview.url = await s3Service.presign(
           process.env.S3_BUCKET || 'shumai',

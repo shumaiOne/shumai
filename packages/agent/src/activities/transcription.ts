@@ -1,3 +1,4 @@
+import { availableMedia } from '@shumai/core/src/transcode/available-media'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -73,9 +74,13 @@ export const extractTranscriptAudioActivity = defineStep(
         isDeleted: false,
         mediaType: { startsWith: 'video/' },
       },
-      select: { media: true },
+      select: {
+        media: true,
+        status: true,
+        storageKey: { select: { key: true, isArchived: true } },
+      },
     })
-    const proxyKey = selectTranscriptVideoProxyKey(asset?.media)
+    const proxyKey = asset && selectTranscriptVideoProxyKey(availableMedia(asset))
     if (!proxyKey) {
       throw ApplicationFailure.create({ message: transcriptionErrors.noProxy, nonRetryable: true })
     }

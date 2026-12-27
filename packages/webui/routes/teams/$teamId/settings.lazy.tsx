@@ -445,6 +445,7 @@ export function TeamSettingsPage() {
       toast.error(m.failed_update_settings())
     },
   }
+  const reuseOriginal = useMutation(settingsMutationOptions)
   const { mutate: updateSettings } = useMutation(settingsMutationOptions)
   const accelerationMutations = {
     h264: useMutation(settingsMutationOptions),
@@ -1134,6 +1135,31 @@ export function TeamSettingsPage() {
                       updateProfile({ teamId, data: { key: 'transcode.profile', value } })
                     }
                   />
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle id="reuse-original-video" role="heading" aria-level={3}>
+                        {m.reuse_original_video()}
+                      </CardTitle>
+                      <CardDescription id="reuse-original-video-description">
+                        {m.reuse_original_video_description()}
+                      </CardDescription>
+                      <CardAction>
+                        <Switch
+                          aria-labelledby="reuse-original-video"
+                          aria-describedby="reuse-original-video-description"
+                          checked={settings?.transcode?.reuseOriginalVideo ?? false}
+                          disabled={reuseOriginal.isPending}
+                          onCheckedChange={(value) =>
+                            reuseOriginal.mutate({
+                              teamId,
+                              data: { key: 'transcode.reuseOriginalVideo', value },
+                            })
+                          }
+                        />
+                      </CardAction>
+                    </CardHeader>
+                  </Card>
 
                   <Card>
                     <CardHeader>

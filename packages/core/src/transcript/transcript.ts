@@ -1,3 +1,4 @@
+import { availableMedia } from '@shumai/core/src/transcode/available-media'
 import { logger } from '@shumai/core/src/logger'
 import { getSystemAgentSetting } from '@shumai/core/src/agent/system-agents'
 import {
@@ -152,12 +153,17 @@ export class TranscriptService {
             isDeleted: false,
             mediaType: { startsWith: 'video/' },
           },
-          select: { media: true, project: { select: { id: true, teamId: true } } },
+          select: {
+            media: true,
+            status: true,
+            storageKey: { select: { key: true, isArchived: true } },
+            project: { select: { id: true, teamId: true } },
+          },
         })
         if (!asset?.project) {
           throw new HTTPException(400, { message: 'Transcripts require a processed video file' })
         }
-        if (!selectTranscriptVideoProxyKey(asset.media)) {
+        if (!selectTranscriptVideoProxyKey(availableMedia(asset))) {
           throw new HTTPException(400, { message: transcriptionErrors.noProxy })
         }
 

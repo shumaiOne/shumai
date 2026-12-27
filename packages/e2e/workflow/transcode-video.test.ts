@@ -129,6 +129,122 @@ describe('Workflow E2E - transcodeVideoWorkflow', () => {
   })
 
   it.each([
+    { name: 'avc', hevc: false, fast: true, enabled: true, reuse: true },
+    { name: 'dual', hevc: true, fast: true, enabled: true, reuse: true },
+    { name: 'no-fast-start', hevc: false, fast: false, enabled: true, reuse: false },
+    { name: 'disabled', hevc: false, fast: true, enabled: false, reuse: false },
+  ])('handles original MP4 reuse for $name', async ({ name, hevc, fast, enabled, reuse }) => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-reuse-'))
+    const bucket = process.env.S3_BUCKET!
+    const key = `reuse/${name}/source.mp4`
+    const file = path.join(directory, 'source.mp4')
+    try {
+      await execFileAsync('ffmpeg', [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=s=1280x720:r=25:d=1',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=d=1',
+        '-c:a',
+        'aac',
+        '-preset',
+        'ultrafast',
+        ...(hevc
+          ? [
+              '-c:v',
+              'libx265',
+              '-pix_fmt',
+              'yuv420p10le',
+              '-tag:v',
+              'hvc1',
+              '-x265-params',
+              'pools=1:log-level=error',
+            ]
+          : ['-c:v', 'libx264', '-bf', '2']),
+        '-color_primaries',
+        'bt709',
+        '-color_trc',
+        'bt709',
+        '-colorspace',
+        'bt709',
+        '-timecode',
+        '01:00:00:00',
+        ...(fast ? ['-movflags', '+faststart'] : []),
+        file,
+      ])
+      const bytes = fs.readFileSync(file)
+      await s3Service.putObject(bucket, key, bytes, bytes.length, 'video/mp4')
+      const team = await prisma.team.create({ data: { name: 'Reuse' } })
+      const project = await prisma.project.create({ data: { name: 'MP4', teamId: team.id } })
+      const asset = await prisma.asset.create({
+        data: {
+          name: 'source.mp4',
+          type: 'file',
+          status: 'uploaded',
+          mediaType: 'video/mp4',
+          project: { connect: { id: project.id } },
+          storageKey: { create: { key } },
+        },
+      })
+      const task = await prisma.workflowTask.create({
+        data: {
+          type: 'transcode_video',
+          status: 'pending',
+          assetId: asset.id,
+          projectId: project.id,
+          teamId: team.id,
+          payload: {
+            projectId: project.id,
+            transcode: {
+              reuseOriginalVideo: enabled,
+              videoStrategy: 'multi',
+              videoResolutions: ['480p', '720p'],
+              videoProxyMode: hevc ? 'h264_hevc' : 'h264',
+              poster: true,
+              sprite: true,
+              hlsEnabled: name === 'avc',
+              hlsResolutions: ['720p'],
+            },
+          },
+        },
+      })
+      await workflowService.executeWait(task, 45000)
+      const { media, status } = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
+      expect(status).toBe('processed')
+      assert(media)
+      expect(media.poster?.key).toBeTruthy()
+      expect(media.sprite?.key).toBeTruthy()
+      expect(media.videoPreview?.key).toContain('-180p.mp4')
+      expect(media.metadata?.startTimecode).toBe('01:00:00:00')
+      expect(media.videoTranscodes).toHaveLength(hevc ? 4 : 2)
+      if (name === 'avc') expect(media.hls?.key).toBeTruthy()
+      const target = media.videoTranscodes.find(
+        (t) => t.resolution === '720p' && t.codec === (hevc ? 'hevc' : 'h264'),
+      )
+      assert(target)
+      const proxyKey = key.replace('.mp4', hevc ? '-720p-hevc.mp4' : '-720p.mp4')
+      expect(target.key).toBe(reuse ? key : proxyKey)
+      expect(target.codecString).toMatch(hevc ? /^hvc1\./ : /^avc1\./)
+      if (reuse) {
+        expect(target.size).toBe(bytes.length)
+        await expect(s3Service.headObject(bucket, proxyKey)).rejects.toThrow('NoSuchKey')
+      }
+      for (const other of media.videoTranscodes.filter((t) => t !== target)) {
+        expect(other.key).toBeTruthy()
+        expect(other.key).not.toBe(key)
+      }
+      expect((await s3Service.getObject(bucket, key)).buffer.equals(bytes)).toBe(true)
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
     {
       source: 'sdr8',
       mode: 'hevc',

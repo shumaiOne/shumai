@@ -1,3 +1,4 @@
+import { availableMedia, originalUnavailable } from '@shumai/core/src/transcode/available-media'
 import * as path from 'path'
 import type { DownloadAssetOutput } from '@shumai/operations'
 import { AssetType, prisma, type Prisma } from '@shumai/db'
@@ -59,9 +60,11 @@ export class AssetDownloadService {
     for (const assetId of [...new Set(assetIds)]) {
       const asset = await this.resolveFile(assetId)
       const originalKey = asset.storageKey?.key
-      const proxyKey = opts.proxy
-        ? proxyKeyOf(asset.media as PrismaJson.MediaInfo | null)
-        : undefined
+      const isArchived = originalUnavailable(asset)
+      const media = availableMedia(asset)
+      // A silent scrub preview cannot replace the only archived review copy.
+      const lostOnlyProxy = asset.media?.videoTranscodes?.length && !media?.videoTranscodes?.length
+      const proxyKey = opts.proxy && !lostOnlyProxy ? proxyKeyOf(media) : undefined
       const key = proxyKey || originalKey
       if (!key) {
         throw new HTTPException(400, {
@@ -69,12 +72,6 @@ export class AssetDownloadService {
         })
       }
       const isOriginal = key === originalKey
-      const isArchived =
-        asset.status === 'archiving' ||
-        asset.status === 'archived' ||
-        asset.status === 'restoring' ||
-        Boolean(asset.storageKey?.isArchived)
-
       if (isArchived && (!opts.proxy || isOriginal)) {
         throw new HTTPException(409, {
           message: opts.proxy

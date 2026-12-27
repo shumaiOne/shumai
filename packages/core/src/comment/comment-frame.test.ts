@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { prisma, AssetType, AssetStatus } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { assetService } from '@shumai/core/src/asset/asset'
@@ -493,6 +493,7 @@ describe('CommentFrameService & AssetService print helpers', () => {
         parentId: subFolderId,
         creatorId: userId,
         storageKeyId: archivedKey.id,
+        media: mediaFixture({ proxyType: 'video', videoTranscodes: [{ key: archivedKey.key }] }),
       },
     })
 

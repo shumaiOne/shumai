@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { prisma } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import {
+  getAssetActivity,
   updateTaskStatusActivity,
   updateAssetStatusActivity,
   updateTaskUsageActivity,
@@ -10,6 +11,21 @@ import { WorkflowTaskStatus, WorkflowTaskType, AssetStatus } from '@shumai/db'
 
 describe('Task Activities', () => {
   setupTestDbHooks()
+
+  it('excludes the archived original from workflow inputs while retaining other renditions', async () => {
+    const asset = await prisma.asset.create({
+      data: {
+        name: 'clip.mp4',
+        type: 'file',
+        status: 'processed',
+        storageKey: { create: { key: 'clip.mp4', isArchived: true } },
+        media: mediaFixture({ videoTranscodes: [{ key: 'clip.mp4' }, { key: 'clip-480p.mp4' }] }),
+      },
+    })
+    const input = await getAssetActivity(asset.id)
+    expect(input).not.toBeNull()
+    expect(input?.media?.videoTranscodes.map((t) => t.key)).toEqual(['clip-480p.mp4'])
+  })
 
   it('should update task status', async () => {
     const task = await prisma.workflowTask.create({

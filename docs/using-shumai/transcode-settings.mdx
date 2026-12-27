@@ -11,7 +11,7 @@ Regardless of the selected transcoding strategy, Shumai's pipeline will **always
 
 ---
 
-![Video Transcoding settings showing all five cards](/transcode.webp)
+![Video Transcoding settings](/transcode.webp)
 
 ## MP4 Transcoding
 
@@ -42,6 +42,21 @@ Choose a review format for sources with 10-bit color or higher. Shumai uses this
 Main10 retains 10-bit color precision, which can reduce banding in gradients. It preserves HDR10 and HLG, including HDR10 static metadata when present. The H.264 path tone-maps HDR10 and HLG to 8-bit Rec.709 SDR in both H.264-only and dual mode. Dolby Vision Profile 8 sources with a compatible HDR10, HLG, or SDR base layer also support Main10 proxies using that base layer, while incompatible Dolby Vision streams (such as Profile 5) fall back to H.264 only.
 
 In dual mode, Shumai checks browser support for Main10 and, for HDR, whether the browser and display can present HDR. The resolution selector shows the resolutions available for the codec Shumai chooses. If you use **HEVC Main10 only** and playback is unavailable, choose **Download video** when downloads are allowed and open the MP4 in a local player that supports HEVC Main10.
+
+## Reuse original video as proxy
+
+Turn this on to save storage and preserve quality for new uploads. Shumai uses the uploaded file directly for the MP4 copy with matching dimensions and codec. Other sizes, codecs, the scrub preview, and HLS are generated as usual. The setting is off by default.
+
+For best results, export a fast-start MP4 with square pixels, constant frame rate, keyframes at most five seconds apart, and a single 4:2:0 video track. Use 8-bit H.264 (`avc1`) or 10-bit HEVC Main10 (`hvc1`), with one AAC-LC audio track or no audio. Files requiring rotation, tone mapping, or Dolby Vision processing are encoded as usual. If Shumai cannot verify compatibility, it generates a separate copy.
+
+The maximum average bitrate is **40 Mbps** including audio and container overhead. To change it, set `TRANSCODE_REUSE_MAX_BITRATE_MBPS` on each transcoding worker.
+
+<Warning>
+  Viewers of unwatermarked shares can access the original file, including its embedded metadata,
+  even when downloads are disabled. Watermarked shares use separately generated copies. Archiving
+  removes the reused playback option until restore. Keep another resolution or enable HLS if
+  playback must remain available while archived.
+</Warning>
 
 ## HLS Streaming
 

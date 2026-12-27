@@ -27,3 +27,5 @@ export {
   isHwDecodeEnabled,
   resolveHwDecodeInputArgs,
 } from './hardware'
+
+export { canReuseMp4 } from './reuse'
