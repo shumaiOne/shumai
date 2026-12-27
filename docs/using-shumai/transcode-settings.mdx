@@ -51,6 +51,25 @@ For best results, export a fast-start MP4 with square pixels, constant frame rat
 
 The maximum average bitrate is **40 Mbps** including audio and container overhead. To change it, set `TRANSCODE_REUSE_MAX_BITRATE_MBPS` on each transcoding worker.
 
+### Example with multiple MP4 resolutions and an HLS ladder
+
+Suppose you upload a compatible **1080p H.264 MP4 at 20 Mbps**. Under **Multi Resolutions**, you select 1080p and 720p for MP4. You also enable **HLS Streaming** and select 1080p, 720p, and 480p.
+
+| Output             | Reuse disabled | Reuse enabled     |
+| ------------------ | -------------- | ----------------- |
+| Original MP4       | Stored         | Stored            |
+| 1080p MP4          | Encoded        | **Uses original** |
+| 720p MP4           | Encoded        | Encoded           |
+| 1080p HLS          | Encoded        | Encoded           |
+| 720p HLS           | Encoded        | Encoded           |
+| 480p HLS           | Encoded        | Encoded           |
+| 180p scrub preview | Encoded        | Encoded           |
+
+With reuse enabled, Shumai skips encoding and storing a second 1080p MP4 and preserves the original video quality. It still encodes all three HLS resolutions separately, including 1080p.
+
+- **Best Match** — If the original qualifies and matches the selected resolution and codec, Shumai uses it as the single MP4 review copy.
+- **Incompatible uploads** — If the file exceeds the bitrate limit or fails another compatibility check, Shumai encodes all requested outputs as usual.
+
 <Warning>
   Viewers of unwatermarked shares can access the original file, including its embedded metadata,
   even when downloads are disabled. Watermarked shares use separately generated copies. Archiving
