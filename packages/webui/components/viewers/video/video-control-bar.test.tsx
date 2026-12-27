@@ -4,7 +4,7 @@ import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VideoControlBar } from './video-control-bar'
 import type { AssetInfo } from '@shumai/dtos'
-import type { DisplayTranscode, PlayerState } from './video-control-bar'
+import type { ControlBarProps, DisplayTranscode, PlayerState } from './video-control-bar'
 
 describe('VideoControlBar', () => {
   afterEach(() => {
@@ -56,16 +56,14 @@ describe('VideoControlBar', () => {
     },
   ]
 
-  it('renders download menu with HDR badge on HDR download items', async () => {
-    const handleDownload = vi.fn()
-
-    render(
+  function controls(props: Partial<ControlBarProps>) {
+    return (
       <VideoControlBar
         state={defaultState}
         zoom={1}
         isControlsVisible={true}
         buffered={50}
-        data={mockData}
+        data={{ ...mockData, media: { ...mockData.media, videoTranscodes: resolutions } }}
         resolutions={resolutions}
         togglePlay={vi.fn()}
         toggleLoop={vi.fn()}
@@ -73,7 +71,7 @@ describe('VideoControlBar', () => {
         handleVolumeChange={vi.fn()}
         changePlaybackRate={vi.fn()}
         changeResolution={vi.fn()}
-        handleDownload={handleDownload}
+        handleDownload={vi.fn()}
         toggleFullScreen={vi.fn()}
         onZoomChange={vi.fn()}
         onZoomReset={vi.fn()}
@@ -82,8 +80,51 @@ describe('VideoControlBar', () => {
         currentFrame={250}
         seekToFrame={vi.fn()}
         allowDownload={true}
-      />,
+        {...props}
+      />
     )
+  }
+
+  it('keeps HLS quality selectable and offers the reused MP4 for download only after restore', async () => {
+    const quality = { width: 1280, height: 720, resolution: '720p' }
+    const changeResolution = vi.fn()
+    const handleDownload = vi.fn()
+    const props = { resolutions: [quality], changeResolution, handleDownload }
+    const media = { ...mockData.media, isHls: true, videoTranscodes: [] }
+    const { rerender } = render(
+      controls({ ...props, data: { ...mockData, status: 'archived', media } }),
+    )
+    fireEvent.pointerDown(screen.getByRole('button', { name: '1080p' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: /720p/ }))
+    expect(changeResolution).toHaveBeenCalledWith(quality)
+
+    fireEvent.pointerDown(screen.getByTitle(/Download/i), { button: 0, ctrlKey: false })
+    const items = await screen.findAllByRole('menuitem')
+    expect(items).toHaveLength(1)
+    expect(items[0].getAttribute('aria-disabled')).toBe('true')
+    expect(handleDownload).not.toHaveBeenCalled()
+
+    const key = 'files/sample.mp4'
+    rerender(
+      controls({
+        ...props,
+        data: {
+          ...mockData,
+          status: 'processed',
+          media: { ...media, videoTranscodes: [{ ...quality, key }] },
+        },
+      }),
+    )
+    fireEvent.click(await screen.findByRole('menuitem', { name: /720p/ }))
+    expect(handleDownload).toHaveBeenCalledWith(key)
+  })
+
+  it('renders download menu with HDR badge on HDR download items', async () => {
+    const handleDownload = vi.fn()
+    render(controls({ handleDownload }))
 
     const downloadTrigger = screen.getByTitle(/Download/i)
     expect(downloadTrigger).toBeDefined()

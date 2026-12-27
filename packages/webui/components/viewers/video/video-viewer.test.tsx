@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { assetFixture } from '@/ui/test/asset-fixture'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VideoViewer from './video-viewer'
 import type { AssetInfo } from '@shumai/dtos'
-import { selectMain10Playback } from './use-video-proxy-playback'
+import { selectMain10Playback, useVideoProxyPlayback } from './use-video-proxy-playback'
 
 const { mockHlsInstance, mockHlsConstructor } = vi.hoisted(() => {
   const instance = {
@@ -120,6 +120,57 @@ describe('VideoViewer', () => {
   afterEach(() => {
     cleanup()
   })
+
+  it.each([true, false])(
+    'refreshes Main10 choices on restore and archive with AVC available %s',
+    async (includeAvc) => {
+      const probe = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('probably')
+      try {
+        const archived: AssetInfo = { ...proxyAsset(includeAvc), status: 'archived' }
+        const original = {
+          ...main10Proxy,
+          id: 'original',
+          key: 'files/original.mp4',
+          url: 'https://cdn.example.com/original.mp4',
+          resolution: '1080p',
+          width: 1920,
+          height: 1080,
+        }
+        const restored: AssetInfo = {
+          ...archived,
+          status: 'processed',
+          media: {
+            ...archived.media,
+            videoTranscodes: [original, ...(archived.media?.videoTranscodes ?? [])],
+          },
+        }
+        const { result, rerender } = renderHook((file: AssetInfo) => useVideoProxyPlayback(file), {
+          initialProps: archived,
+        })
+        const choices = () => result.current.resolutions.map((r) => r.resolution)
+        await waitFor(() => expect(choices()).toEqual(['720p']))
+        rerender(restored)
+        await waitFor(() => expect(choices()).toEqual(['1080p', '720p']))
+        probe.mockClear()
+        rerender({
+          ...restored,
+          media: {
+            ...restored.media,
+            videoTranscodes: restored.media?.videoTranscodes?.map((r) => ({
+              ...r,
+              url: r.url + '?refreshed',
+            })),
+          },
+        })
+        expect(choices()).toEqual(['1080p', '720p'])
+        expect(probe).not.toHaveBeenCalled()
+        rerender(archived)
+        await waitFor(() => expect(choices()).toEqual(['720p']))
+      } finally {
+        probe.mockRestore()
+      }
+    },
+  )
 
   it.each([true, false])(
     'shows an unsupported Main10 message with download access %s',

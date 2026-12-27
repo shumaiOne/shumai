@@ -82,6 +82,9 @@ describe('Public share version visibility', () => {
         media: mediaFixture({
           proxyType: 'video',
           videoTranscodes: [{ key, width: 1280, height: 720 }],
+          videoPreview: { key: 'files/final/preview.mp4' },
+          isHls: true,
+          hls: { key: 'files/final/master.m3u8', resolutions: [] },
         }),
       },
     })
@@ -99,7 +102,14 @@ describe('Public share version visibility', () => {
     })
     const watermarks = vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap')
     watermarks.mockResolvedValue(new Map())
-    expect(await read()).toMatchObject({ media: { videoTranscodes: [] } })
+    for (const status of ['archived', 'restoring', 'processed'] as const) {
+      await prisma.asset.update({ where: { id: latest }, data: { status } })
+      const pending = await read()
+      expect(pending.media).toMatchObject({ videoTranscodes: [], isHls: false })
+      expect(pending.media.hls).toBeUndefined()
+      expect(pending.media.videoPreview).toBeUndefined()
+      expect(JSON.stringify(pending)).not.toContain(originalUrl)
+    }
     watermarks.mockResolvedValue(
       new Map([[latest, mediaFixture({ videoTranscodes: [{ key: 'marked.mp4' }] })]]),
     )

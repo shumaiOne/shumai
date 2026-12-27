@@ -1,5 +1,5 @@
 import { prisma } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { WatermarkService, watermarkService } from '@shumai/core/src/watermark/watermark'
 import { generateWatermarkSvg } from '@shumai/core/src/watermark/watermark-svg'
 import { shareService } from '@shumai/core/src/share/share'
@@ -675,6 +675,42 @@ describe('WatermarkService', () => {
 
       return { project, rootFolder, sharedFolder, stack, cfgA, cfgB, makeShare }
     }
+
+    it.each([
+      { status: 'archiving', isArchived: false, separate: false, expected: 0 },
+      { status: 'archived', isArchived: true, separate: false, expected: 0 },
+      { status: 'restoring', isArchived: true, separate: false, expected: 0 },
+      { status: 'processed', isArchived: true, separate: false, expected: 0 },
+      { status: 'archived', isArchived: true, separate: true, expected: 1 },
+    ] as const)(
+      'queues $expected watermark jobs when $status with separate MP4 $separate',
+      async ({ status, isArchived, separate, expected }) => {
+        const { project, stack, cfgA, makeShare } = await seedSharedTree()
+        await makeShare({ name: 'Video', targetId: stack.id, watermarkConfigId: cfgA.id })
+        const key = 'files/original.mp4'
+        const file = await prisma.asset.create({
+          data: {
+            name: 'original.mp4',
+            type: 'file',
+            mediaType: 'video/mp4',
+            status,
+            projectId: project.id,
+            parentId: stack.id,
+            storageKeyId: (await prisma.storageKey.create({ data: { key, isArchived } })).id,
+            media: mediaFixture({
+              proxyType: 'video',
+              videoTranscodes: [{ key }, ...(separate ? [{ key: 'files/720p.mp4' }] : [])],
+            }),
+          },
+        })
+        expect(await watermarkService.syncWatermarksForAssets([file.id])).toBe(expected)
+        expect(
+          await prisma.workflowTask.count({
+            where: { projectId: project.id, type: 'transcode_watermark' },
+          }),
+        ).toBe(expected)
+      },
+    )
 
     it('enqueues tasks for every watermarked share covering a stack (different configs, same config, disabled, expired, latestVersionOnly) and ignores unwatermarked shares', async () => {
       const { project, stack, cfgA, cfgB, makeShare } = await seedSharedTree()

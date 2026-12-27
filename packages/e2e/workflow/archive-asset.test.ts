@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { AssetStatus, prisma, WorkflowTaskStatus } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
-import { workflowService, TaskQueueArchive } from '@shumai/workflow-core'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
+import { shareService } from '@shumai/core/src/share/share'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
+import { workflowService, TaskQueueArchive, TaskQueueTranscode } from '@shumai/workflow-core'
 import { initTranscodeWorkflows } from '@shumai/transcode'
 import { assetService } from '@shumai/core/src/asset/asset'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -27,7 +29,7 @@ describe('Workflow E2E - archiveAssetWorkflow & restoreAssetWorkflow', () => {
     resetArchiveStorageServiceForTests()
 
     initTranscodeWorkflows()
-    await workflowService.startWorkers(TaskQueueArchive)
+    await workflowService.startWorkers([TaskQueueArchive, TaskQueueTranscode])
   })
 
   afterAll(async () => {
@@ -59,6 +61,98 @@ describe('Workflow E2E - archiveAssetWorkflow & restoreAssetWorkflow', () => {
     }
     throw new Error(`Timed out waiting for workflow task ${taskId}`)
   }
+
+  it.each([false, true])(
+    'defers watermarking a shared copy until its original is restored (HLS %s)',
+    async (isHls) => {
+      const team = await prisma.team.create({ data: { name: 'Archive watermark team' } })
+      const root = await prisma.asset.create({
+        data: { name: 'root', type: 'root', status: 'processed' },
+      })
+      const project = await prisma.project.create({
+        data: { name: 'Archive watermark project', teamId: team.id, rootFolderId: root.id },
+      })
+      const dir = `files/${project.id}`
+      const key = `${dir}/original.mp4`
+      const previewKey = `${dir}/preview.mp4`
+      const bytes = fs.readFileSync(path.resolve(import.meta.dirname, '../fixtures/small.mp4'))
+      for (const objectKey of [key, previewKey]) {
+        await s3Service.putObject(bucket, objectKey, bytes, bytes.length, 'video/mp4')
+      }
+      const storageKey = await prisma.storageKey.create({ data: { key } })
+      const rendition = { width: 640, height: 360, resolution: '360p', codec: 'h264' as const }
+      const media = mediaFixture({
+        proxyType: 'video',
+        duration: 1,
+        filesize: bytes.length,
+        metadata: { originalWidth: 640, originalHeight: 360, frameRate: 30, duration: 1 },
+        original: { key, filesizeInBytes: bytes.length, codec: 'h264' },
+        videoTranscodes: [{ ...rendition, key }],
+        videoPreview: { ...rendition, key: previewKey },
+        isHls,
+        ...(isHls && { hls: { key: `${dir}/master.m3u8`, resolutions: [rendition] } }),
+      })
+      const createFile = (name: string) =>
+        prisma.asset.create({
+          data: {
+            name,
+            type: 'file',
+            mediaType: 'video/mp4',
+            status: 'processed',
+            sizeByte: BigInt(bytes.length),
+            projectId: project.id,
+            parentId: root.id,
+            storageKeyId: storageKey.id,
+            media,
+          },
+        })
+      const primary = await createFile('primary.mp4')
+      const copy = await createFile('shared.mp4')
+      const share = await shareService.createShareLink(project.id, { name: 'Watermarked copy' })
+      await shareService.addAssetToShare(share.id, { assetIds: [copy.id] })
+
+      const archive = await assetService.archiveAssets([primary.id])
+      await waitForTaskCompletion(archive.taskIds[0])
+      await watermarkService.updateShareLinkWatermark(share.id, true, {
+        blocks: [
+          {
+            id: 'b1',
+            type: 'text',
+            x: 0.5,
+            y: 0.5,
+            opacity: 0.5,
+            rotation: 0,
+            text: 'CONFIDENTIAL',
+            size: 0.2,
+            color: '#FF0000',
+          },
+        ],
+      })
+      const findWatermark = () => prisma.watermarkFile.findFirst({ where: { assetId: copy.id } })
+      expect(
+        await prisma.workflowTask.count({
+          where: { projectId: project.id, type: 'transcode_watermark' },
+        }),
+      ).toBe(0)
+      expect(await findWatermark()).toBeNull()
+
+      const restore = await assetService.restoreArchivedAssets([primary.id])
+      await waitForTaskCompletion(restore.taskIds[0])
+      await expect
+        .poll(async () => (await findWatermark())?.status, { timeout: 15000 })
+        .toBe('completed')
+      await expect
+        .poll(async () => (await shareService.getShareLink(share.id)).watermarkStatus)
+        .toBe('ready')
+      const marked = await findWatermark()
+      expect(marked).not.toBeNull()
+      const output = marked?.media?.videoTranscodes?.[0]?.key
+      expect(output).toBeTruthy()
+      expect([key, previewKey]).not.toContain(output)
+      if (isHls) expect(marked?.media?.hls?.key).toContain('hls-watermark-')
+    },
+    30000,
+  )
 
   it('archives an asset and its shared-StorageKey copy via DBOS workflow, keeps proxy in main storage, and restores back to main storage', async () => {
     const team = await prisma.team.create({

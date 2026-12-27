@@ -1,6 +1,6 @@
 import type { AssetInfo } from '@shumai/dtos'
 import Hls from 'hls.js'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type VideoMedia = NonNullable<AssetInfo['media']>
 type Main10Rendition = NonNullable<NonNullable<VideoMedia['hls']>['resolutions']>[number]
@@ -91,37 +91,49 @@ export function useVideoProxyPlayback(file: AssetInfo) {
   const hlsMain10 = isHls
     ? (media?.hevcHls ?? (media?.hls?.codec === 'hevc' ? media.hls : undefined))
     : undefined
-  const hasMain10 = isHls
-    ? Boolean(hlsMain10?.url)
-    : Boolean(media?.videoTranscodes?.some((rendition) => rendition.codec === 'hevc'))
+  const renditions = useMemo(
+    () =>
+      isHls
+        ? (hlsMain10?.resolutions ?? [])
+        : (media?.videoTranscodes?.filter((rendition) => rendition.codec === 'hevc') ?? []),
+    [isHls, hlsMain10?.resolutions, media?.videoTranscodes],
+  )
+  const hasMain10 = isHls ? Boolean(hlsMain10?.url) : renditions.length > 0
   const hasAvc = isHls
     ? media?.hls?.codec !== 'hevc'
     : Boolean(media?.videoTranscodes?.some((rendition) => rendition.codec !== 'hevc'))
-  const [selected, setSelected] = useState<{ fileId: string; selection: Selection }>()
+  const frameRate = media?.metadata?.frameRate || 30
+  // Archive and restore change the candidates for the same file. Expiring URLs
+  // don't affect decoder support and must not reset a playback fallback.
+  const selectionKey = JSON.stringify([
+    file.id,
+    isHls,
+    hasAvc,
+    frameRate,
+    renditions.map((r) => [renditionKey(r), r.videoRange, r.bitrate, Boolean(r.masteringDisplay)]),
+  ])
+  const [selected, setSelected] = useState<{ key: string; selection: Selection }>()
   const resume = useRef<{ fileId: string; time: number; playing: boolean } | null>(null)
   const selection = !hasMain10
     ? 'h264'
-    : selected?.fileId === file.id
+    : selected?.key === selectionKey
       ? selected.selection
       : undefined
 
   useEffect(() => {
-    if (!hasMain10 || selected?.fileId === file.id) return
-    const renditions = isHls
-      ? (hlsMain10?.resolutions ?? [])
-      : (media?.videoTranscodes?.filter((rendition) => rendition.codec === 'hevc') ?? [])
+    if (!hasMain10 || selected?.key === selectionKey) return
     let active = true
     void selectMain10Playback(document.createElement('video'), renditions, {
       isHls,
       hasAvc,
-      frameRate: media?.metadata?.frameRate || 30,
+      frameRate,
     }).then((result) => {
-      if (active) setSelected({ fileId: file.id, selection: result })
+      if (active) setSelected({ key: selectionKey, selection: result })
     })
     return () => {
       active = false
     }
-  }, [file.id, hasAvc, hasMain10, hlsMain10, isHls, media, selected?.fileId])
+  }, [frameRate, hasAvc, hasMain10, isHls, renditions, selected?.key, selectionKey])
 
   const failMain10 = useCallback(
     (video: HTMLVideoElement) => {
@@ -129,10 +141,10 @@ export function useVideoProxyPlayback(file: AssetInfo) {
       if (hasAvc && resume.current?.fileId !== file.id) {
         resume.current = { fileId: file.id, time: video.currentTime, playing: !video.paused }
       }
-      setSelected({ fileId: file.id, selection: hasAvc ? 'h264' : 'unavailable' })
+      setSelected({ key: selectionKey, selection: hasAvc ? 'h264' : 'unavailable' })
       return true
     },
-    [file.id, hasAvc, selection],
+    [file.id, hasAvc, selection, selectionKey],
   )
 
   const restorePlayback = useCallback(
