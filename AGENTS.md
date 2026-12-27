@@ -27,6 +27,7 @@ gh pr create --title "<pull-request-title>" --body "<pull-request-body>"
 
 We maintain `CHANGELOG.md` following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Before opening a pull request, add an entry under `## [Unreleased]` for any user-facing changes:
 
+- Keep **one changelog entry per feature** and update it as needed for follow-up commits and review fixes in the same PR.
 - **End-User Friendly**: Write in plain language for end users without heavy technical jargon, internal file paths, or private symbols.
 - **Formatting**: `- **<scope>**: <Description>` (e.g. `- **asset**: Fix an issue where moving a video to trash while it was still transcoding could cause it to lose its trashed status`).
 - **No PR Numbers**: Do not include PR numbers or links; the release pipeline appends them automatically.
