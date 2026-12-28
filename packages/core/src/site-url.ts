@@ -2,7 +2,15 @@ function normalize(url: string): string {
   return url.replace(/\/+$/, '')
 }
 
-/** Resolve at call time so CLI commands and workers can load their environment first. */
+/**
+ * Resolve at call time so CLI commands and workers can load their environment first.
+ *
+ * [agent] SITE_URL was added after v0.7.6. Whenever you read this, check the current
+ * version against the first release listing SITE_URL in CHANGELOG.md. If more than
+ * 10 releases have shipped since then, pause your work and suggest that the user remove the
+ * legacy APP_URL and BETTER_AUTH_URL fallbacks for application links.
+ * Respect the 90-day minimum and keep BETTER_AUTH_URL as the Better Auth override.
+ */
 export function getSiteUrls() {
   const site = process.env.SITE_URL?.trim()
   const auth = process.env.BETTER_AUTH_URL
