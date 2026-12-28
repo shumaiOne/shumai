@@ -12,12 +12,13 @@ import { useAuthStore } from '@/ui/stores/auth'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { ArrowRight, Loader2, Lock, Mail, UserPlus } from 'lucide-react'
+import { ArrowRight, Loader2, Lock, Mail, User, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 const signupSchema = z.object({
+  name: z.string().trim().min(1, m.name_is_required()),
   email: z.string().email(m.invalid_email_address()),
   password: z.string().min(3, m.password_min_length()),
   inviteCode: z.string().optional(),
@@ -71,6 +72,7 @@ function SignupPage() {
   const form = useForm<SignupSchema>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
+      name: '',
       inviteCode: inviteCode,
     },
   })
@@ -81,10 +83,10 @@ function SignupPage() {
     const request = {
       email: data.email,
       password: data.password,
-      name: data.email, // Use email as the username
+      name: data.name,
       inviteCode: data.inviteCode,
       locale,
-    } satisfies SignupSchema & { name: string; locale: typeof locale }
+    } satisfies SignupSchema & { locale: typeof locale }
     const { data: session, error: signUpError } = await signUp.email(request)
 
     setLoading(false)
@@ -184,6 +186,28 @@ function SignupPage() {
       )}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <div className="space-y-2">
+          <Label
+            htmlFor="name"
+            className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 tracking-wide uppercase"
+          >
+            {m.name()}
+          </Label>
+          <div className="relative group">
+            <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 dark:text-zinc-600 transition-colors group-focus-within:text-rose-500" />
+            <Input
+              id="name"
+              {...form.register('name')}
+              placeholder={m.name_placeholder()}
+              autoComplete="name"
+              className="pl-10.5 h-11 border-zinc-200 dark:border-zinc-800 focus-visible:ring-rose-500/50 focus-visible:border-rose-500 rounded-xl transition-all shadow-sm"
+            />
+          </div>
+          {form.formState.errors.name && (
+            <p className="text-red-500 text-xs font-medium">{form.formState.errors.name.message}</p>
+          )}
+        </div>
+
         <div className="space-y-2">
           <Label
             htmlFor="email"

@@ -7,8 +7,14 @@ export function parseTeamIdFromUrl(url: string): string {
 }
 
 /** Performs the signup UI flow and waits for the redirect to the team page. */
-export async function signupViaUi(page: Page, email: string, password: string): Promise<string> {
+export async function signupViaUi(
+  page: Page,
+  name: string,
+  email: string,
+  password: string,
+): Promise<string> {
   await page.goto('/signup')
+  await page.fill('#name', name)
   await page.fill('#email', email)
   await page.fill('#password', password)
   await page.click('button[type="submit"]')
