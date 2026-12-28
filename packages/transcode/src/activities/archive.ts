@@ -1,4 +1,5 @@
 import { AssetStatus, prisma, WorkflowTaskStatus } from '@shumai/db'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { logger } from '@shumai/core/src/logger'
 import { revertArchiveStateForStorageKey } from '@shumai/core/src/asset/asset-archive'
 import { s3Service } from '@shumai/core/src/s3/s3'
@@ -158,6 +159,7 @@ export const prepareArchiveOrRestoreActivity = defineStep(
         },
         data: { status: AssetStatus.processed },
       })
+      await watermarkService.syncWatermarksForAssetsBestEffort(sk.assets.map(({ id }) => id))
       return {
         noop: true,
         storageKeyId: sk.id,
@@ -477,10 +479,17 @@ export const copyOriginalFromArchiveToMainActivity = defineStep(
 
 export const commitRestoreDbStateActivity = defineStep(
   async function commitRestoreDbStateActivity(params: { storageKeyId: string }): Promise<void> {
-    await prisma.$transaction([
+    const [storageKey] = await prisma.$transaction([
       prisma.storageKey.update({
         where: { id: params.storageKeyId },
         data: { isArchived: false },
+        // Include siblings that are already processed when this step is retried.
+        select: {
+          assets: {
+            where: { type: 'file', isDeleted: false, deletedAt: null },
+            select: { id: true },
+          },
+        },
       }),
       prisma.asset.updateMany({
         where: {
@@ -492,6 +501,7 @@ export const commitRestoreDbStateActivity = defineStep(
         data: { status: AssetStatus.processed, updatedAt: new Date() },
       }),
     ])
+    await watermarkService.syncWatermarksForAssetsBestEffort(storageKey.assets.map(({ id }) => id))
   },
 )
 

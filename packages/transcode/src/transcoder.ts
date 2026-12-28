@@ -48,6 +48,11 @@ export class VideoTranscoder {
     return this
   }
 
+  setReuseOriginalVideo(enabled = false): this {
+    this.spec.reuseOriginalVideo = enabled
+    return this
+  }
+
   setVideoProxyMode(mode: NonNullable<PrismaJson.TaskSpec['videoProxyMode']>): this {
     this.spec.videoProxyMode = mode
     return this

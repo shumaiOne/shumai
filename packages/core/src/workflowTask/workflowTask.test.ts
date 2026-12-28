@@ -6,7 +6,9 @@ import {
   AssetStatus,
   registerWorkflowCancel,
 } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { shareService } from '@shumai/core/src/share/share'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { HTTPException } from 'hono/http-exception'
 import { workflowTaskService } from './workflowTask'
 
@@ -548,7 +550,7 @@ describe('WorkflowTaskService', () => {
     expect(stopRes.task.projectName).toBe('Enrich Project')
   })
 
-  it('reverts archiving and restoring asset status back to baseline on stopWorkflowTask', async () => {
+  it('restores processed status and schedules deferred watermarks when an archive is stopped', async () => {
     const team = await prisma.team.create({ data: { name: 'Stop Task Team' } })
     const project = await prisma.project.create({
       data: { name: 'Stop Project', teamId: team.id },
@@ -559,6 +561,8 @@ describe('WorkflowTaskService', () => {
     const asset = await prisma.asset.create({
       data: {
         name: 'stop-test.mp4',
+        mediaType: 'video/mp4',
+        media: mediaFixture({ proxyType: 'video', videoTranscodes: [{ key: sk.key }] }),
         type: 'file',
         status: AssetStatus.archiving,
         storageKeyId: sk.id,
@@ -576,7 +580,28 @@ describe('WorkflowTaskService', () => {
       },
     })
 
+    const share = await shareService.createShareLink(project.id, { name: 'Shared video' })
+    await shareService.addAssetToShare(share.id, { assetIds: [asset.id] })
+    await watermarkService.updateShareLinkWatermark(share.id, true, {
+      blocks: [
+        {
+          id: 'text',
+          type: 'text',
+          text: 'Proof',
+          size: 0.2,
+          color: '#FFFFFF',
+          x: 0.5,
+          y: 0.5,
+          opacity: 1,
+          rotation: 0,
+        },
+      ],
+    })
+    const watermarkJobs = () =>
+      prisma.workflowTask.count({ where: { assetId: asset.id, type: 'transcode_watermark' } })
+    expect(await watermarkJobs()).toBe(0)
     await workflowTaskService.stopWorkflowTask({ teamId: team.id, taskId: task.id })
+    expect(await watermarkJobs()).toBe(1)
 
     const updatedAsset = await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })
     expect(updatedAsset.status).toBe(AssetStatus.processed)

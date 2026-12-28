@@ -190,6 +190,10 @@ export const updateTeamSettingsRequestSchema = z.union([
     value: videoProxyModeSchema,
   }),
   z.object({
+    key: z.literal('transcode.reuseOriginalVideo'),
+    value: z.boolean(),
+  }),
+  z.object({
     key: z.literal('transcode.threads'),
     value: z.number().int().min(0).max(32),
   }),
@@ -292,6 +296,7 @@ export interface TeamSettingsResponse {
     videoResolutions?: VideoResolutionLadder[]
     profile?: ProxyProfile
     videoProxyMode?: VideoProxyMode
+    reuseOriginalVideo?: boolean
     threads?: number
     hlsEnabled?: boolean
     hlsResolutions?: HlsResolutionLadder[]

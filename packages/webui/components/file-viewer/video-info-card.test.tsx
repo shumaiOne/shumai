@@ -186,6 +186,7 @@ describe('VideoInfoCard', () => {
 
     // MP4 and HLS proxies shown with color tags & sizes
     expect(within(dialog).getByText('MP4 Proxies')).toBeTruthy()
+    expect(within(dialog).queryByText('Uses original')).toBeNull()
     expect(within(dialog).getByText('HLS Streams')).toBeTruthy()
     expect(within(dialog).getByText('44.6 MB')).toBeTruthy()
     expect(within(dialog).getByText('32.5 MB')).toBeTruthy()
@@ -199,6 +200,30 @@ describe('VideoInfoCard', () => {
     // 180p preview is never shown
     expect(within(dialog).queryByText('180p')).toBeNull()
     expect(within(dialog).queryByText('320 × 180')).toBeNull()
+  })
+
+  it('labels only the MP4 that reuses the original, even when other copies have the same resolution', () => {
+    const key = 'files/review.mp4'
+    const size = { resolution: '1080p', width: 1920, height: 1080 }
+    const file = assetFixture({
+      name: 'review.mp4',
+      proxyType: 'video',
+      media: {
+        proxyType: 'video',
+        original: { key },
+        metadata: { originalWidth: 1920, originalHeight: 1080 },
+        videoTranscodes: [
+          { ...size, key, codec: 'hevc' },
+          { ...size, key: 'files/avc.mp4', codec: 'h264' },
+        ],
+        hls: { key: 'files/master.m3u8', codec: 'h264', resolutions: [size] },
+      },
+    })
+    render(<VideoInfoCard file={file} />)
+    fireEvent.click(screen.getByRole('button', { name: /video info/i }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('HLS Streams')).toBeTruthy()
+    expect(dialog.getByText('Uses original')).toBeTruthy()
   })
 
   it('omits HDR badge for SDR video and handles legacy assets with partial proxy metadata gracefully', () => {
@@ -240,6 +265,7 @@ describe('VideoInfoCard', () => {
     fireEvent.click(cardButton)
 
     const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByText('Uses original')).toBeNull()
     expect(within(dialog).getByText('720p')).toBeTruthy()
     expect(within(dialog).getByText('1280 × 720')).toBeTruthy()
     const formats = within(dialog).getAllByText('Pixel Format')

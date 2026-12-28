@@ -280,6 +280,21 @@ describe('TranscriptService', () => {
     ])
   })
 
+  it('does not queue transcription when the only proxy is an archived original', async () => {
+    await prisma.asset.update({
+      where: { id: assetId },
+      data: {
+        status: 'archived',
+        storageKey: { create: { key: 'files/transcript-video-480p.mp4' } },
+      },
+    })
+    await expect(transcriptService.generate(assetId, 'en')).rejects.toMatchObject({
+      status: 400,
+      message: transcriptionErrors.noProxy,
+    })
+    expect(await prisma.workflowTask.count({ where: { assetId } })).toBe(0)
+  })
+
   it('rejects an archived video without a full proxy', async () => {
     await prisma.asset.update({
       where: { id: assetId },

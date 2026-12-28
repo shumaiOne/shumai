@@ -537,6 +537,7 @@ describe('TeamSettingsPage Transcode Settings', () => {
       'MP4 Transcoding',
       '10-bit video proxies',
       'Proxy quality',
+      'Reuse original video as proxy',
       'HLS Streaming',
       'Hardware Acceleration',
       'FFmpeg Threads',

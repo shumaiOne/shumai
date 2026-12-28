@@ -498,6 +498,7 @@ describe('TeamService', () => {
         hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
+        reuseOriginalVideo: false,
         threads: 0,
         hlsEnabled: false,
         hlsResolutions: ['480p', '720p', '1080p'],
@@ -541,6 +542,7 @@ describe('TeamService', () => {
         hevcHardwareAcceleration: 'off',
         profile: { quality: 'balanced' },
         videoProxyMode: 'h264',
+        reuseOriginalVideo: false,
         threads: 0,
         hlsEnabled: false,
         hlsResolutions: ['480p', '720p', '1080p'],
@@ -573,6 +575,7 @@ describe('TeamService', () => {
     await teamService.updateSettings(team.id, 'transcode.profile', {
       quality: 'compact',
     })
+    await teamService.updateSettings(team.id, 'transcode.reuseOriginalVideo', true)
     await teamService.updateSettings(team.id, 'transcode.videoProxyMode', 'h264_hevc')
     await teamService.updateSettings(team.id, 'transcode.threads', 4)
     await teamService.updateSettings(team.id, 'transcode.hlsEnabled', true)
@@ -597,6 +600,7 @@ describe('TeamService', () => {
         hevcHardwareAcceleration: 'auto',
         profile: { quality: 'compact' },
         videoProxyMode: 'h264_hevc',
+        reuseOriginalVideo: true,
         threads: 4,
         hlsEnabled: true,
         hlsResolutions: ['720p', '1080p', '2160p'],

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AssetType, prisma, type Prisma, type User } from '@shumai/db'
-import { setupTestDbHooks } from '@shumai/db/test'
+import { assetService } from '@shumai/core/src/asset/asset'
+import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { projectService } from '@shumai/core/src/project/project'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import { downloadAssetOp, runOperation, type OperationContext } from '@shumai/core/src/operations'
@@ -231,6 +232,12 @@ describe('download_asset Operation', () => {
         proxyType: 'video',
         videoTranscodes: [
           {
+            resolution: '1080p',
+            key: 'files/up-arch/archived.mov',
+            width: 1920,
+            height: 1080,
+          },
+          {
             resolution: '720p',
             key: 'files/up-arch/archived-720p.mp4',
             width: 1280,
@@ -260,6 +267,33 @@ describe('download_asset Operation', () => {
       kind: 'proxy',
       name: 'archived.mp4',
     })
+  })
+
+  it('hides an original-only proxy throughout archival and restores its signed playback URL', async () => {
+    const key = 'files/reused/clip.mp4'
+    const asset = await createFile('clip.mp4', {
+      key,
+      mediaType: 'video/mp4',
+      media: mediaFixture({
+        proxyType: 'video',
+        videoTranscodes: [{ key, width: 1280, height: 720 }],
+        videoPreview: { key: 'files/reused/preview.mp4' },
+      }),
+    })
+    for (const status of ['archiving', 'archived', 'restoring'] as const) {
+      await prisma.asset.update({ where: { id: asset.id }, data: { status } })
+      const info = await assetService.getAsset({ assetId: asset.id })
+      expect(info.media?.videoTranscodes).toEqual([])
+      expect(info.media?.videoPreview?.url).toBeTruthy()
+      await expect(
+        runOperation(downloadAssetOp, as(owner), { assetIds: [asset.id], proxy: true }),
+      ).rejects.toMatchObject({ status: 409 })
+    }
+    await prisma.asset.update({ where: { id: asset.id }, data: { status: 'processed' } })
+    const restored = await assetService.getAsset({ assetId: asset.id })
+    expect(restored.media?.videoTranscodes).toMatchObject([
+      { key, url: `https://signed.example/${key}` },
+    ])
   })
 
   it('downloads PDF rendition when proxy: true is requested for Office documents with a pdfTranscode', async () => {

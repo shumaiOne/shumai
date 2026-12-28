@@ -1,3 +1,4 @@
+import { availableMedia, originalUnavailable } from '@shumai/core/src/transcode/available-media'
 import { measureHlsBandwidth } from './hls-bandwidth'
 import { prisma, WatermarkFileStatus } from '@shumai/db'
 import '@shumai/db/src/prisma-json-types'
@@ -184,7 +185,8 @@ export const transcodeWatermarkMediaActivity = defineStep(
         })
       }
 
-      const isArchived = Boolean(asset.storageKey.isArchived || asset.status === 'archived')
+      const isArchived = originalUnavailable(asset)
+      const originalMedia = availableMedia(asset)
       let inputKey: string | undefined
       if (is3d) {
         inputKey =
@@ -197,15 +199,15 @@ export const transcodeWatermarkMediaActivity = defineStep(
           })
         }
       } else if (isArchived) {
-        const media = asset.media as PrismaJson.MediaInfo | null
+        const media = originalMedia
         if (isVideo) {
-          const sortedVideos = [...(media?.videoTranscodes || [])]
+          const sortedVideos = (media?.videoTranscodes || [])
             .filter((t) => Boolean(t.key))
             .sort((a, b) => (b.height || 0) - (a.height || 0))
           inputKey =
             sortedVideos.find((video) => video.codec === 'hevc')?.key ||
             sortedVideos[0]?.key ||
-            media?.videoPreview?.key
+            (asset.media?.videoTranscodes?.length ? undefined : media?.videoPreview?.key)
         } else if (isImage) {
           const sortedImages = [...(media?.imageTranscodes || [])]
             .filter((t) => Boolean(t.key))
@@ -306,8 +308,6 @@ export const transcodeWatermarkMediaActivity = defineStep(
           )
         }
       }
-
-      const originalMedia = asset.media as PrismaJson.MediaInfo | null
 
       const mediaInfo: PrismaJson.MediaInfo = {
         duration,

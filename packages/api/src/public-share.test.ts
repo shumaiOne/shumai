@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { prisma } from '@shumai/db'
 import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { assetService } from '@shumai/core/src/asset/asset'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { shareService } from '@shumai/core/src/share/share'
 import { s3Service } from '@shumai/core/src/s3/s3'
 import publicShare from './public-share'
@@ -69,6 +70,57 @@ describe('Public share version visibility', () => {
   setupTestDbHooks()
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('only serves a reused original on unwatermarked shares and hides it on archive', async () => {
+    const { request, alias, latest, share } = await createStackShare()
+    const key = 'files/final/clip.mp4'
+    await prisma.asset.update({
+      where: { id: latest },
+      data: {
+        mediaType: 'video/mp4',
+        media: mediaFixture({
+          proxyType: 'video',
+          videoTranscodes: [{ key, width: 1280, height: 720 }],
+          videoPreview: { key: 'files/final/preview.mp4' },
+          isHls: true,
+          hls: { key: 'files/final/master.m3u8', resolutions: [] },
+        }),
+      },
+    })
+    await prisma.shareLink.update({ where: { id: share.id }, data: { allowDownload: false } })
+    const read = async () => (await request(`/files/${alias}`)).json()
+    const originalUrl = `https://storage.test/${key}`
+    expect(await read()).toMatchObject({ media: { videoTranscodes: [{ url: originalUrl }] } })
+    expect((await request(`/files/${alias}/download-url`, post({ key }))).status).toBe(403)
+    const config = await prisma.watermarkConfig.create({
+      data: { hash: 'reuse', config: { blocks: [] } },
+    })
+    await prisma.shareLink.update({
+      where: { id: share.id },
+      data: { watermarkConfigId: config.id },
+    })
+    const watermarks = vi.spyOn(watermarkService, 'getCompletedWatermarkMediaMap')
+    watermarks.mockResolvedValue(new Map())
+    for (const status of ['archived', 'restoring', 'processed'] as const) {
+      await prisma.asset.update({ where: { id: latest }, data: { status } })
+      const pending = await read()
+      expect(pending.media).toMatchObject({ videoTranscodes: [], isHls: false })
+      expect(pending.media.hls).toBeUndefined()
+      expect(pending.media.videoPreview).toBeUndefined()
+      expect(JSON.stringify(pending)).not.toContain(originalUrl)
+    }
+    watermarks.mockResolvedValue(
+      new Map([[latest, mediaFixture({ videoTranscodes: [{ key: 'marked.mp4' }] })]]),
+    )
+    const marked = await read()
+    expect(marked).toMatchObject({
+      media: { videoTranscodes: [{ url: 'https://storage.test/marked.mp4' }] },
+    })
+    expect(JSON.stringify(marked)).not.toContain(originalUrl)
+    await prisma.shareLink.update({ where: { id: share.id }, data: { watermarkConfigId: null } })
+    await prisma.asset.update({ where: { id: latest }, data: { status: 'archived' } })
+    expect(await read()).toMatchObject({ media: { videoTranscodes: [] } })
   })
 
   it('blocks stack listings and every public route to an earlier version', async () => {

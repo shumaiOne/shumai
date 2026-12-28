@@ -53,8 +53,7 @@ const VideoViewer = React.forwardRef<MediaController, FileViewerProps>(
       ...t,
       resolution: getVideoResolutionLabel(t),
     }))
-    // Only transcoded proxy versions are ever displayed; the raw original file
-    // is never used as a playback source.
+    // The worker can register a compatible original as a playable MP4 rendition.
     const hasMedia =
       (isHls || resolutions.length > 0 || playback.waiting || playback.unavailable) &&
       !!data.media?.metadata

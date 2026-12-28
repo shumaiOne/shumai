@@ -70,6 +70,7 @@ declare global {
       videoResolutions?: VideoResolutionLadder[]
       profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
+      reuseOriginalVideo?: boolean
       threads?: number
       hlsEnabled?: boolean
       hlsResolutions?: HlsResolutionLadder[]
@@ -439,6 +440,7 @@ declare global {
       videoResolutions?: VideoResolutionLadder[]
       profile?: import('@shumai/dtos').ProxyProfile
       videoProxyMode?: import('@shumai/dtos').VideoProxyMode
+      reuseOriginalVideo?: boolean
       threads?: number
       thumbnail?: boolean
       sprite?: boolean

@@ -26,6 +26,7 @@ import {
 } from '@shumai/core/src/share/errors'
 import { shareService } from '@shumai/core/src/share/share'
 import { logger } from '@shumai/core/src/logger'
+import { availableMedia } from '@shumai/core/src/transcode/available-media'
 import { is3dModel } from '@shumai/core/src/utils/mime'
 
 // Union of the global client and interactive-transaction client, which share the
@@ -46,12 +47,16 @@ function isWatermarkReadyMediaAsset(asset: {
   status: AssetStatus
   isDeleted: boolean
   mediaType: string | null
-  media: unknown
+  media: PrismaJson.MediaInfo | null
+  storageKey: { key: string; isArchived: boolean } | null
 }): boolean {
   if (asset.isDeleted || asset.type !== AssetType.file) return false
   if (!WATERMARK_READY_STATUSES.has(asset.status)) return false
-  const mediaInfo = asset.media as PrismaJson.MediaInfo | null
-  const proxyType = mediaInfo?.proxyType
+  // A reused original can temporarily leave only the silent preview and HLS.
+  // Wait for restore before dispatching a job that needs a full video file.
+  const media = availableMedia(asset)
+  if (asset.media?.videoTranscodes?.length && !media?.videoTranscodes?.length) return false
+  const proxyType = media?.proxyType
   return (
     proxyType === 'video' ||
     proxyType === 'image' ||
@@ -571,6 +576,7 @@ export class WatermarkService {
           status: true,
           mediaType: true,
           media: true,
+          storageKey: { select: { key: true, isArchived: true } },
           isDeleted: true,
           targetId: true,
         },

@@ -871,6 +871,12 @@ describe('Watermark Activities', () => {
             imageTranscodes: [],
             videoTranscodes: [
               {
+                key: 'files/arch/raw.mp4',
+                width: 3840,
+                height: 2160,
+                resolution: '2160p',
+              },
+              {
                 key: 'files/arch/raw-720p.mp4',
                 width: 1280,
                 height: 720,

@@ -8,7 +8,8 @@ import {
 import type { WorkflowTaskItem, ListWorkflowTasksResponse } from '@shumai/dtos'
 import { paginateQuery } from '@shumai/core/src/pagination'
 import { logger } from '@shumai/core/src/logger'
-import { revertArchiveStateForStorageKey } from '@shumai/core/src/asset/asset-archive'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
+import { revertArchiveStateInTransaction } from '@shumai/core/src/asset/asset-archive'
 import { HTTPException } from 'hono/http-exception'
 
 export interface ListWorkflowTasksParams {
@@ -276,7 +277,8 @@ export class WorkflowTaskService {
         ? (task.output as Record<string, unknown>)
         : {}
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const { updated, availableIds } = await prisma.$transaction(async (tx) => {
+      let availableIds: string[] = []
       const updateResult = await tx.workflowTask.updateMany({
         where: {
           id: task.id,
@@ -312,7 +314,7 @@ export class WorkflowTaskService {
             storageKeyId = targetAsset?.storageKeyId ?? undefined
           }
           if (storageKeyId) {
-            await revertArchiveStateForStorageKey(storageKeyId, tx)
+            availableIds = await revertArchiveStateInTransaction(storageKeyId, tx)
           }
         } else {
           await tx.$executeRaw`
@@ -327,11 +329,13 @@ export class WorkflowTaskService {
         }
       }
 
-      return await tx.workflowTask.findUniqueOrThrow({
+      const updated = await tx.workflowTask.findUniqueOrThrow({
         where: { id: task.id },
       })
+      return { updated, availableIds }
     })
 
+    if (availableIds.length) await watermarkService.syncWatermarksForAssetsBestEffort(availableIds)
     logger.info({ taskId: task.id, teamId: params.teamId }, 'Workflow task stopped by user')
 
     const [enriched] = await this.enrichWorkflowTasks([updated])

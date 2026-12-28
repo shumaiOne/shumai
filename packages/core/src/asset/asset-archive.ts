@@ -9,6 +9,7 @@ import {
 } from '@shumai/db'
 import type { ArchiveAssetsResponse, RestoreArchivedAssetsResponse } from '@shumai/dtos'
 import { HTTPException } from 'hono/http-exception'
+import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { isArchiveStorageEnabled } from '@shumai/core/src/s3/archive-storage'
 
 export class AssetArchiveService {
@@ -465,18 +466,25 @@ export const assetArchiveService = new AssetArchiveService()
  * Reverts assets referencing a StorageKey back to their baseline status (archived vs processed)
  * when an archive or restore task fails or recovers.
  */
-export async function revertArchiveStateForStorageKey(
+export async function revertArchiveStateForStorageKey(storageKeyId: string): Promise<void> {
+  const availableIds = await revertArchiveStateInTransaction(storageKeyId, prisma)
+  await watermarkService.syncWatermarksForAssetsBestEffort(availableIds)
+}
+
+// The caller must reconcile newly available files only after the transaction commits.
+export async function revertArchiveStateInTransaction(
   storageKeyId: string,
-  client: PrismaClient | Prisma.TransactionClient = prisma,
-): Promise<void> {
+  client: Prisma.TransactionClient,
+): Promise<string[]> {
   const sk = await client.storageKey.findUnique({
     where: { id: storageKeyId },
     select: { isArchived: true },
   })
-  if (!sk) return
+  if (!sk) return []
 
   const fallbackStatus = sk.isArchived ? AssetStatus.archived : AssetStatus.processed
-  await client.asset.updateMany({
+  const reverted = await client.asset.updateManyAndReturn({
+    select: { id: true },
     where: {
       storageKeyId,
       isDeleted: false,
@@ -486,6 +494,7 @@ export async function revertArchiveStateForStorageKey(
     },
     data: { status: fallbackStatus },
   })
+  return sk.isArchived ? [] : reverted.map(({ id }) => id)
 }
 
 /**

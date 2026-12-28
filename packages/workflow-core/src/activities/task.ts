@@ -1,3 +1,4 @@
+import { availableMedia } from '@shumai/core/src/transcode/available-media'
 import { prisma } from '@shumai/db'
 import { WorkflowTaskStatus, AssetStatus, AssetType, Prisma } from '@shumai/db'
 import { defineStep } from '../workflow-utils'
@@ -42,6 +43,7 @@ export const getAssetActivity = defineStep(async function getAssetActivity(asset
     if (latestVersion) {
       return {
         ...latestVersion,
+        media: availableMedia(latestVersion),
         sizeByte: Number(latestVersion.sizeByte),
         project: latestVersion.project ?? asset.project,
       }
@@ -52,6 +54,7 @@ export const getAssetActivity = defineStep(async function getAssetActivity(asset
 
   return {
     ...asset,
+    media: availableMedia(asset),
     sizeByte: Number(asset.sizeByte),
   }
 })

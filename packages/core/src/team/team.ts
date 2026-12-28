@@ -365,6 +365,7 @@ export class TeamService {
       delete transcode.hardwareAcceleration
     }
     settings.transcode.profile ??= { ...DEFAULT_PROXY_PROFILE }
+    settings.transcode.reuseOriginalVideo ??= false
     settings.transcode.videoProxyMode ??= 'h264'
 
     if (!settings.appearance) {
@@ -478,6 +479,9 @@ export class TeamService {
           break
         case 'transcode.profile':
           transcode().profile = update.value
+          break
+        case 'transcode.reuseOriginalVideo':
+          transcode().reuseOriginalVideo = update.value
           break
         case 'transcode.videoProxyMode':
           transcode().videoProxyMode = update.value

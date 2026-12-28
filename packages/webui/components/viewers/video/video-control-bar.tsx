@@ -146,6 +146,10 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
   const overlay = state.isFullScreen && floatOverlayInFullScreen
 
   const isAudio = data.proxyType === 'audio'
+  const downloads =
+    data.media?.videoTranscodes?.filter((copy): copy is typeof copy & { key: string } =>
+      Boolean(copy.key),
+    ) ?? []
 
   const startTimecode = data.media?.metadata?.startTimecode
   const displayTotalFrames = Math.max(0, totalFrames - 1)
@@ -467,16 +471,12 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
                     <DropdownMenuLabel>{m.download()}</DropdownMenuLabel>
-                    {(data.media?.videoTranscodes && data.media.videoTranscodes.length > 0
-                      ? data.media.videoTranscodes
-                      : resolutions
-                    ).map((res) => {
+                    {downloads.map((res) => {
                       const resLabel = getVideoResolutionLabel(res)
-                      const itemKey = res.key || `${resLabel}-${res.hdr ? 'hdr' : 'sdr'}`
                       return (
                         <DropdownMenuItem
-                          key={itemKey}
-                          onClick={() => handleDownload(res.key ?? '')}
+                          key={res.key}
+                          onClick={() => handleDownload(res.key)}
                           className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-foreground cursor-pointer"
                         >
                           <div className="flex items-center gap-1.5">
@@ -495,7 +495,7 @@ export const VideoControlBar: React.FC<ControlBarProps> = ({
                     })}
                     {data.media?.original?.key && (
                       <>
-                        <DropdownMenuSeparator />
+                        {downloads.length > 0 && <DropdownMenuSeparator />}
                         <DropdownMenuItem
                           disabled={
                             data.status === 'archived' ||

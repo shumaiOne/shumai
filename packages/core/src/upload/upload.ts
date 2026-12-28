@@ -357,6 +357,7 @@ export class UploadService {
           .setVideoResolutions(videoResolutions)
           .setHardwareAcceleration(settings?.transcode)
           .setProfile(settings?.transcode?.profile ?? DEFAULT_PROXY_PROFILE)
+          .setReuseOriginalVideo(settings?.transcode?.reuseOriginalVideo)
           .setVideoProxyMode(settings?.transcode?.videoProxyMode ?? 'h264')
           .setThreads(threads)
           .setHls(hlsEnabled, hlsResolutions)

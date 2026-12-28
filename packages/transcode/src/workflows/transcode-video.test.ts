@@ -182,6 +182,71 @@ describe('transcodeVideoWorkflow', () => {
     },
   )
 
+  it.each([
+    { name: 'compatible MP4', key: 'clip.MP4', metadata: {}, eligible: true },
+    { name: 'non-inline filename', key: 'clip.m4v', metadata: {}, eligible: false },
+    { name: 'rotated video', key: 'clip.mp4', metadata: { rotation: 90 }, eligible: false },
+    {
+      name: 'different dimensions',
+      key: 'clip.mp4',
+      metadata: { originalWidth: 2048 },
+      eligible: false,
+    },
+    {
+      name: 'tone mapping',
+      key: 'clip.mp4',
+      metadata: { isHdr: true, hdrType: 'pq' },
+      eligible: false,
+    },
+    { name: 'Dolby Vision', key: 'clip.mp4', metadata: { dvProfile: 8 }, eligible: false },
+  ] as const)(
+    'checks original reuse only for matching MP4s ($name)',
+    async ({ key, metadata, eligible }) => {
+      mockActivities.getAssetActivity.mockResolvedValue({
+        id: 'a',
+        storageKey: { key },
+        mediaType: 'video/mp4',
+      })
+      mockActivities.getMediaInfoActivity.mockResolvedValue(
+        mediaFixture({
+          proxyType: 'video',
+          metadata: { originalWidth: 1920, originalHeight: 1080, ...metadata },
+        }),
+      )
+      mockActivities.transcodeVideoActivity.mockImplementation(async ({ videoSpec }) => ({
+        ...videoSpec,
+        key: `clip-${videoSpec.resolution}.mp4`,
+      }))
+      await transcodeVideoWorkflow({
+        id: 't',
+        assetId: 'a',
+        type: 'transcode_video',
+        status: 'pending',
+        sessionId: null,
+        output: null,
+        payload: { projectId: 'p', transcode: { reuseOriginalVideo: true } },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        heartbeat: null,
+        teamId: 'team',
+        projectId: 'p',
+        uid: 'uid',
+        model: null,
+        inputTokens: 0,
+        outputTokens: 0,
+      })
+      expect(
+        mockActivities.transcodeVideoActivity.mock.calls.map(([p]) => [
+          p.videoSpec.resolution,
+          p.reuseOriginalVideo,
+        ]),
+      ).toEqual([
+        ['180p', false],
+        ['1080p', eligible],
+      ])
+    },
+  )
+
   it('should process video transcode successfully', async () => {
     const task: WorkflowTask = {
       id: 'task-1',
