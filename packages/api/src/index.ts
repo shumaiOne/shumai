@@ -12,6 +12,7 @@ import inviteRoute from './invite'
 import metadataRoute from './metadata'
 import mcpRoute, { mcpOauthCallbackRoute } from './mcp'
 import { authMiddleware } from './middleware/auth'
+import { storageUrlsMiddleware } from './middleware/storageUrls'
 import { requireApiTokenMiddleware, tokenAuthMiddleware } from './middleware/tokenAuth'
 import mcpServerRoute from './mcp-server'
 import notificationRoute from './notification'
@@ -40,6 +41,8 @@ type User = Prisma.UserGetPayload<Record<string, never>>
 export const app = new Hono()
 
 const apiRoute = new Hono<{ Variables: { user: User } }>()
+  .use('*', storageUrlsMiddleware)
+
   // Public Routes
   .route('/', authnRoute)
   .route('/', publicInviteRoute)

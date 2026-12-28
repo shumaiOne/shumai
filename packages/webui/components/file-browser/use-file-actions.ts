@@ -2,7 +2,7 @@
 
 import { client } from '@/ui/api/client'
 import { requestShareDownload } from '@/ui/api/share-download'
-import type { AssetInfo } from '@shumai/dtos'
+import { STORAGE_URLS_HEADER, type AssetInfo } from '@shumai/dtos'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { useState } from 'react'
@@ -319,7 +319,12 @@ export function useFileActions({
     projectId,
     isPublic,
     shareId,
-    getDownloadLinks: (args) => getDownloadLinks(args),
+    // Copied links are opened outside this page, so they need the server's absolute address
+    getDownloadLinks: async (args) => {
+      const res = await $getDownloadLinks(args, { headers: { [STORAGE_URLS_HEADER]: 'absolute' } })
+      if (!res.ok) throw new Error('Failed to get download links')
+      return res.json()
+    },
   })
 
   const handleArchive = (items: AssetInfo[]) => {

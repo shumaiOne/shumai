@@ -41,7 +41,7 @@ Shumai supports storing files locally or on S3-compatible endpoints.
 | Variable                          | Description                                                                                                                                                                             | Example / Default                                                         |
 | :-------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------ |
 | `STORAGE_BACKEND`                 | Storage type. Use `local` for local file system storage, or `s3` for S3-compatible cloud storage.                                                                                       | `local` (default) or `s3`                                                 |
-| `AWS_ENDPOINT_URL_S3`             | Endpoint for S3 storage or local storage. Used by the browser to build file upload URLs. Must include port if deploying remotely or using custom ports.                                 | `http://localhost:3000` (respects `SHUMAI_SERVER_PORT` fallback if unset) |
+| `AWS_ENDPOINT_URL_S3`             | Endpoint for S3 storage or local storage. For local storage, used for URLs opened outside the Web UI. Must include port if deploying remotely or using custom ports.                    | `http://localhost:3000` (respects `SHUMAI_SERVER_PORT` fallback if unset) |
 | `S3_BUCKET`                       | S3 bucket name.                                                                                                                                                                         | `shumai` (default)                                                        |
 | `S3_ACCESS_KEY_ID`                | Access key credentials for S3.                                                                                                                                                          | `minioadmin` (default)                                                    |
 | `S3_SECRET_ACCESS_KEY`            | Secret key credentials for S3.                                                                                                                                                          | `minioadmin` (default)                                                    |
@@ -54,7 +54,8 @@ Shumai supports storing files locally or on S3-compatible endpoints.
 When `STORAGE_BACKEND` is set to `local` (default):
 
 - `SHUMAI_SERVER_PORT` configures the port on which the Shumai web server starts and listens.
-- `AWS_ENDPOINT_URL_S3` configures the public/external endpoint used by client browsers to upload and download files. It must include the scheme and port.
+- `AWS_ENDPOINT_URL_S3` configures the public/external endpoint for file URLs used outside the Web UI, such as copied download links, API clients, agents and MCP. It must include the scheme and port.
+- The Web UI and share pages upload and download files through the address they were opened on, so one server can be used from several addresses.
 
 For example, if you deploy Shumai on a remote server at `http://123.456.7.8` and configure port mapping `12345:3000` (exposing port 3000 internally as port 12345 externally) in Docker Compose:
 
