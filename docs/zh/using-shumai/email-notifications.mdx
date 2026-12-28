@@ -109,10 +109,10 @@ Shumai 采用异步批量架构投递邮件通知：
 
 邮件中的每个通知卡片均包含深度链接操作按钮（如 **查看资产**、**查看项目** 或 **查看任务**），成员点击后可直达 Shumai 中的对应资源。
 
-为确保链接跳转至公网域名而非 `localhost`，请在 Shumai 服务器上配置 `APP_URL` 或 `BETTER_AUTH_URL` 环境变量：
+为确保链接跳转至公网域名而非 `localhost`，请在 Shumai 服务器上配置 `SITE_URL` 环境变量：
 
 ```bash
-APP_URL=https://shumai.example.com
+SITE_URL=https://shumai.example.com
 ```
 
 ---

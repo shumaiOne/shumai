@@ -415,7 +415,7 @@ describe('MCP server', () => {
         error: {
           code: -32000,
           message:
-            'MCP OAuth 2.1 is disabled on this server because BETTER_AUTH_URL is not HTTPS or a loopback address. Please configure HTTPS or authenticate with a Shumai API token.',
+            'MCP OAuth 2.1 is disabled. The MCP resource and Better Auth issuer must both use HTTPS or a loopback address. You can also authenticate with a Shumai API token.',
         },
         id: null,
       })

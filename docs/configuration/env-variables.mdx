@@ -26,11 +26,15 @@ Shumai is configured via environment variables. You can define these variables i
 
 ## Authentication & Application Config
 
-| Variable             | Description                                                                                                                            | Example / Default                                                |
-| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET` | A secure, random 32-byte secret used to sign session cookies and JWTs.                                                                 | Generate with `openssl rand -base64 32`                          |
-| `BETTER_AUTH_URL`    | The public URL of your Shumai server. Used for MCP OAuth 2.1 discovery, redirect flows, password reset links, and email notifications. | `http://localhost:3000` (respects `SHUMAI_SERVER_PORT` fallback) |
-| `APP_URL`            | The public URL of the web application. Used for notification email deep links (falls back to `BETTER_AUTH_URL`).                       | `https://shumai.example.com`                                     |
+| Variable                      | Description                                                                                                                                                              | Example / Default                       |
+| :---------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------- |
+| `BETTER_AUTH_SECRET`          | A secure, random 32-byte secret used to sign session cookies and JWTs.                                                                                                   | Generate with `openssl rand -base64 32` |
+| `SITE_URL`                    | Public base URL for password resets, notification emails, the MCP resource and default outbound OAuth callback. Share and invitation links still use the browser origin. | `https://shumai.example.com`            |
+| `BETTER_AUTH_URL`             | Optional Better Auth override. Defaults to `SITE_URL`.                                                                                                                   | `https://auth.example.com`              |
+| `APP_URL`                     | Deprecated email-only override when `SITE_URL` is unset.                                                                                                                 | `https://mail.example.com`              |
+| `MCP_OAUTH_REDIRECT_BASE_URL` | Overrides the default base URL for outbound MCP OAuth callbacks.                                                                                                         | `https://shumai.example.com`            |
+
+Without `SITE_URL`, application links still fall back to `BETTER_AUTH_URL`, then to `http://localhost:3000` (port set by `SHUMAI_SERVER_PORT`). Outbound OAuth callbacks have no implicit localhost fallback. Legacy fallbacks will remain for at least 10 releases and 90 days. If email and authentication use different addresses, remember that setting `SITE_URL` takes precedence over `APP_URL`.
 
 ---
 

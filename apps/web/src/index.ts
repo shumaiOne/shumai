@@ -18,6 +18,8 @@ import { workflowService } from '@shumai/workflow-core'
 
 import { runnerService } from '@shumai/core'
 import { autoArchiveJobService } from '@shumai/core/src/asset/auto-archive-job'
+import { logger } from '@shumai/core/src/logger'
+import { getSiteUrls } from '@shumai/core/src/site-url'
 import { authService } from '@shumai/core/src/auth/auth'
 import { notificationJobService } from '@shumai/core/src/notification/notification-job'
 import { embeddingService } from '@shumai/core/src/search/embedding-service'
@@ -81,6 +83,11 @@ if (regenCmdIndex !== -1) {
 }
 
 async function run() {
+  if (getSiteUrls().usesLegacyFallback) {
+    logger.warn(
+      'Using legacy URL settings for application links. Configure SITE_URL before the legacy fallbacks are removed. SITE_URL also takes precedence over APP_URL for email links.',
+    )
+  }
   validateArchiveStorageConfig()
   const runnerLease = await runnerService.startServerTopology()
   runnerLease.addEventListener(

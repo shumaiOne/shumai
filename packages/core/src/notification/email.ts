@@ -1,3 +1,4 @@
+import { getSiteUrls } from '../site-url'
 import nodemailer, { type Transporter } from 'nodemailer'
 import { HTTPException } from 'hono/http-exception'
 import { prisma, NotificationType } from '@shumai/db'
@@ -84,11 +85,7 @@ export const DEFAULT_EMAIL_SETTINGS: EmailNotificationSettings = {
 
 export class EmailService {
   getBaseUrl(): string {
-    const raw =
-      process.env.APP_URL ||
-      process.env.BETTER_AUTH_URL ||
-      `http://localhost:${process.env.SHUMAI_SERVER_PORT || '3000'}`
-    return raw.replace(/\/+$/, '')
+    return getSiteUrls().email
   }
 
   createTransport(config: EmailNotificationSettings): Transporter {
