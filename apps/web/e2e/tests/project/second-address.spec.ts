@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect, test } from '../../fixtures'
 import { E2E_APP_URL } from '../../helpers/auth'
@@ -35,7 +36,7 @@ test('uploads and share pages work from an address other than the configured one
   browser,
   browserName,
 }) => {
-  const { page, context, projectId } = project
+  const { page, context, projectId, teamId } = project
   const name = `second-address-${Date.now()}.png`
   const cookies = await context.cookies(E2E_APP_URL)
   await context.addCookies(cookies.map((cookie) => ({ ...cookie, domain: '127.0.0.1' })))
@@ -64,9 +65,32 @@ test('uploads and share pages work from an address other than the configured one
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toMatch(new RegExp(`^${E2E_APP_URL}/files/.*Signature=`))
   }
+
+  // So do avatars in comment exports, for the comment and its reply
+  const asset = await prisma.asset.findFirstOrThrow({ where: { name, projectId } })
+  const author = await prisma.user.findFirstOrThrow({
+    where: { teamMembers: { some: { teamId } } },
+  })
+  await prisma.user.update({ where: { id: author.id }, data: { image: 'avatars/e2e.png' } })
+  const comment = await prisma.assetComment.create({
+    data: { assetId: asset.id, creatorId: author.id, message: 'Comment' },
+  })
+  await prisma.assetComment.create({
+    data: { assetId: asset.id, creatorId: author.id, message: 'Reply', replyToId: comment.id },
+  })
+  await page.goto(`${SECOND_URL}/projects/${projectId}/files/${asset.id}`)
+  await page.getByRole('button', { name: 'More options' }).click()
+  await page.getByRole('menuitem', { name: 'Export Comments' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'FCP 10.4.0+' }).click()
+  const exported = await readFile(await (await download).path(), 'utf8')
+  const avatars = [...exported.matchAll(/"profile_image":\s*"([^"]*)"/g)].map((match) => match[1])
+  expect(avatars).toHaveLength(2)
+  for (const avatar of avatars) {
+    expect(avatar).toMatch(new RegExp(`^${E2E_APP_URL}/files/.*avatars/e2e\\.png`))
+  }
   expect(ownerRequests).toEqual([])
 
-  const asset = await prisma.asset.findFirstOrThrow({ where: { name, projectId } })
   await apiAddAssetsToShare(context.request, share.id, [asset.id])
   const guestContext = await browser.newContext()
   try {

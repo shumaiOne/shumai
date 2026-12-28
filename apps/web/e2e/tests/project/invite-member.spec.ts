@@ -36,6 +36,7 @@ test('owner invites a member to a project; the member only sees the invited proj
     // The invite context banner is shown on the signup page
     await expect(inviteePage.getByText(/invited you to join/)).toBeVisible()
 
+    await inviteePage.fill('#name', 'Invited Member')
     await inviteePage.fill('#email', inviteeEmail)
     await inviteePage.fill('#password', E2E_PASSWORD)
     await inviteePage.click('button[type="submit"]')

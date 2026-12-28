@@ -54,8 +54,9 @@ Shumai supports storing files locally or on S3-compatible endpoints.
 When `STORAGE_BACKEND` is set to `local` (default):
 
 - `SHUMAI_SERVER_PORT` configures the port on which the Shumai web server starts and listens.
-- `AWS_ENDPOINT_URL_S3` configures the public/external endpoint for file URLs used outside the Web UI, such as copied download links, API clients, agents and MCP. It must include the scheme and port.
+- `AWS_ENDPOINT_URL_S3` configures the public/external endpoint for file URLs used outside the Web UI, such as copied download links, comment exports, API clients, agents and MCP. It must include the scheme and port.
 - The Web UI and share pages upload and download files through the address they were opened on, so one server can be used from several addresses.
+- With local storage, each address behind a reverse proxy must serve `/files/*` and accept your largest upload at `/api/upload/local`. Check the proxy's request size limit.
 
 For example, if you deploy Shumai on a remote server at `http://123.456.7.8` and configure port mapping `12345:3000` (exposing port 3000 internally as port 12345 externally) in Docker Compose:
 

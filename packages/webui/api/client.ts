@@ -8,7 +8,9 @@ import { useAuthStore } from '@/ui/stores/auth'
  * out by setting the header itself.
  */
 export const fetchWithRelativeStorageUrls = (input: RequestInfo | URL, init?: RequestInit) => {
-  const headers = new Headers(init?.headers)
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  )
   if (!headers.has(STORAGE_URLS_HEADER)) headers.set(STORAGE_URLS_HEADER, 'relative')
   return fetch(input, { ...init, headers })
 }

@@ -1,7 +1,7 @@
 import { Uppy } from '@uppy/core'
 import AwsS3 from '@uppy/aws-s3'
 import XHRUpload from '@uppy/xhr-upload'
-import { STORAGE_URLS_HEADER, type PresignedUrl } from '@shumai/dtos'
+import type { PresignedUrl } from '@shumai/dtos'
 import { client } from '@/ui/api/client'
 import { useUploadStore } from '@/ui/stores/upload'
 import { toast } from 'sonner'
@@ -314,7 +314,7 @@ export async function uploadFilesWithUppy({
         try {
           res = await fetch(`/api/teams/${teamId}/upload/sign`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', [STORAGE_URLS_HEADER]: 'relative' },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               key: req.key,
               method: req.method,

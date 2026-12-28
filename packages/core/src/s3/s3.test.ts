@@ -1091,11 +1091,19 @@ describe('S3Service implementations', () => {
 
     it('signs relative URLs only inside withRelativeStorageUrls, sharing one signature', async () => {
       const presign = () => localS3.presign('my-bucket', 'dir/file.txt', 'GET')
-
-      const relative = await withRelativeStorageUrls(presign)
-      expect(relative).toMatch(/^\/files\/my-bucket\/dir\/file\.txt\?Signature=/)
-      expect(await presign()).toBe(`http://localhost:3000${relative}`)
-      expect(await withRelativeStorageUrls(presign)).toBe(relative)
+      let now = 1_700_000_000_000
+      // Later calls would get a new expiry and signature if they missed the cache
+      const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+      try {
+        const relative = await withRelativeStorageUrls(presign)
+        expect(relative).toMatch(/^\/files\/my-bucket\/dir\/file\.txt\?Signature=/)
+        now += 5_000
+        expect(await presign()).toBe(`http://localhost:3000${relative}`)
+        now += 5_000
+        expect(await withRelativeStorageUrls(presign)).toBe(relative)
+      } finally {
+        dateNowSpy.mockRestore()
+      }
     })
 
     it('keeps concurrent relative and absolute requests apart', async () => {

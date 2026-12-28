@@ -9,7 +9,13 @@ import { createMiddleware } from 'hono/factory'
 export const storageUrlsMiddleware = createMiddleware(async (c, next) => {
   if (c.req.header(STORAGE_URLS_HEADER) === 'relative') {
     await withRelativeStorageUrls(next)
-    return
+  } else {
+    await next()
   }
-  await next()
+
+  // Caches must keep the two formats apart, also when the header was not sent. Set afterwards, as
+  // headers prepared earlier are dropped when a handler returns its own `Response`.
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+    c.header('Vary', STORAGE_URLS_HEADER, { append: true })
+  }
 })
