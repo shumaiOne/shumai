@@ -32,6 +32,7 @@ test('owner invites a member via invite link and the invitee joins', async ({
     await expect(inviteePage.getByText(/invited you to join/)).toBeVisible()
 
     // 3. The invitee signs up through the invite flow
+    await inviteePage.fill('#name', 'Invited Member')
     await inviteePage.fill('#email', inviteeEmail)
     await inviteePage.fill('#password', E2E_PASSWORD)
     await inviteePage.click('button[type="submit"]')
@@ -45,7 +46,7 @@ test('owner invites a member via invite link and the invitee joins', async ({
   // 4. The owner reloads and sees the new member in the members dialog
   await page.reload()
   const membersDialog = await openMembersDialog(page)
-  await expect(membersDialog).toContainText(inviteeEmail)
+  await expect(membersDialog).toContainText('Invited Member')
 
   // 5. DB: the invitee is a team member and the invite was consumed
   const membershipCount = await prisma.teamMember.count({ where: { teamId } })
