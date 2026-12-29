@@ -44,15 +44,9 @@ Shumai 提供四种安装方式。对于大多数管理员，推荐使用 **Dock
 3.  **配置环境变量**：
     打开 `docker-compose.yaml`，根据部署环境调整环境变量：
 
-    - `BETTER_AUTH_URL`：Shumai 服务器的公开访问基准 URL（例如 `https://shumai.example.com` 或 `http://12.34.56.78:3000`）。主要用于：
-      - **密码重置链接**：生成 CLI 及用户的密码重置 URL（`{BETTER_AUTH_URL}/reset-password?token=...`）。
-      - **邮件通知深度链接**：通知邮件中的默认基准跳转 URL（当未设置 `APP_URL` 时生效）。
-      - **会话 Cookie 安全策略**：在 HTTPS 部署环境下决定是否为会话 Cookie 附加 `Secure` 标记及 `__Secure-` 前缀。
-      - **MCP OAuth 2.1 与服务发现**：设置 OAuth 资源标识符（`{BETTER_AUTH_URL}/mcp`）、服务发现端点（`/.well-known/...`）以及出站 MCP OAuth 的默认重定向 URI。
-
-      > [!NOTE]
-      > 即使未配置 `BETTER_AUTH_URL`，**邮箱/密码方式的 Web UI 登录**仍可在纯 HTTP/IP 环境下正常工作。但在生产环境、自定义域名或 HTTPS 部署中，强烈建议显式配置该变量。请注意，根据 RFC 9728 规范，远程部署使用 MCP OAuth 2.1 时必须启用 HTTPS；若使用 HTTP IP 地址或域名，MCP OAuth 2.1 将优雅降级禁用，但 Web UI 及 MCP API Token 仍可正常使用。
-
+    - `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享链接优先使用此地址，未设置时使用浏览器当前地址。邀请链接始终使用浏览器当前地址。
+    - `EMAIL_LINK_BASE_URL`：可选，仅覆盖通知邮件中的链接地址。例如，团队成员通过内网访问 Shumai 时，可设置为内网地址。
+    - `BETTER_AUTH_URL`：可选的 Better Auth 地址，默认使用 `SITE_URL`。未设置 `SITE_URL` 和 `EMAIL_LINK_BASE_URL` 时，通知邮件仍优先使用 `APP_URL`。
     - `BETTER_AUTH_SECRET`：用于对会话 Cookie、JWT 以及预签名文件上传/下载 URL（本地存储模式下）进行签名的随机密钥。模板中已包含一个用于本地临时体验的默认占位符，但在**生产环境或公开网络部署中，必须生成独立的密钥**（例如执行 `openssl rand -base64 32` 生成）。
     - `AWS_ENDPOINT_URL_S3`：默认配置为 `http://localhost:{SHUMAI_SERVER_PORT}`。当使用本地存储（`STORAGE_BACKEND: local` 默认模式）并将 Shumai 部署在远程服务器、自定义域名或非默认端口时，请将 `AWS_ENDPOINT_URL_S3` 设置为服务器的外部访问 URL。该地址用于在 Web UI 之外打开的文件链接，例如复制的下载链接、评论导出、API 客户端、Agent 和 MCP。
 
@@ -206,13 +200,13 @@ docker compose up -d
     ```env
     DATABASE_URL=postgresql://shumai:shumai_password@localhost:5432/shumai_db?schema=public
     BETTER_AUTH_SECRET=your-random-32-character-secret-key
-    BETTER_AUTH_URL=http://localhost:3000
+    SITE_URL=http://localhost:3000
     STORAGE_BACKEND=local
     AWS_ENDPOINT_URL_S3=http://localhost:3000
     ```
 
     > [!TIP]
-    > 远程或生产环境部署时，应将 `BETTER_AUTH_URL` 设置为服务器的公网地址。`AWS_ENDPOINT_URL_S3` 则必须包含对外访问的协议协议头与端口（例如 `http://localhost:3000` 或 `http://12.34.56.78:3000`），用于在 Web UI 之外打开的文件链接。
+    > 远程或生产环境部署时，应将 `SITE_URL` 设置为服务器的公网地址。`AWS_ENDPOINT_URL_S3` 则必须包含对外访问的协议与端口（例如 `http://localhost:3000` 或 `http://12.34.56.78:3000`），用于在 Web UI 之外打开的文件链接。
 
 4.  **启动 Shumai**：
 
@@ -252,7 +246,7 @@ docker compose up -d
     ```env
     DATABASE_URL=postgresql://shumai:shumai_password@localhost:5432/shumai_db?schema=public
     BETTER_AUTH_SECRET=ySxs7DxzHDZBbeeHNPEwBuspYwipBqz5Gk5XdBjNhWw=
-    BETTER_AUTH_URL=http://localhost:3000
+    SITE_URL=http://localhost:3000
     STORAGE_BACKEND=local
     SHUMAI_SERVER_PORT=3000
     AWS_ENDPOINT_URL_S3=http://localhost:3000

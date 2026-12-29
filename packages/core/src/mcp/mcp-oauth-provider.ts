@@ -17,6 +17,7 @@
 // the OAuth protocol and the MCP SDK's OAuthClientProvider interfaces, so they
 // cannot be renamed to camelCase.
 
+import { getSiteUrls } from '../site-url'
 import {
   type AddClientAuthentication,
   type OAuthClientProvider,
@@ -39,9 +40,7 @@ function issuersMatch(first: string, second: string): boolean {
 }
 
 export function getOauthRedirectBaseUrl(): string {
-  return (
-    process.env.MCP_OAUTH_REDIRECT_BASE_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || ''
-  )
+  return getSiteUrls().oauthRedirect
 }
 
 /** The default redirect URI used when the server config does not set one. */
@@ -187,7 +186,7 @@ export class McpOauthProvider implements OAuthClientProvider {
     const redirectUrl = this.redirectUrl
     if (!redirectUrl) {
       throw new Error(
-        'redirectUrl is required for authorization_code flow. Set MCP_OAUTH_REDIRECT_BASE_URL or BETTER_AUTH_URL, or configure authConfig.oauth.redirectUri.',
+        'redirectUrl is required for authorization_code flow. Set MCP_OAUTH_REDIRECT_BASE_URL or SITE_URL, or configure authConfig.oauth.redirectUri.',
       )
     }
 

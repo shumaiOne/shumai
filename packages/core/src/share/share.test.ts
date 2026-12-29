@@ -54,6 +54,47 @@ describe('ShareService', () => {
     projectId = project.id
   })
 
+  it('uses the explicit site for new and existing links without storing the host', async () => {
+    try {
+      vi.stubEnv('SITE_URL', '  https://review.example.com/team/// ')
+      const share = await shareService.createShareLink(projectId, { name: 'Review' })
+      expect(share.publicUrl).toBe(`https://review.example.com/team/share/${share.id}`)
+
+      vi.stubEnv('SITE_URL', 'http://localhost:3011')
+      const expected = `http://localhost:3011/share/${share.id}`
+      const updated = await shareService.updateShareLink(share.id, { name: 'Updated' })
+      expect(updated.publicUrl).toBe(expected)
+      expect((await shareService.getShareLink(share.id)).publicUrl).toBe(expected)
+      const list = await shareService.listProjectShareLinks({ projectId })
+      expect(list.data).toContainEqual(
+        expect.objectContaining({ id: share.id, publicUrl: expected }),
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([
+    { name: 'unset', site: undefined },
+    { name: 'blank', site: '   ' },
+    { name: 'invalid', site: 'invalid' },
+    { name: 'non-web scheme', site: 'javascript:alert(1)' },
+    { name: 'credentials', site: 'https://user:password@example.com' },
+    { name: 'query', site: 'https://example.com/?key=value' },
+    { name: 'fragment', site: 'https://example.com/#fragment' },
+  ])('leaves the share address to the browser for a $name site', async ({ site }) => {
+    try {
+      vi.stubEnv('SITE_URL', site)
+      vi.stubEnv('BETTER_AUTH_URL', 'https://auth.example.com')
+      vi.stubEnv('APP_URL', 'https://legacy.example.com')
+      vi.stubEnv('EMAIL_LINK_BASE_URL', 'https://team.example.com')
+      const share = await shareService.createShareLink(projectId, { name: 'Review' })
+      expect(share.publicUrl).toBeUndefined()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('creates a share link and its root folder', async () => {
     const shareLink = await shareService.createShareLink(projectId, {
       name: 'Public Share',

@@ -1,3 +1,4 @@
+import { getSiteUrls } from '../site-url'
 import { z } from 'zod'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { betterAuth } from 'better-auth'
@@ -21,10 +22,9 @@ interface GeneratedResetLink {
 
 const resetLinkStorage = new AsyncLocalStorage<GeneratedResetLink>()
 
-export const authBaseUrl = (
-  process.env.BETTER_AUTH_URL || `http://localhost:${process.env.SHUMAI_SERVER_PORT || '3000'}`
-).replace(/\/+$/, '')
-export const mcpResource = `${authBaseUrl}/mcp`
+const urls = getSiteUrls()
+export const authBaseUrl = urls.auth
+export const mcpResource = `${urls.site}/mcp`
 export { hashPassword } from 'better-auth/crypto'
 
 /**
@@ -72,12 +72,13 @@ export function isMcpResourceValid(resource: string): { valid: boolean; error?: 
   return { valid: true }
 }
 
-const mcpValidation = isMcpResourceValid(mcpResource)
-export const isMcpOauthEnabled = mcpValidation.valid
+const resourceValid = isMcpResourceValid(mcpResource).valid
+const issuerValid = isMcpResourceValid(`${authBaseUrl}/api/auth`).valid
+export const isMcpOauthEnabled = resourceValid && issuerValid
 if (!isMcpOauthEnabled) {
   logger.error(
-    { mcpResource, error: mcpValidation.error },
-    'MCP OAuth 2.1 is disabled: resource URL must use HTTPS for remote hosts. The main server and Web UI will continue running normally, but MCP OAuth clients cannot connect until HTTPS is configured.',
+    { resourceValid, issuerValid },
+    'MCP OAuth 2.1 is disabled. The MCP resource and Better Auth issuer must both use HTTPS or a loopback address. The Web UI and API tokens remain available.',
   )
 }
 
@@ -257,10 +258,7 @@ export class AuthService {
         },
       })
 
-      const rawBaseUrl =
-        process.env.BETTER_AUTH_URL ||
-        `http://localhost:${process.env.SHUMAI_SERVER_PORT || '3000'}`
-      const baseUrl = rawBaseUrl.replace(/\/+$/, '')
+      const baseUrl = getSiteUrls().site
       return `${baseUrl}/reset-password?token=${context.token}`
     }
 

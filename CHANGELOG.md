@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **configuration**: Set `SITE_URL` to use one public address for share links, password resets, notification emails and MCP. Use `EMAIL_LINK_BASE_URL` if team members need a different address for notification emails. Leave both unset to keep existing links unchanged.
+
 - **video**: Teams can use compatible MP4 uploads directly for review to preserve video quality and save storage space and processing time.
 
 - **video**: Click the Video Info card in the Fields panel to compare the original video and each MP4 and HLS proxy. Details include codec, resolution, pixel format, bit depth, color tags, color range, file size, and bitrate. HLS streams show average and peak stream bandwidth.

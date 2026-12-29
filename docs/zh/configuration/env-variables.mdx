@@ -26,11 +26,16 @@ Shumai 通过环境变量配置。可以在应用工作区根目录的 `.env` �
 
 ## 认证与应用配置
 
-| 变量                 | 说明                                                                                             | 示例 / 默认值                                                  |
-| :------------------- | :----------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET` | 用于对会话 Cookie 和 JWT 签名的安全随机 32 字节密钥。                                            | 可通过 `openssl rand -base64 32` 生成                          |
-| `BETTER_AUTH_URL`    | Shumai 服务器的公网访问 URL。用于 MCP OAuth 2.1 端点发现、重定向流程、密码重置链接以及邮件通知。 | `http://localhost:3000`（未设置时回退至 `SHUMAI_SERVER_PORT`） |
-| `APP_URL`            | Web 前端应用的公网访问 URL。用于通知邮件中的深度链接（未设置时回退至 `BETTER_AUTH_URL`）。       | `https://shumai.example.com`                                   |
+| 变量                          | 说明                                                                                                                                                  | 示例 / 默认值                         |
+| :---------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------ |
+| `BETTER_AUTH_SECRET`          | 用于对会话 Cookie 和 JWT 签名的安全随机 32 字节密钥。                                                                                                 | 可通过 `openssl rand -base64 32` 生成 |
+| `SITE_URL`                    | 用于密码重置、通知邮件、MCP 资源和默认出站 OAuth 回调的公开地址。分享链接优先使用此地址，未设置时使用浏览器当前地址。邀请链接始终使用浏览器当前地址。 | `https://shumai.example.com`          |
+| `BETTER_AUTH_URL`             | Better Auth 专用地址，默认使用 `SITE_URL`。                                                                                                           | `https://auth.example.com`            |
+| `EMAIL_LINK_BASE_URL`         | 仅覆盖通知邮件中的链接地址，默认使用 `SITE_URL`。                                                                                                     | `https://team.example.com`            |
+| `APP_URL`                     | 已弃用，仅在未设置 `EMAIL_LINK_BASE_URL` 和 `SITE_URL` 时用于通知邮件。                                                                               | `https://mail.example.com`            |
+| `MCP_OAUTH_REDIRECT_BASE_URL` | 覆盖默认的出站 MCP OAuth 回调基础地址。                                                                                                               | `https://shumai.example.com`          |
+
+未设置 `SITE_URL` 时，应用链接继续回退至 `BETTER_AUTH_URL`，再回退至 `http://localhost:3000`（端口由 `SHUMAI_SERVER_PORT` 指定）。出站 OAuth 回调不会回退至本机地址。使用本地 Compose 部署且需要 OAuth 回调时，可设置 `MCP_OAUTH_REDIRECT_BASE_URL=http://localhost:3000`，让分享链接继续使用浏览器当前地址。旧版回退规则将至少保留 10 个版本且不少于 90 天。若要在设置 `SITE_URL` 后保留原邮件地址，请将 `APP_URL` 改名为 `EMAIL_LINK_BASE_URL`。
 
 ---
 

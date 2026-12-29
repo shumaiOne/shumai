@@ -9,14 +9,14 @@ import { projectService } from '@shumai/core/src/project/project'
 describe('MCP server on remote HTTP BETTER_AUTH_URL', () => {
   setupTestDbHooks()
 
-  const originalEnv = process.env.BETTER_AUTH_URL
   let user: User
   let token: string
   let app: Pick<Hono, 'request'>
   let isMcpOauthEnabled: boolean
 
   beforeAll(async () => {
-    process.env.BETTER_AUTH_URL = 'http://43.133.100.178:3000'
+    vi.stubEnv('SITE_URL', undefined)
+    vi.stubEnv('BETTER_AUTH_URL', 'http://43.133.100.178:3000')
     vi.resetModules()
 
     const authModule = await import('@shumai/core/src/auth/auth')
@@ -37,11 +37,7 @@ describe('MCP server on remote HTTP BETTER_AUTH_URL', () => {
   })
 
   afterAll(() => {
-    if (originalEnv !== undefined) {
-      process.env.BETTER_AUTH_URL = originalEnv
-    } else {
-      delete process.env.BETTER_AUTH_URL
-    }
+    vi.unstubAllEnvs()
     vi.resetModules()
   })
 
@@ -58,7 +54,7 @@ describe('MCP server on remote HTTP BETTER_AUTH_URL', () => {
       error: {
         code: -32000,
         message: expect.stringContaining(
-          'MCP OAuth 2.1 is disabled on this server because BETTER_AUTH_URL is not HTTPS',
+          'MCP OAuth 2.1 is disabled. The MCP resource and Better Auth issuer must both use HTTPS',
         ),
       },
       id: null,

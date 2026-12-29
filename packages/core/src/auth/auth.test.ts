@@ -287,10 +287,18 @@ describe('AuthService Password Reset', () => {
     expect(resetResB.success).toBe(true)
   })
 
-  it('generates reset link cleanly preserving path prefix and without double slashes when BETTER_AUTH_URL has trailing slashes', async () => {
-    const originalEnv = process.env.BETTER_AUTH_URL
+  it.each([
+    { name: 'legacy auth', site: undefined, expected: 'https://staging.shumai.one/shumai' },
+    {
+      name: 'configured site',
+      site: 'https://site.example.com/app///',
+      expected: 'https://site.example.com/app',
+    },
+  ])('preserves the $name prefix in reset links', async ({ site, expected }) => {
     try {
-      process.env.BETTER_AUTH_URL = 'https://staging.shumai.one/shumai///'
+      vi.stubEnv('SITE_URL', site)
+      vi.stubEnv('APP_URL', 'https://mail.example.com')
+      vi.stubEnv('BETTER_AUTH_URL', 'https://staging.shumai.one/shumai///')
       const email = `slash-test-${Date.now()}@example.com`
       await auth.api.signUpEmail({
         headers: new Headers(),
@@ -298,14 +306,10 @@ describe('AuthService Password Reset', () => {
       })
 
       const link = await authService.generatePasswordResetLink(email)
-      expect(link).toMatch(/^https:\/\/staging\.shumai\.one\/shumai\/reset-password\?token=/)
-      expect(link).not.toContain('//reset-password')
+      expect(link.startsWith(`${expected}/reset-password?token=`)).toBe(true)
+      expect(new URL(link).searchParams.get('token')).toBeTruthy()
     } finally {
-      if (originalEnv !== undefined) {
-        process.env.BETTER_AUTH_URL = originalEnv
-      } else {
-        delete process.env.BETTER_AUTH_URL
-      }
+      vi.unstubAllEnvs()
     }
   })
 })

@@ -11,6 +11,7 @@ import {
   WatermarkConfigSpec,
 } from '@shumai/dtos'
 import { PaginatedData, paginateQuery } from '@shumai/core/src/pagination'
+import { getPublicShareUrl } from '../site-url'
 import { getAvatarUrl } from '@shumai/core/src/user/avatar'
 import { hiddenVersionEntries } from '../asset/version-visibility'
 import { watermarkService } from '@shumai/core/src/watermark/watermark'
@@ -366,6 +367,7 @@ export class ShareService {
     }
     return {
       id: l.id,
+      publicUrl: getPublicShareUrl(l.id),
       name: l.name,
       expireAt: l.expireAt?.toISOString(),
       isDisabled: l.isDisabled,
