@@ -21,6 +21,12 @@ test('owner creates a share link from a file context menu, edits it in the quick
   await expect(dialog.getByRole('button', { name: 'Copy Link' }).last()).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Done' })).toBeVisible()
 
+  const shareUrl = await dialog.getByRole('textbox', { name: /share link/i }).inputValue()
+  const base = new URL(process.env.SITE_URL?.trim() || new URL(page.url()).origin).href.replace(
+    /\/+$/,
+    '',
+  )
+
   // Rename share link inline via the pen icon
   await dialog.getByRole('button', { name: 'Rename Share Link' }).click()
   const nameInput = dialog.getByRole('textbox', { name: 'Rename Share Link' })
@@ -49,6 +55,8 @@ test('owner creates a share link from a file context menu, edits it in the quick
   // DB: the share exists with updated settings and the file is symlinked under the share root
   const share = await prisma.shareLink.findFirst({ where: { projectId } })
   expect(share).not.toBeNull()
+  expect(shareUrl).toBe(`${base}/share/${share?.id}`)
+  await expect(page.getByRole('textbox', { name: /share link/i })).toHaveValue(shareUrl)
   expect(share?.name).toBe('Client Review Cut')
   expect(share?.allowDownload).toBe(false)
   expect(share?.latestVersionOnly).toBe(true)
@@ -58,6 +66,10 @@ test('owner creates a share link from a file context menu, edits it in the quick
   })
   expect(symlink).not.toBeNull()
   expect(symlink?.type).toBe('symlink')
+
+  await page.goto(`/projects/${projectId}/shares`)
+  await expect(page.getByText(shareUrl, { exact: true })).toBeVisible()
+  await expect(page.locator(`a[href="${shareUrl}"]`)).toBeVisible()
 })
 
 test('owner creates a share link and adds to an existing share link from media view', async ({

@@ -2,6 +2,7 @@ import { createLazyFileRoute } from '@tanstack/react-router'
 import { client } from '@/ui/api/client'
 import { FolderTree } from '@/ui/components/folder-tree'
 import { ResizeHandle } from '@/ui/components/resize-handle'
+import { getShareUrl } from '@/ui/lib/share-url'
 import { m } from '@/ui/paraglide/messages.js'
 import { copyToClipboard } from '@/ui/lib/clipboard'
 import { Switch } from '@/ui/components/ui/switch'
@@ -126,8 +127,7 @@ function SharesPage() {
     return <ProjectFolderSkeleton />
   }
 
-  const handleCopyLink = async (shareId: string) => {
-    const url = `${window.location.origin}/share/${shareId}`
+  const handleCopyLink = async (url: string) => {
     const ok = await copyToClipboard(url)
     if (ok) {
       toast.success(m.link_copied())
@@ -205,7 +205,7 @@ function SharesPage() {
                   </TableHeader>
                   <TableBody>
                     {shares.map((share) => {
-                      const shareUrl = `${window.location.origin}/share/${share.id}`
+                      const shareUrl = getShareUrl(share)
                       return (
                         <TableRow key={share.id} className="hover:bg-muted/10 transition-colors">
                           <TableCell className="font-medium px-4 py-3.5">
@@ -225,7 +225,7 @@ function SharesPage() {
                             <div className="flex items-center gap-2 group">
                               <span
                                 className="truncate text-xs font-mono bg-muted/50 text-muted-foreground px-2 py-1 rounded-md border border-border cursor-pointer hover:bg-muted transition-colors flex-1"
-                                onClick={() => handleCopyLink(share.id)}
+                                onClick={() => handleCopyLink(shareUrl)}
                                 title={m.click_to_copy_link()}
                               >
                                 {shareUrl}
@@ -234,7 +234,7 @@ function SharesPage() {
                                 variant="ghost"
                                 size="icon-sm"
                                 className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
-                                onClick={() => handleCopyLink(share.id)}
+                                onClick={() => handleCopyLink(shareUrl)}
                               >
                                 <Copy className="h-3.5 w-3.5" />
                               </Button>

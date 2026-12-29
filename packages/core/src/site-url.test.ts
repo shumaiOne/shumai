@@ -37,6 +37,21 @@ describe('public URL configuration', () => {
       expected: [auth, auth, app, auth],
     },
     { name: 'site only', env: { site: '  ' + site + '/// ' }, expected: [site, site, site, site] },
+    {
+      name: 'private notification address with public site',
+      env: { site, auth: local, app, email: '  http://localhost:3011/team///  ' },
+      expected: [local, site, local + '/team', site],
+    },
+    {
+      name: 'email override without site supersedes legacy email',
+      env: { email: site, app },
+      expected: [local, local, site, undefined],
+    },
+    {
+      name: 'blank email override falls back to site',
+      env: { email: '  ', site, app },
+      expected: [site, site, site, site],
+    },
     { name: 'separate issuer', env: { site, auth, app }, expected: [auth, site, site, site] },
     {
       name: 'explicit redirect',
@@ -48,10 +63,12 @@ describe('public URL configuration', () => {
     vi.stubEnv('SITE_URL', env.site)
     vi.stubEnv('BETTER_AUTH_URL', env.auth)
     vi.stubEnv('APP_URL', env.app)
+    vi.stubEnv('EMAIL_LINK_BASE_URL', env.email)
     vi.stubEnv('MCP_OAUTH_REDIRECT_BASE_URL', env.redirect)
     vi.resetModules()
     const { authBaseUrl, mcpResource } = await import('./auth/auth')
     const [issuer, resource, email, callback] = expected
+    expect(getSiteUrls().site).toBe(resource)
     expect(getSiteUrls().usesLegacyFallback).toBe(warn)
     expect(authBaseUrl).toBe(issuer)
     expect(mcpResource).toBe(`${resource}/mcp`)

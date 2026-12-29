@@ -109,10 +109,11 @@ Shumai 采用异步批量架构投递邮件通知：
 
 邮件中的每个通知卡片均包含深度链接操作按钮（如 **查看资产**、**查看项目** 或 **查看任务**），成员点击后可直达 Shumai 中的对应资源。
 
-为确保链接跳转至公网域名而非 `localhost`，请在 Shumai 服务器上配置 `SITE_URL` 环境变量：
+通知邮件中的链接默认使用 `SITE_URL`。如果团队成员通过其他地址访问 Shumai，可将 `EMAIL_LINK_BASE_URL` 设置为所有收件人都能访问的地址。此设置不会影响密码重置链接或 MCP。
 
 ```bash
 SITE_URL=https://shumai.example.com
+EMAIL_LINK_BASE_URL=https://team.example.com
 ```
 
 ---

@@ -26,7 +26,7 @@ services:
       DATABASE_URL: postgres://shumai:shumai_password@postgres:5432/shumai_db?sslmode=disable
       SHUMAI_WORKERS: none
       SHUMAI_SERVER_PORT: 3000
-      SITE_URL: http://localhost:3000
+      # SITE_URL: https://shumai.example.com
       STORAGE_BACKEND: local
       AWS_ENDPOINT_URL_S3: http://localhost:3000
       BETTER_AUTH_SECRET: qSxs9DxzHDZBbeeTNPEwBuspYwipBqz5Gk5XdBjNhWw=

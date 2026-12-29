@@ -4,6 +4,8 @@ import type { WatermarkConfigSpec } from './watermark'
 
 export interface ShareLinkInfo {
   id: string
+  /** When omitted, the Web UI builds the link from the current browser origin. */
+  publicUrl?: string
   name: string
   expireAt?: string
   isDisabled: boolean

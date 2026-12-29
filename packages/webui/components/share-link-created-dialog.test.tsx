@@ -206,37 +206,49 @@ describe('ShareLinkCreatedDialog', () => {
     })
   })
 
-  it('copies link while staying open, closes on Done, and navigates on Advanced settings', async () => {
-    const onOpenChange = vi.fn()
-    const queryClient = createQueryClient()
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ShareLinkCreatedDialog
-          open={true}
-          onOpenChange={onOpenChange}
-          shareLink={sampleShare}
-          projectId="proj-1"
-        />
-      </QueryClientProvider>,
-    )
+  it.each([
+    { name: 'browser origin', publicUrl: undefined },
+    { name: 'configured site', publicUrl: 'https://review.example.com/team/share/share-1' },
+  ])(
+    'copies the $name link while staying open, closes on Done, and navigates on Advanced settings',
+    async ({ publicUrl }) => {
+      const share = { ...sampleShare, publicUrl }
+      const expected = publicUrl ?? `${window.location.origin}/share/share-1`
+      mockGetShare.mockResolvedValue({ ok: true, json: async () => share })
+      const onOpenChange = vi.fn()
+      const queryClient = createQueryClient()
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ShareLinkCreatedDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            shareLink={share}
+            projectId="proj-1"
+          />
+        </QueryClientProvider>,
+      )
 
-    const copyButtons = screen.getAllByRole('button', { name: 'Copy Link' })
-    fireEvent.click(copyButtons[copyButtons.length - 1])
+      expect((screen.getByRole('textbox', { name: /share link/i }) as HTMLInputElement).value).toBe(
+        expected,
+      )
+      const copyButtons = screen.getAllByRole('button', { name: 'Copy Link' })
+      fireEvent.click(copyButtons[copyButtons.length - 1])
 
-    await waitFor(() => {
-      expect(mockCopyToClipboard).toHaveBeenCalledWith(`${window.location.origin}/share/share-1`)
-    })
-    expect(onOpenChange).not.toHaveBeenCalled()
+      await waitFor(() => {
+        expect(mockCopyToClipboard).toHaveBeenCalledWith(expected)
+      })
+      expect(onOpenChange).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced settings' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-    expect(mockNavigate).toHaveBeenCalledWith({
-      to: '/projects/$projectId/shares/$shareId',
-      params: { projectId: 'proj-1', shareId: 'share-1' },
-    })
+      fireEvent.click(screen.getByRole('button', { name: 'Advanced settings' }))
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(mockNavigate).toHaveBeenCalledWith({
+        to: '/projects/$projectId/shares/$shareId',
+        params: { projectId: 'proj-1', shareId: 'share-1' },
+      })
 
-    onOpenChange.mockClear()
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
+      onOpenChange.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    },
+  )
 })

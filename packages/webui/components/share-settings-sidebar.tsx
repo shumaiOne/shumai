@@ -12,6 +12,7 @@ import {
 } from '@/ui/components/ui/select'
 import { Switch } from '@/ui/components/ui/switch'
 import { copyToClipboard as copyTextToClipboard } from '@/ui/lib/clipboard'
+import { getShareUrl } from '@/ui/lib/share-url'
 import { m } from '@/ui/paraglide/messages.js'
 import {
   ShareLinkInfo,
@@ -80,7 +81,7 @@ export function ShareSettingsSidebar({
     },
   })
 
-  const shareUrl = `${window.location.origin}/share/${shareLink.id}`
+  const shareUrl = getShareUrl(shareLink)
 
   const copyToClipboard = async (text: string) => {
     const ok = await copyTextToClipboard(text)
@@ -118,7 +119,12 @@ export function ShareSettingsSidebar({
             </div>
 
             <div className="relative w-full">
-              <Input value={shareUrl} readOnly className="pr-10 bg-muted/50 text-xs" />
+              <Input
+                aria-label={m.share_link()}
+                value={shareUrl}
+                readOnly
+                className="pr-10 bg-muted/50 text-xs"
+              />
               <Button
                 variant="ghost"
                 size="icon"

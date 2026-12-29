@@ -32,7 +32,7 @@ services:
 
       # Server Configuration
       SHUMAI_SERVER_PORT: 3000
-      SITE_URL: http://localhost:3000
+      # SITE_URL: https://shumai.example.com
 
       # S3 Configuration
       STORAGE_BACKEND: local

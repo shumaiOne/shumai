@@ -85,7 +85,7 @@ if (regenCmdIndex !== -1) {
 async function run() {
   if (getSiteUrls().usesLegacyFallback) {
     logger.warn(
-      'Using legacy URL settings for application links. Configure SITE_URL before the legacy fallbacks are removed. SITE_URL also takes precedence over APP_URL for email links.',
+      'Using legacy URL settings for application links. Configure SITE_URL before the legacy fallbacks are removed. Use EMAIL_LINK_BASE_URL to override SITE_URL for notification emails.',
     )
   }
   validateArchiveStorageConfig()

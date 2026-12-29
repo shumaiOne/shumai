@@ -10,6 +10,7 @@ import {
 } from '@/ui/components/ui/dialog'
 import { Input } from '@/ui/components/ui/input'
 import { copyToClipboard } from '@/ui/lib/clipboard'
+import { getShareUrl } from '@/ui/lib/share-url'
 import { m } from '@/ui/paraglide/messages.js'
 import type { ShareLinkInfo } from '@shumai/dtos'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -109,7 +110,7 @@ export function ShareLinkCreatedDialog({
     return null
   }
 
-  const shareUrl = `${window.location.origin}/share/${activeShare.id}`
+  const shareUrl = getShareUrl(activeShare)
 
   const startEditingName = () => {
     cancelEditRef.current = false
