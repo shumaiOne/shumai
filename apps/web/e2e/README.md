@@ -97,6 +97,7 @@ apps/web/e2e/
 | Guests can unlock a protected printable comments link directly | `tests/project/share-password.spec.ts` |
 | Public page views and share activity appear in both management sidebars | `tests/project/share-activity.spec.ts` |
 | Opening a direct historical version link records the selected version | `tests/project/share-activity.spec.ts` |
+| Uploads, thumbnails and share pages load from a second address of the same server, while copied download links keep the configured one | `tests/project/second-address.spec.ts` |
 | Concurrent public opens count every view and deduplicate matching activity | `tests/project/share-activity.spec.ts` |
 | Owner creates a collection from the sidebar; the collection shows project files | `tests/project/create-collection.spec.ts` |
 | Owner invites a member to a project; the member only sees the invited project | `tests/project/invite-member.spec.ts` |

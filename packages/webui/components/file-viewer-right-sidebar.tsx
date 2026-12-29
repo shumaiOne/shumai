@@ -2,7 +2,7 @@ import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
 import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import type { AssetInfo, CommentExportFormat, CommentInfo, FieldValueInfo } from '@shumai/dtos'
-import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
+import { STORAGE_URLS_HEADER, type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
 import type { MemberInfo } from '@/ui/stores/members'
 import { client } from '@/ui/api/client'
 import { usePermissions } from '@/ui/hooks/use-permissions'
@@ -105,10 +105,14 @@ export function FileViewerRightSidebar({
     try {
       setIsExporting(true)
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-      const res = await client.api.files[':fileId'].comments.export.$post({
-        param: { fileId: file.id },
-        json: { format, timeZone },
-      })
+      const res = await client.api.files[':fileId'].comments.export.$post(
+        {
+          param: { fileId: file.id },
+          json: { format, timeZone },
+        },
+        // The exported file is opened in other apps, so avatars need the server's absolute address
+        { headers: { [STORAGE_URLS_HEADER]: 'absolute' } },
+      )
 
       if (!res.ok) {
         throw new Error('Failed to export comments')

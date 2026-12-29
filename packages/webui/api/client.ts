@@ -1,9 +1,22 @@
 import { hc } from 'hono/client'
 import type { AppType } from '@shumai/api'
+import { STORAGE_URLS_HEADER } from '@shumai/dtos'
 import { useAuthStore } from '@/ui/stores/auth'
 
+/**
+ * Asks for local storage URLs that load from the address this page was opened on. A call can opt
+ * out by setting the header itself.
+ */
+export const fetchWithRelativeStorageUrls = (input: RequestInfo | URL, init?: RequestInit) => {
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined),
+  )
+  if (!headers.has(STORAGE_URLS_HEADER)) headers.set(STORAGE_URLS_HEADER, 'relative')
+  return fetch(input, { ...init, headers })
+}
+
 const customFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-  const response = await fetch(input, init)
+  const response = await fetchWithRelativeStorageUrls(input, init)
 
   if (response.status === 401) {
     const url = input.toString()

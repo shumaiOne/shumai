@@ -73,6 +73,7 @@ import { uploadService } from '@shumai/core/src/upload/upload'
 import path from 'path'
 import { decodeTime } from 'ulid'
 import { stemFromKey } from '@shumai/core/src/utils/filename'
+import { withRelativeStorageUrls } from '@shumai/core/src/s3/storage-url-mode'
 import { rewriteM3u8WithPresignedUrls } from '@shumai/core/src/transcode/transcode'
 
 export const assetInclude = {
@@ -4050,7 +4051,11 @@ export class AssetService {
     const rawM3u8 = obj.buffer.toString('utf-8')
     const s3Prefix = path.posix.dirname(variantKey)
 
-    return await rewriteM3u8WithPresignedUrls(rawM3u8, s3Prefix, bucket)
+    // Native players request playlists without the Web UI's headers. With local storage, segments
+    // are always relative to the playlist, so they load from whichever address served it.
+    return await withRelativeStorageUrls(() =>
+      rewriteM3u8WithPresignedUrls(rawM3u8, s3Prefix, bucket),
+    )
   }
 }
 

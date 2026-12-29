@@ -1,4 +1,4 @@
-import { client } from '@/ui/api/client'
+import { client, fetchWithRelativeStorageUrls } from '@/ui/api/client'
 import { PrintCommentsView } from '@/ui/components/print-comments/print-comments-view'
 import { Button } from '@/ui/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/components/ui/card'
@@ -40,7 +40,7 @@ function PrintCommentsPage() {
           },
           {
             // A 401 here is a share-password challenge handled by this page.
-            fetch,
+            fetch: fetchWithRelativeStorageUrls,
             headers: sharePassword ? { 'x-share-password': sharePassword } : undefined,
           },
         )

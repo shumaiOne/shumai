@@ -4,7 +4,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { FileViewerRightSidebar } from './file-viewer-right-sidebar'
-import type { AssetInfo } from '@shumai/dtos'
+import { STORAGE_URLS_HEADER, type AssetInfo } from '@shumai/dtos'
 import { toast } from 'sonner'
 
 vi.mock('react-intersection-observer', () => ({
@@ -289,13 +289,16 @@ describe('FileViewerRightSidebar - Comments Export', () => {
     fireEvent.click(resolveOption.closest('[data-slot="dropdown-menu-item"]') || resolveOption)
 
     await waitFor(() => {
-      expect(mockExportPost).toHaveBeenCalledWith({
-        param: { fileId: 'file-123' },
-        json: {
-          format: 'resolve-edl',
-          timeZone: expect.any(String),
+      expect(mockExportPost).toHaveBeenCalledWith(
+        {
+          param: { fileId: 'file-123' },
+          json: {
+            format: 'resolve-edl',
+            timeZone: expect.any(String),
+          },
         },
-      })
+        { headers: { [STORAGE_URLS_HEADER]: 'absolute' } },
+      )
     })
 
     expect(createObjectUrlMock).toHaveBeenCalledWith(mockBlob)
@@ -334,13 +337,16 @@ describe('FileViewerRightSidebar - Comments Export', () => {
     fireEvent.click(premiereOption.closest('[data-slot="dropdown-menu-item"]') || premiereOption)
 
     await waitFor(() => {
-      expect(mockExportPost).toHaveBeenCalledWith({
-        param: { fileId: 'file-123' },
-        json: {
-          format: 'premiere-xml',
-          timeZone: expect.any(String),
+      expect(mockExportPost).toHaveBeenCalledWith(
+        {
+          param: { fileId: 'file-123' },
+          json: {
+            format: 'premiere-xml',
+            timeZone: expect.any(String),
+          },
         },
-      })
+        { headers: { [STORAGE_URLS_HEADER]: 'absolute' } },
+      )
       expect(toast.error).toHaveBeenCalledWith('Failed to export comments')
     })
   })

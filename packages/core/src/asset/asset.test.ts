@@ -12,6 +12,7 @@ import { watermarkService } from '@shumai/core/src/watermark/watermark'
 import { AssetService } from './asset'
 
 import { ensureJpegInStorage } from '@shumai/core/src/s3/preview-converter'
+import { usesRelativeStorageUrls } from '@shumai/core/src/s3/storage-url-mode'
 import { workflowService } from '@shumai/workflow-core'
 
 vi.mock('@shumai/core/src/s3/s3', () => ({
@@ -6163,15 +6164,19 @@ describe('AssetService — natural sort by name', () => {
       vi.mocked(s3Service.getObject).mockResolvedValueOnce({
         buffer: Buffer.from(sampleVariant),
       } as unknown as Awaited<ReturnType<typeof s3Service.getObject>>)
-      vi.mocked(s3Service.presign).mockResolvedValue('http://mock-s3-url')
+      // Playlists are fetched without the Web UI's header, so segments must not depend on it
+      vi.mocked(s3Service.presign).mockImplementation(async (_bucket, key) =>
+        usesRelativeStorageUrls() ? `/files/${key}` : `http://mock-s3-url/${key}`,
+      )
 
       const variant = await assetService.getHlsVariantPlaylist({
         assetId: file.id,
         resolution: '1080p',
       })
-      expect(variant).toBeDefined()
-      expect(variant).toContain('#EXT-X-MAP:URI="http://mock-s3-url"')
-      expect(variant).toContain('http://mock-s3-url')
+      vi.mocked(s3Service.presign).mockReset().mockResolvedValue('http://mock-s3-url')
+      expect(variant).toBe(
+        '#EXTM3U\n#EXT-X-MAP:URI="/files/files/asset/hls/1080p/init.mp4"\n/files/files/asset/hls/1080p/segment_000.m4s\n',
+      )
     })
   })
 
