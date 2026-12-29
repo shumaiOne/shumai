@@ -350,6 +350,20 @@ Shumai includes a built-in MCP server at `/mcp`, so external agents such as Clau
 
 ---
 
+## Contributing
+
+We welcome contributions to Shumai!
+
+**Please [open an issue](https://github.com/shumaiOne/shumai/issues/new) first** to discuss your idea, even if you've already asked your AI agent to implement it in your local instance of Shumai.
+
+A solution that works perfectly for your workflow may need a different approach to benefit the broader community or align with Shumai's design. Discussing it first helps us agree on the problem and the best solution, saving everyone time and unnecessary rework.
+
+When opening an issue, tell us what you're trying to achieve, why it matters, and how you currently work around it. Feel free to share your proposed solution or existing implementation as well.
+
+**Open a pull request directly only if you're confident that your approach is the best solution, aligns with Shumai's design, and will benefit a broad range of Shumai users.**
+
+---
+
 ## Community
 
 Thanks to [LINUX DO](https://linux.do/) for providing a community for open-source discussions and feedback.
