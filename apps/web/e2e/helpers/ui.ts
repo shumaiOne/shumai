@@ -49,13 +49,17 @@ export async function openProjectMembersDialog(page: Page): Promise<Locator> {
 }
 
 /** Clicks "Generate Link" in the members dialog and returns the invite link. */
-export async function generateInviteLink(dialog: Locator): Promise<string> {
+export async function generateInviteLink(dialog: Locator) {
   await dialog.getByRole('button', { name: 'Generate Link' }).click()
   const inviteInput = dialog.locator('input[readonly]')
   await expect(inviteInput).toBeVisible()
   const inviteLink = await inviteInput.inputValue()
-  if (!inviteLink.includes('inviteCode=')) {
-    throw new Error(`Unexpected invite link: ${inviteLink}`)
-  }
-  return inviteLink
+  const inviteCode = new URL(inviteLink).searchParams.get('inviteCode')
+  if (!inviteCode) throw new Error('Invite link is missing the inviteCode parameter')
+  const origin = new URL(dialog.page().url()).origin
+  const base = new URL(process.env.SITE_URL?.trim() || origin).href.replace(/\/+$/, '')
+  expect(inviteLink).toBe(`${base}/signup?inviteCode=${inviteCode}`)
+  // Only follow signup links on the test server.
+  expect([origin, origin.replace('localhost', '127.0.0.1')]).toContain(new URL(inviteLink).origin)
+  return { inviteLink, inviteCode }
 }

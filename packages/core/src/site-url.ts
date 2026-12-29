@@ -7,14 +7,24 @@ function configuredSiteUrl() {
 }
 
 // Only an explicit public site may replace the browser origin in guest links.
-export function getPublicShareUrl(id: string): string | undefined {
+function publicSiteBase(): string | undefined {
   const site = configuredSiteUrl()
   if (!site || site.includes('?') || site.includes('#')) return undefined
   const url = URL.parse(site)
   if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     return undefined
   }
-  return `${normalize(url.href)}/share/${id}`
+  return normalize(url.href)
+}
+
+export function getPublicShareUrl(id: string): string | undefined {
+  const base = publicSiteBase()
+  return base && `${base}/share/${id}`
+}
+
+export function getPublicInviteUrl(code: string): string | undefined {
+  const base = publicSiteBase()
+  return base && `${base}/signup?inviteCode=${encodeURIComponent(code)}`
 }
 
 /**

@@ -64,7 +64,7 @@ apps/web/e2e/
 ### team
 | Test | File |
 |---|---|
-| Owner invites a member via invite link and the invitee joins | `tests/team/invite-member.spec.ts` |
+| Owner generates a team invitation using the configured site or browser origin and the invitee joins | `tests/team/invite-member.spec.ts` |
 | Owner removes a member via the members dialog; the membership is deleted from the DB | `tests/team/remove-member.spec.ts` |
 | Owner changes a team member role in the members dialog and permissions update | `tests/team/change-member-role.spec.ts` |
 | Owner manages resource quotas in settings and resets usage from the dashboard | `tests/team/quotas-settings.spec.ts` |
@@ -100,7 +100,7 @@ apps/web/e2e/
 | Uploads, thumbnails and share pages load from a second address of the same server, while copied download links keep the configured one | `tests/project/second-address.spec.ts` |
 | Concurrent public opens count every view and deduplicate matching activity | `tests/project/share-activity.spec.ts` |
 | Owner creates a collection from the sidebar; the collection shows project files | `tests/project/create-collection.spec.ts` |
-| Owner invites a member to a project; the member only sees the invited project | `tests/project/invite-member.spec.ts` |
+| Owner generates a project invitation using the configured site or browser origin and the member only sees the invited project | `tests/project/invite-member.spec.ts` |
 | Owner changes a project member role in the members dialog and permissions update | `tests/project/change-member-role.spec.ts` |
 | Owner adds team member to project with role override and permissions enforce project role | `tests/project/role-override.spec.ts` |
 | Owner deletes a member from project via the members dialog and project access is revoked | `tests/project/remove-member.spec.ts` |

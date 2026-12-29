@@ -1,3 +1,4 @@
+import { getPublicInviteUrl } from '@shumai/core/src/site-url'
 import type { inviteService } from '@shumai/core/src/invite/invite'
 import type { InviteInfo } from '@shumai/dtos'
 
@@ -7,6 +8,7 @@ export function mapToInviteInfo(
   if (inv.role === null) throw new Error('invite code has a missing role')
   const info: InviteInfo = {
     code: inv.code,
+    publicUrl: getPublicInviteUrl(inv.code),
     role: inv.role,
     teamId: inv.teamId,
     teamName: inv.team.name,

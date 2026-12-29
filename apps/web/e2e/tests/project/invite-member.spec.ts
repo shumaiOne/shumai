@@ -17,14 +17,7 @@ test('owner invites a member to a project; the member only sees the invited proj
   await page.goto(`/projects/${projectId}`)
   await expect(page.getByTestId('project-members-trigger')).toBeVisible()
   const dialog = await openProjectMembersDialog(page)
-  const inviteLink = await generateInviteLink(dialog)
-
-  const inviteCode = new URL(inviteLink).searchParams.get('inviteCode')
-  if (!inviteCode) {
-    throw new Error(`Invite link is missing the inviteCode param: ${inviteLink}`)
-  }
-  const origin = new URL(page.url()).origin
-  expect(inviteLink.startsWith(`${origin}/signup?inviteCode=`)).toBe(true)
+  const { inviteLink, inviteCode } = await generateInviteLink(dialog)
 
   // 2. The invitee signs up through the invite link in a brand-new session
   const inviteeContext = await browser.newContext()
@@ -49,11 +42,12 @@ test('owner invites a member to a project; the member only sees the invited proj
     await expect(inviteePage.getByText(secondProject.name, { exact: true })).not.toBeVisible()
 
     // 4. Direct access to the other project is denied (API returns 403)
-    const res = await inviteeContext.request.get(`/api/projects/${secondProject.id}`)
+    const origin = new URL(inviteLink).origin
+    const res = await inviteeContext.request.get(`${origin}/api/projects/${secondProject.id}`)
     expect(res.status()).toBe(403)
 
     // 5. Opening the other project URL renders the router error boundary
-    await inviteePage.goto(`/projects/${secondProject.id}`)
+    await inviteePage.goto(`${origin}/projects/${secondProject.id}`)
     await expect(inviteePage.getByText('Something went wrong!')).toBeVisible()
   } finally {
     await inviteeContext.close()

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getSiteUrls } from './site-url'
+import { getPublicInviteUrl, getSiteUrls } from './site-url'
 import { emailService } from './notification/email'
 import { getDefaultOauthRedirectUri } from './mcp/mcp-oauth-provider'
 
@@ -13,6 +13,23 @@ describe('public URL configuration', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.resetModules()
+  })
+
+  it.each([
+    { name: 'blank', site: '  ' },
+    { name: 'invalid', site: 'invalid' },
+    { name: 'non-web scheme', site: 'javascript:alert(1)' },
+    { name: 'credentials', site: 'https://user:pass@example.com' },
+    { name: 'query', site: 'https://example.com/?x=1' },
+    { name: 'fragment', site: 'https://example.com/#fragment' },
+  ])('omits the invitation URL for a $name site', ({ site }) => {
+    vi.stubEnv('SITE_URL', site)
+    expect(getPublicInviteUrl('abc')).toBeUndefined()
+  })
+
+  it('encodes the invitation code as one query parameter', () => {
+    vi.stubEnv('SITE_URL', local)
+    expect(getPublicInviteUrl('a+b&c')).toBe(`${local}/signup?inviteCode=a%2Bb%26c`)
   })
 
   it.each([

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { Hono, type Context, type Next } from 'hono'
 import inviteRoute from './invite'
 import publicInviteRoute from './public-invite'
@@ -41,7 +41,14 @@ const getApp = () => {
 describe('Invite API', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('SITE_URL', undefined)
+    vi.stubEnv('BETTER_AUTH_URL', 'https://auth.example.com')
+    vi.stubEnv('EMAIL_LINK_BASE_URL', 'https://mail.example.com')
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('GET /invite/:code', async () => {
@@ -68,7 +75,15 @@ describe('Invite API', () => {
     })
   })
 
-  it('POST /teams/:teamId/invite', async () => {
+  it.each([
+    { name: 'browser fallback', site: undefined, expected: {} },
+    {
+      name: 'public site',
+      site: ' https://review.example.com/team/// ',
+      expected: { publicUrl: 'https://review.example.com/team/signup?inviteCode=test-code' },
+    },
+  ])('POST /teams/:teamId/invite with $name', async ({ site, expected }) => {
+    vi.stubEnv('SITE_URL', site)
     const app = getApp()
 
     vi.mocked(inviteService.createTeamInvite, { partial: true }).mockResolvedValue({
@@ -92,6 +107,7 @@ describe('Invite API', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
+      ...expected,
       code: 'test-code',
       role: 'editor',
       teamId: 't1',
@@ -118,7 +134,15 @@ describe('Invite API', () => {
     })
   })
 
-  it('POST /projects/:projectId/invite', async () => {
+  it.each([
+    { name: 'browser fallback', site: undefined, expected: {} },
+    {
+      name: 'public site',
+      site: ' https://review.example.com/team/// ',
+      expected: { publicUrl: 'https://review.example.com/team/signup?inviteCode=proj-code' },
+    },
+  ])('POST /projects/:projectId/invite with $name', async ({ site, expected }) => {
+    vi.stubEnv('SITE_URL', site)
     const app = getApp()
 
     vi.mocked(inviteService.createProjectInvite, { partial: true }).mockResolvedValue({
@@ -143,6 +167,7 @@ describe('Invite API', () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
+      ...expected,
       code: 'proj-code',
       role: 'reviewer',
       teamId: 't1',

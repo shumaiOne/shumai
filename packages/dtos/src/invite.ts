@@ -5,6 +5,7 @@ export { InviteRole }
 
 export const inviteInfoSchema = z.object({
   code: z.string(),
+  publicUrl: z.url().optional(),
   role: z.string(),
   teamId: z.string(),
   teamName: z.string(),

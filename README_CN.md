@@ -127,7 +127,7 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
 
 
 3. 配置环境变量：
-  * `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享链接优先使用此地址，未设置时使用浏览器当前地址。邀请链接始终使用浏览器当前地址。
+  * `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享链接和邀请链接优先使用此地址，未设置时使用浏览器当前地址。
   * Shumai 使用 Better Auth 进行身份验证，默认将 `SITE_URL` 作为 Better Auth 的基础地址。只有在身份验证使用不同地址时，才需要单独设置 `BETTER_AUTH_URL`。
   * `BETTER_AUTH_SECRET`：用于对浏览器会话 Cookie、JWT 以及本地存储模式下的预签名上传/下载链接进行 HMAC 签名加密的随机密钥。模板中提供了一个默认占位值以便本地快速体验，**但在生产或公开部署环境中务必生成独立的随机密钥**（例如通过命令 `openssl rand -base64 32` 生成）。
   * `AWS_ENDPOINT_URL_S3`：默认情况下指向 `http://localhost:{SHUMAI_SERVER_PORT}`。当你使用本地存储（即默认配置 `STORAGE_BACKEND: local`）并在远程服务器、自定义域名或自定义端口上公开访问 Shumai 时，请将 `AWS_ENDPOINT_URL_S3` 设置为服务器的外部访问 URL。该地址用于在 Web UI 之外打开的文件链接，例如复制的下载链接、评论导出、API 客户端、Agent 和 MCP。

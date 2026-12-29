@@ -44,7 +44,7 @@ Shumai 提供四种安装方式。对于大多数管理员，推荐使用 **Dock
 3.  **配置环境变量**：
     打开 `docker-compose.yaml`，根据部署环境调整环境变量：
 
-    - `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享链接优先使用此地址，未设置时使用浏览器当前地址。邀请链接始终使用浏览器当前地址。
+    - `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享链接和邀请链接优先使用此地址，未设置时使用浏览器当前地址。
     - `EMAIL_LINK_BASE_URL`：可选，仅覆盖通知邮件中的链接地址。例如，团队成员通过内网访问 Shumai 时，可设置为内网地址。
     - `BETTER_AUTH_URL`：可选的 Better Auth 地址，默认使用 `SITE_URL`。未设置 `SITE_URL` 和 `EMAIL_LINK_BASE_URL` 时，通知邮件仍优先使用 `APP_URL`。
     - `BETTER_AUTH_SECRET`：用于对会话 Cookie、JWT 以及预签名文件上传/下载 URL（本地存储模式下）进行签名的随机密钥。模板中已包含一个用于本地临时体验的默认占位符，但在**生产环境或公开网络部署中，必须生成独立的密钥**（例如执行 `openssl rand -base64 32` 生成）。
