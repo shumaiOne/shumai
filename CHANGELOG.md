@@ -8,8 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **configuration**: Replace `BETTER_AUTH_URL` with `SITE_URL` to use one public address for share links, password resets, notification emails and MCP. Keep `BETTER_AUTH_URL` only if authentication requires a separate address. If you use `APP_URL` for notification emails, rename it to `EMAIL_LINK_BASE_URL`. Existing configurations continue to work without changes.
-
 - **video**: Teams can use compatible MP4 uploads directly for review to preserve video quality and save storage space and processing time.
 
 - **video**: Click the Video Info card in the Fields panel to compare the original video and each MP4 and HLS proxy. Details include codec, resolution, pixel format, bit depth, color tags, color range, file size, and bitrate. HLS streams show average and peak stream bandwidth.
@@ -23,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **video**: Generate HEVC Main10 review copies for Dolby Vision Profile 8 videos (such as iPhone HDR and HDR10-compatible Dolby Vision) using their standard base layer when HEVC Main10 proxies are enabled, while keeping incompatible Dolby Vision profiles (such as Profile 5) on H.264.
 
 ### Changed
+
+- **configuration**: ⚠️ **Important**: Replace `BETTER_AUTH_URL` with `SITE_URL` to use one public address for share links, password resets, notification emails and MCP. Keep `BETTER_AUTH_URL` only if authentication requires a separate address. If you use `APP_URL` for notification emails, rename it to `EMAIL_LINK_BASE_URL`. Existing configurations continue to work without changes.
 
 ## [0.7.6] - 2026-12-22
 
