@@ -110,7 +110,7 @@ Docker Compose is the fastest way to get Shumai running. You do not need to clon
    * `SITE_URL` sets the public address (e.g. `https://shumai.example.com`) for password resets, notification emails, the MCP resource and the default outbound OAuth callback. Remote MCP OAuth requires HTTPS. Share and invitation links still use the current browser address.
    * `BETTER_AUTH_URL` optionally overrides `SITE_URL` for Better Auth, including session cookie settings. Leave `SITE_URL` unset to keep existing behavior, including the `APP_URL` override for email.
    * `BETTER_AUTH_SECRET`: A random secret key used to sign session cookies, JWTs, and presigned file upload/download URLs (in local storage mode). A default placeholder is included in the template for instant local trials, but **you must generate a unique secret for production or public deployments** (e.g., run `openssl rand -base64 32`).
-   * `AWS_ENDPOINT_URL_S3`: By default, `AWS_ENDPOINT_URL_S3` is set to `http://localhost:{SHUMAI_SERVER_PORT}`. When you use local storage (the default storage backend with `STORAGE_BACKEND: local`) and expose Shumai on a remote server, custom domain, or custom host/port combination, set `AWS_ENDPOINT_URL_S3` to the external URL that client browsers will use to upload and download files.
+   * `AWS_ENDPOINT_URL_S3`: By default, `AWS_ENDPOINT_URL_S3` is set to `http://localhost:{SHUMAI_SERVER_PORT}`. When you use local storage (the default storage backend with `STORAGE_BACKEND: local`) and expose Shumai on a remote server, custom domain, or custom host/port combination, set `AWS_ENDPOINT_URL_S3` to the external URL of the server. It is used for file links opened outside the Web UI, such as copied download links, comment exports, API clients, agents and MCP.
 
      For example, if you change the port mapping in `docker-compose.yaml` from `3000:3000` to `12345:3000` and deploy on a server with IP address `12.34.56.78`, set:
 
@@ -118,7 +118,9 @@ Docker Compose is the fastest way to get Shumai running. You do not need to clon
      AWS_ENDPOINT_URL_S3: http://12.34.56.78:12345
      ```
 
-     This value must be reachable from client browsers and should include the externally exposed port.
+     This value must be reachable by the people and tools that use those links, and should include the externally exposed port.
+
+     With local storage, the Web UI and share pages upload and download files through the address they were opened on, not through `AWS_ENDPOINT_URL_S3`. If Shumai is behind a reverse proxy, each address must serve `/files/*` and accept your largest upload at `/api/upload/local`, so check the proxy's request size limit.
    * `SHUMAI_SERVER_PORT`: Controls the port the Shumai server listens on. The default is `3000`.
    * **External S3 Storage**: By default, Shumai uses the bundled local storage service in this Docker Compose setup. To use an external S3-compatible storage instead, configure the environment variables for your S3 provider. Here are examples for AWS S3 and Cloudflare R2:
 

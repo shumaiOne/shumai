@@ -56,6 +56,7 @@ apps/web/e2e/
 | Test | File |
 |---|---|
 | Sign up as the first user and become the team owner | `tests/auth/signup.spec.ts` |
+| Ask for a name at sign-up instead of using the email address | `tests/auth/signup.spec.ts` |
 | Log in with existing credentials | `tests/auth/login.spec.ts` |
 | Show error when accessing reset-password page without token | `tests/auth/reset-password.spec.ts` |
 | Reset password with valid token and allow logging in with new password | `tests/auth/reset-password.spec.ts` |
@@ -96,6 +97,7 @@ apps/web/e2e/
 | Guests can unlock a protected printable comments link directly | `tests/project/share-password.spec.ts` |
 | Public page views and share activity appear in both management sidebars | `tests/project/share-activity.spec.ts` |
 | Opening a direct historical version link records the selected version | `tests/project/share-activity.spec.ts` |
+| Uploads, thumbnails and share pages load from a second address of the same server, while copied download links keep the configured one | `tests/project/second-address.spec.ts` |
 | Concurrent public opens count every view and deduplicate matching activity | `tests/project/share-activity.spec.ts` |
 | Owner creates a collection from the sidebar; the collection shows project files | `tests/project/create-collection.spec.ts` |
 | Owner invites a member to a project; the member only sees the invited project | `tests/project/invite-member.spec.ts` |

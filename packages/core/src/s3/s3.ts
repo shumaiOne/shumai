@@ -25,6 +25,7 @@ import { pipeline } from 'stream/promises'
 import { ulid } from 'ulid'
 import { LruTtlCache } from '../cache/lru-ttl-cache'
 import { detectSupportedMimeType } from '../utils/mime'
+import { usesRelativeStorageUrls } from './storage-url-mode'
 
 export const DEFAULT_PRESIGNED_URL_EXPIRY_HOURS = 12
 
@@ -852,6 +853,11 @@ export class LocalStorageService implements S3Service {
     }
   }
 
+  /** Adds the configured endpoint, unless the current request asked for relative URLs. */
+  private toUrl(signedPath: string, internal?: boolean): string {
+    return !internal && usesRelativeStorageUrls() ? signedPath : `${this.endpoint}${signedPath}`
+  }
+
   private getFilePath(bucket: string, key: string): string {
     // Object keys are flat names: a `..` segment must not be resolved into another
     // object's path (S3 keeps it literally).
@@ -1122,41 +1128,42 @@ export class LocalStorageService implements S3Service {
     method: string,
     download?: boolean,
     filename?: string,
-    _internal?: boolean,
+    internal?: boolean,
     expiresInSeconds?: number,
   ): Promise<string> {
     if (method !== 'GET' && method !== 'PUT') {
       throw new Error(`Invalid method: ${method}`)
     }
     if (method === 'PUT') {
-      return `${this.endpoint}${signLocalUrl(bucket, key, expiresInSeconds)}`
+      return this.toUrl(signLocalUrl(bucket, key, expiresInSeconds), internal)
     }
 
     const lifetimeSeconds = getPresignedUrlExpirySeconds('GET', expiresInSeconds)
     const cacheTtlMs = (lifetimeSeconds * 1000) / 2
     const cacheKey = `${bucket}/${key}?download=${download || false}&filename=${filename || ''}&expires=${lifetimeSeconds}`
 
+    // The signature does not cover the host, so relative and absolute URLs share a cache entry.
     if (method === 'GET' && !download) {
       const cached = this.presignCache.get(cacheKey)
       if (cached) {
-        return cached
+        return this.toUrl(cached, internal)
       }
     }
 
     const { signature, expires } = signLocalGetUrl(bucket, key, lifetimeSeconds)
-    let url = `${this.endpoint}/files/${bucket}/${key}?Signature=${signature}&Expires=${expires}`
+    let signedPath = `/files/${bucket}/${key}?Signature=${signature}&Expires=${expires}`
     if (download) {
-      url += '&download=1'
+      signedPath += '&download=1'
       if (filename) {
-        url += `&filename=${encodeURIComponent(filename)}`
+        signedPath += `&filename=${encodeURIComponent(filename)}`
       }
     }
 
     if (method === 'GET' && !download) {
-      this.presignCache.set(cacheKey, url, cacheTtlMs)
+      this.presignCache.set(cacheKey, signedPath, cacheTtlMs)
     }
 
-    return url
+    return this.toUrl(signedPath, internal)
   }
 
   async presignMultipart(
@@ -1165,7 +1172,7 @@ export class LocalStorageService implements S3Service {
     request: S3SignRequest,
   ): Promise<{ url: string }> {
     if (request.method === 'PUT') {
-      return { url: `${this.endpoint}${signLocalUrl(bucket, key)}` }
+      return { url: this.toUrl(signLocalUrl(bucket, key)) }
     }
     const url = await this.presign(bucket, key, request.method)
     return { url }
@@ -1184,7 +1191,8 @@ export class LocalStorageService implements S3Service {
     if (fs.existsSync(filePath)) {
       return filePath
     }
-    return this.presign(bucket, key, 'GET')
+    // Read by server-side tools, which need an absolute URL whatever the request asked for.
+    return this.presign(bucket, key, 'GET', false, undefined, true)
   }
 
   getStoragePath(bucket: string, key: string): string {

@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **video**: Click the Video Info card in the Fields panel to compare the original video and each MP4 and HLS proxy. Details include codec, resolution, pixel format, bit depth, color tags, color range, file size, and bitrate. HLS streams show average and peak stream bandwidth.
 
+- **storage**: With local storage, open Shumai from more than one address, such as `localhost` for your team and a public address for share links. Uploads, previews and playback use the address in the browser. Copied download links, comment exports, API clients, agents and MCP keep the address set in `AWS_ENDPOINT_URL_S3`. If this points to another host to avoid a proxy's upload limit, raise that limit first, as the Web UI no longer uploads through it.
+
+- **auth**: Enter your name when you sign up. It is shown to your team and on share pages in place of your email address. Existing accounts keep their current name, which can be changed in Settings.
+
 ### Fixed
 
 - **video**: Generate HEVC Main10 review copies for Dolby Vision Profile 8 videos (such as iPhone HDR and HDR10-compatible Dolby Vision) using their standard base layer when HEVC Main10 proxies are enabled, while keeping incompatible Dolby Vision profiles (such as Profile 5) on H.264.

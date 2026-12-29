@@ -130,7 +130,7 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
   * `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享和邀请链接仍使用浏览器当前地址。
   * `BETTER_AUTH_URL`：可选的 Better Auth 地址，默认使用 `SITE_URL`。未设置 `SITE_URL` 时，原有配置继续生效，通知邮件仍优先使用 `APP_URL`。
   * `BETTER_AUTH_SECRET`：用于对浏览器会话 Cookie、JWT 以及本地存储模式下的预签名上传/下载链接进行 HMAC 签名加密的随机密钥。模板中提供了一个默认占位值以便本地快速体验，**但在生产或公开部署环境中务必生成独立的随机密钥**（例如通过命令 `openssl rand -base64 32` 生成）。
-  * `AWS_ENDPOINT_URL_S3`：默认情况下指向 `http://localhost:{SHUMAI_SERVER_PORT}`。当你使用本地存储（即默认配置 `STORAGE_BACKEND: local`）并在远程服务器、自定义域名或自定义端口上公开访问 Shumai 时，请将 `AWS_ENDPOINT_URL_S3` 设置为客户端浏览器上传和下载文件所使用的外部 URL。
+  * `AWS_ENDPOINT_URL_S3`：默认情况下指向 `http://localhost:{SHUMAI_SERVER_PORT}`。当你使用本地存储（即默认配置 `STORAGE_BACKEND: local`）并在远程服务器、自定义域名或自定义端口上公开访问 Shumai 时，请将 `AWS_ENDPOINT_URL_S3` 设置为服务器的外部访问 URL。该地址用于在 Web UI 之外打开的文件链接，例如复制的下载链接、评论导出、API 客户端、Agent 和 MCP。
 
     例如，如果你将 `docker-compose.yaml` 中的端口映射从 `3000:3000` 修改为了 `12345:3000`，且服务部署在 IP 为 `12.34.56.78` 的服务器上，请进行如下设置：
 
@@ -138,7 +138,9 @@ https://gh-proxy.com/https://raw.githubusercontent.com/shumaiOne/shumai/main/REA
     AWS_ENDPOINT_URL_S3: http://12.34.56.78:12345
     ```
 
-    此地址必须能够从客户端浏览器正常访问，且必须包含对外暴露的实际端口号。
+    此地址必须能够被使用这些链接的用户和工具访问，且必须包含对外暴露的实际端口号。
+
+    使用本地存储时，Web UI 和分享页面通过其打开时的地址上传和下载文件，而不是通过 `AWS_ENDPOINT_URL_S3`。如果 Shumai 部署在反向代理之后，每个访问地址都必须能够提供 `/files/*`，并允许向 `/api/upload/local` 上传你所需的最大文件，因此请检查代理的请求大小限制。
   * `SHUMAI_SERVER_PORT` 用于控制 Shumai 服务监听的端口，默认值为 `3000`。
   * **外部 S3 存储**：默认情况下，该 Docker Compose 部署会自动启用集成的本地存储。若想切换至外部 S3 兼容存储，请在 `environment` 中配置 S3 提供商的环境变量。以下是 AWS S3 和 Cloudflare R2 的配置示例：
 

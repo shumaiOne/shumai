@@ -21,6 +21,7 @@ import {
   verifyLocalGetUrlSignature,
   verifyLocalUrlSignature,
 } from './s3'
+import { withRelativeStorageUrls } from './storage-url-mode'
 
 const s3ClientConstructorSpy = vi.fn()
 const s3SendSpy = vi.fn()
@@ -101,6 +102,12 @@ describe('S3Service implementations', () => {
         expect.any(GetObjectCommand),
         expect.objectContaining({ expiresIn: 43200 }),
       )
+    })
+
+    it('ignores the relative URL preference', async () => {
+      const s3 = new S3StorageService('http://localhost:9000', 'key', 'secret', 'test-bucket')
+      const url = await withRelativeStorageUrls(() => s3.presign('bucket', 'key', 'GET'))
+      expect(url).toBe('http://presigned-url')
     })
 
     it('should cache GET presign URLs', async () => {
@@ -1080,6 +1087,60 @@ describe('S3Service implementations', () => {
       } finally {
         dateNowSpy.mockRestore()
       }
+    })
+
+    it('signs relative URLs only inside withRelativeStorageUrls, sharing one signature', async () => {
+      const presign = () => localS3.presign('my-bucket', 'dir/file.txt', 'GET')
+      let now = 1_700_000_000_000
+      // Later calls would get a new expiry and signature if they missed the cache
+      const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+      try {
+        const relative = await withRelativeStorageUrls(presign)
+        expect(relative).toMatch(/^\/files\/my-bucket\/dir\/file\.txt\?Signature=/)
+        now += 5_000
+        expect(await presign()).toBe(`http://localhost:3000${relative}`)
+        now += 5_000
+        expect(await withRelativeStorageUrls(presign)).toBe(relative)
+      } finally {
+        dateNowSpy.mockRestore()
+      }
+    })
+
+    it('keeps concurrent relative and absolute requests apart', async () => {
+      const presign = async (key: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 1))
+        return localS3.presign('my-bucket', key, 'GET')
+      }
+      const [relative, absolute] = await Promise.all([
+        withRelativeStorageUrls(() => presign('a.txt')),
+        presign('b.txt'),
+      ])
+      expect(relative).toMatch(/^\/files\//)
+      expect(absolute).toMatch(/^http:\/\/localhost:3000\/files\//)
+    })
+
+    it('signs relative download, upload and multipart URLs', async () => {
+      const [download, upload, multipart] = await withRelativeStorageUrls(async () => [
+        await localS3.presign('my-bucket', 'dir/file.txt', 'GET', true, 'a b.txt'),
+        await localS3.presign('my-bucket', 'dir/file.txt', 'PUT'),
+        (
+          await localS3.presignMultipart('my-bucket', 'dir/file.txt', {
+            key: 'dir/file.txt',
+            method: 'PUT',
+            fileId: 'f1',
+          })
+        ).url,
+      ])
+      expect(download).toMatch(/^\/files\/my-bucket\/.*&download=1&filename=a%20b\.txt$/)
+      expect(upload).toMatch(/^\/api\/upload\/local\?bucket=my-bucket&/)
+      expect(multipart).toMatch(/^\/api\/upload\/local\?bucket=my-bucket&/)
+    })
+
+    it('keeps URLs for server-side tools absolute', async () => {
+      const input = await withRelativeStorageUrls(() =>
+        localS3.resolveInput('my-bucket', 'nonexistent.mp4'),
+      )
+      expect(input).toMatch(/^http:\/\/localhost:3000\/files\//)
     })
 
     it('should resolveInput to local file path if file exists on disk', async () => {

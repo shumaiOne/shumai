@@ -47,7 +47,7 @@ Shumai 提供四种安装方式。对于大多数管理员，推荐使用 **Dock
     - `SITE_URL`：Shumai 的公开访问地址（例如 `https://shumai.example.com`），用于密码重置链接、通知邮件、MCP 资源地址及默认 OAuth 回调。远程 MCP OAuth 需要 HTTPS。分享和邀请链接仍使用浏览器当前地址。
     - `BETTER_AUTH_URL`：可选的 Better Auth 地址，默认使用 `SITE_URL`。未设置 `SITE_URL` 时，原有配置继续生效，通知邮件仍优先使用 `APP_URL`。
     - `BETTER_AUTH_SECRET`：用于对会话 Cookie、JWT 以及预签名文件上传/下载 URL（本地存储模式下）进行签名的随机密钥。模板中已包含一个用于本地临时体验的默认占位符，但在**生产环境或公开网络部署中，必须生成独立的密钥**（例如执行 `openssl rand -base64 32` 生成）。
-    - `AWS_ENDPOINT_URL_S3`：默认配置为 `http://localhost:{SHUMAI_SERVER_PORT}`。当使用本地存储（`STORAGE_BACKEND: local` 默认模式）并将 Shumai 部署在远程服务器、自定义域名或非默认端口时，请将 `AWS_ENDPOINT_URL_S3` 设置为客户端浏览器用于上传和下载文件的外部访问 URL。
+    - `AWS_ENDPOINT_URL_S3`：默认配置为 `http://localhost:{SHUMAI_SERVER_PORT}`。当使用本地存储（`STORAGE_BACKEND: local` 默认模式）并将 Shumai 部署在远程服务器、自定义域名或非默认端口时，请将 `AWS_ENDPOINT_URL_S3` 设置为服务器的外部访问 URL。该地址用于在 Web UI 之外打开的文件链接，例如复制的下载链接、评论导出、API 客户端、Agent 和 MCP。
 
       例如，若将 `docker-compose.yaml` 中的端口映射从 `3000:3000` 修改为 `12345:3000`，且部署服务器 IP 地址为 `12.34.56.78`，则应配置为：
 
@@ -55,7 +55,9 @@ Shumai 提供四种安装方式。对于大多数管理员，推荐使用 **Dock
       AWS_ENDPOINT_URL_S3: http://12.34.56.78:12345
       ```
 
-      该地址必须能从客户端浏览器直接访问，并包含对外暴露的端口号。
+      该地址必须能够被使用这些链接的用户和工具访问，并包含对外暴露的端口号。
+
+      使用本地存储时，Web UI 和分享页面通过其打开时的地址上传和下载文件，而不是通过 `AWS_ENDPOINT_URL_S3`。如果 Shumai 部署在反向代理之后，每个访问地址都必须能够提供 `/files/*`，并允许向 `/api/upload/local` 上传你所需的最大文件，因此请检查代理的请求大小限制。
 
     - `SHUMAI_SERVER_PORT`：控制 Shumai 服务监听的端口，默认为 `3000`。
     - **外部 S3 存储**：在此 Docker Compose 配置中，Shumai 默认使用内置的本地存储服务。若需改用外部兼容 S3 的存储，请配置对应的 S3 环境变量。以下为 AWS S3 与 Cloudflare R2 的配置示例：
@@ -203,7 +205,7 @@ docker compose up -d
     ```
 
     > [!TIP]
-    > 远程或生产环境部署时，应将 `SITE_URL` 设置为服务器的公网地址。`AWS_ENDPOINT_URL_S3` 则必须包含对外访问的协议协议头与端口（例如 `http://localhost:3000` 或 `http://12.34.56.78:3000`），客户端浏览器将直接使用该地址上传文件。
+    > 远程或生产环境部署时，应将 `SITE_URL` 设置为服务器的公网地址。`AWS_ENDPOINT_URL_S3` 则必须包含对外访问的协议与端口（例如 `http://localhost:3000` 或 `http://12.34.56.78:3000`），用于在 Web UI 之外打开的文件链接。
 
 4.  **启动 Shumai**：
 
