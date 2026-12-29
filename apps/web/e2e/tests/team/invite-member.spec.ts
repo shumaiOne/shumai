@@ -12,14 +12,7 @@ test('owner invites a member via invite link and the invitee joins', async ({
 
   // 1. Open the team members dialog and generate an invite link
   const dialog = await openMembersDialog(page)
-  const inviteLink = await generateInviteLink(dialog)
-
-  const inviteCode = new URL(inviteLink).searchParams.get('inviteCode')
-  if (!inviteCode) {
-    throw new Error(`Invite link is missing the inviteCode param: ${inviteLink}`)
-  }
-  const origin = new URL(page.url()).origin
-  expect(inviteLink.startsWith(`${origin}/signup?inviteCode=`)).toBe(true)
+  const { inviteLink, inviteCode } = await generateInviteLink(dialog)
 
   // 2. The invitee opens the link in a brand-new session (no cookies)
   const inviteeContext = await browser.newContext()

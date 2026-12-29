@@ -1,3 +1,4 @@
+import type { InviteInfo } from '@shumai/dtos'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +47,7 @@ interface MembersDialogProps {
   title: string
   members: Member[]
   isOwner: boolean
-  onInvite?: (role: 'editor' | 'reviewer') => Promise<string>
+  onInvite?: (role: 'editor' | 'reviewer') => Promise<InviteInfo>
   onUpdateRole?: (memberId: string, role: 'editor' | 'reviewer') => Promise<void>
   onRemoveMember?: (memberId: string) => Promise<void>
   currentUserId?: string
@@ -128,9 +129,10 @@ export function MembersDialog({
     if (!onInvite) return
     setIsGenerating(true)
     try {
-      const code = await onInvite(inviteRole)
-      const url = `${window.location.origin}/signup?inviteCode=${code}`
-      setInviteLink(url)
+      const { code, publicUrl } = await onInvite(inviteRole)
+      setInviteLink(
+        publicUrl ?? `${window.location.origin}/signup?inviteCode=${encodeURIComponent(code)}`,
+      )
     } catch (error) {
       console.error(error)
       toast.error(m.failed_to_generate_invite_link())

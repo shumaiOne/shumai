@@ -199,12 +199,11 @@ function TeamPage() {
     }
   }
 
-  const handleInvite = async (role: 'editor' | 'reviewer') => {
-    const res = await inviteMutation.mutateAsync({
+  const handleInvite = (role: 'editor' | 'reviewer') => {
+    return inviteMutation.mutateAsync({
       param: { teamId: teamId },
       json: { role },
     })
-    return res.code
   }
 
   const updateMemberRoleMutation = useMutation({

@@ -189,12 +189,11 @@ export function FileBrowserToolbar({
     setManageDialogOpen(true)
   }
 
-  const handleInvite = async (role: 'editor' | 'reviewer') => {
-    const res = await inviteMutation.mutateAsync({
+  const handleInvite = (role: 'editor' | 'reviewer') => {
+    return inviteMutation.mutateAsync({
       param: { projectId: projectId },
       json: { role },
     })
-    return res.code
   }
 
   const handleOpenMembersDialog = (open: boolean) => {
