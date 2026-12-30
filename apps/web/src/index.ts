@@ -1,10 +1,12 @@
 import { loadEnvConfig } from '@shumai/core/src/env-loader'
 import { getMaxRequestBodySize } from '@shumai/core/src/upload/request-limit'
 import { readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 loadEnvConfig(process.cwd(), process.env.NODE_ENV !== 'production')
 
 import index from '@shumai/webui/index.html'
+import icon192 from '@shumai/webui/public/favicon-192x192.png' with { type: 'file' }
+import icon512 from '@shumai/webui/public/favicon-512x512.png' with { type: 'file' }
 
 import { closeAgentSessions, initAgentWorkflows } from '@shumai/agent'
 import { app, runnerWebsocket } from '@shumai/api'
@@ -133,6 +135,17 @@ async function run() {
     typeof app.fetch | ReturnType<typeof createStaticFileHandler> | typeof index
   > = {
     '/api/*': app.fetch,
+    // Name-only branding still needs stable icon URLs in the web app manifest.
+    '/branding-default/192.png': createStaticFileHandler(
+      resolve(import.meta.dir, icon192),
+      { 'content-type': 'image/png' },
+      false,
+    ),
+    '/branding-default/512.png': createStaticFileHandler(
+      resolve(import.meta.dir, icon512),
+      { 'content-type': 'image/png' },
+      false,
+    ),
     '/files/*': app.fetch,
     '/.well-known/*': app.fetch,
     // Shumai's MCP server; without this entry the SPA catch-all (`/*`) would serve it HTML.

@@ -1,3 +1,4 @@
+import brandingRoute from './branding'
 import type { Prisma } from '@shumai/db'
 import { auth } from '@shumai/core/src/auth/auth'
 import { Hono } from 'hono'
@@ -44,6 +45,7 @@ const apiRoute = new Hono<{ Variables: { user: User } }>()
   .use('*', storageUrlsMiddleware)
 
   // Public Routes
+  .route('/', brandingRoute)
   .route('/', authnRoute)
   .route('/', publicInviteRoute)
   .route('/', publicShareRoute)

@@ -1,3 +1,5 @@
+import { brandingService } from '@shumai/core/src/branding/branding'
+import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { Hono } from 'hono'
 import { AuditAction } from '@shumai/dtos'
@@ -128,7 +130,37 @@ describe('team api', () => {
   })
 
   afterEach(() => {
+    vi.mocked(auditLogService.logAction).mockClear()
     vi.restoreAllMocks()
+  })
+
+  it('validates branding updates, requires team admin and audits success', async () => {
+    const update = vi
+      .spyOn(brandingService, 'update')
+      .mockResolvedValue({ displayName: 'Acme', hasCustomName: true })
+    const save = (displayName: string) => {
+      const body = new FormData()
+      body.append('displayName', displayName)
+      return app.request('/teams/t1/branding', { method: 'PUT', body })
+    }
+    vi.mocked(auditLogService.logAction).mockClear()
+    expect((await save('x'.repeat(65))).status).toBe(400)
+    expect((await save('test\nname')).status).toBe(400)
+    vi.mocked(authzService.hasPermission).mockRejectedValueOnce(new HTTPException(403))
+    expect((await save('Acme')).status).toBe(403)
+    expect(update).not.toHaveBeenCalled()
+    expect(auditLogService.logAction).not.toHaveBeenCalled()
+    expect((await save(' Acme ')).status).toBe(200)
+    expect(authzService.hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 't1', type: ResourceType.Team, permission: Permission.Admin }),
+    )
+    expect(update).toHaveBeenCalledWith('t1', { displayName: 'Acme' })
+    expect(auditLogService.logAction).toHaveBeenCalledWith({
+      teamId: 't1',
+      itemId: 't1',
+      userId: 'user1',
+      action: AuditAction.team_update,
+    })
   })
 
   it('lets team members view the effective embedding server settings', async () => {

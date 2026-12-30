@@ -117,7 +117,7 @@ function ResetPasswordPage() {
           </div>
 
           <Link to="/login" className="block w-full">
-            <Button className="w-full h-11 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-semibold rounded-xl shadow-md shadow-rose-500/10 hover:shadow-rose-500/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 border-0">
+            <Button className="w-full h-11  font-semibold rounded-xl shadow-md shadow-primary/10 hover:shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 border-0">
               {m.go_to_login()}
               <ArrowRight className="w-4 h-4" />
             </Button>
@@ -139,13 +139,13 @@ function ResetPasswordPage() {
               {m.new_password()}
             </Label>
             <div className="relative group">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-rose-500" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
               <Input
                 id="password"
                 type="password"
                 {...form.register('password')}
                 placeholder={m.new_password_placeholder()}
-                className="pl-10.5 h-11 border-border focus-visible:ring-rose-500/50 focus-visible:border-rose-500 rounded-xl transition-all shadow-sm"
+                className="pl-10.5 h-11 border-border focus-visible:ring-ring/50 focus-visible:border-primary rounded-xl transition-all shadow-sm"
               />
             </div>
             {form.formState.errors.password && (
@@ -163,13 +163,13 @@ function ResetPasswordPage() {
               {m.confirm_password()}
             </Label>
             <div className="relative group">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-rose-500" />
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
               <Input
                 id="confirmPassword"
                 type="password"
                 {...form.register('confirmPassword')}
                 placeholder={m.confirm_password_placeholder()}
-                className="pl-10.5 h-11 border-border focus-visible:ring-rose-500/50 focus-visible:border-rose-500 rounded-xl transition-all shadow-sm"
+                className="pl-10.5 h-11 border-border focus-visible:ring-ring/50 focus-visible:border-primary rounded-xl transition-all shadow-sm"
               />
             </div>
             {form.formState.errors.confirmPassword && (
@@ -181,7 +181,7 @@ function ResetPasswordPage() {
 
           <Button
             type="submit"
-            className="w-full h-11 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-semibold rounded-xl shadow-md shadow-rose-500/10 hover:shadow-rose-500/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 border-0"
+            className="w-full h-11  font-semibold rounded-xl shadow-md shadow-primary/10 hover:shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 border-0"
             disabled={loading}
           >
             {loading ? (
@@ -200,7 +200,7 @@ function ResetPasswordPage() {
           <div className="pt-2 text-center text-sm">
             <Link
               to="/login"
-              className="font-semibold text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300 transition-colors hover:underline inline-flex items-center gap-1"
+              className="font-semibold text-foreground underline underline-offset-4 hover:text-muted-foreground inline-flex items-center gap-1"
             >
               {m.go_to_login()}
             </Link>

@@ -95,6 +95,7 @@ declare global {
     }
 
     export interface AppearanceSettings {
+      branding?: { displayName?: string; logoKey?: string; signInImageKey?: string }
       hideAgent?: boolean
     }
 
