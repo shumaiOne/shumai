@@ -1,3 +1,4 @@
+import { useBranding } from './branding'
 import { client } from '@/ui/api/client'
 import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import {
@@ -90,6 +91,7 @@ export function ChatbotSidebar({
     setInputText,
   } = useChatbotStore()
 
+  const brand = useBranding()
   const { teamId, ensureTeamIdForProject } = useTeamContextStore()
   const { videoTimeDisplayMode } = useUiStore()
   const [previewImage, setPreviewImage] = useState<{ url: string; name: string } | null>(null)
@@ -663,7 +665,7 @@ export function ChatbotSidebar({
 
       {/* Header */}
       <div className="h-12 border-b border-border flex items-center justify-between px-4 flex-shrink-0 bg-background/50 backdrop-blur-sm">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {isHistoryMode && (
             <button
               onClick={() => setIsHistoryMode(false)}
@@ -674,11 +676,18 @@ export function ChatbotSidebar({
             </button>
           )}
           <Bot className="h-5 w-5 text-primary" />
-          <span className="font-semibold text-sm">
-            {isHistoryMode ? m.history() : m.shumai_agent()}
+          <span
+            className="truncate font-semibold text-sm"
+            title={isHistoryMode ? undefined : brand.displayName}
+          >
+            {isHistoryMode
+              ? m.history()
+              : brand.hasCustomName
+                ? m.brand_agent({ name: brand.displayName })
+                : m.shumai_agent()}
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {!isHistoryMode ? (
             <>
               <button

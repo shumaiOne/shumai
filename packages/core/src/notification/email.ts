@@ -22,6 +22,7 @@ export interface SendMailOptions {
 }
 
 export interface NotificationEmailContext {
+  displayName?: string
   type: NotificationType
   creatorName: string
   creatorAvatarUrl?: string
@@ -61,6 +62,7 @@ export interface BatchedNotificationItem {
 }
 
 export interface BatchedEmailContext {
+  displayName?: string
   teamId: string
   teamName: string
   recipientName: string
@@ -144,6 +146,10 @@ export class EmailService {
   }
 
   async getEmailSettings(teamId: string): Promise<EmailNotificationSettings> {
+    return (await this.getDeliverySettings(teamId)).emailSettings
+  }
+
+  async getDeliverySettings(teamId: string) {
     const team = await prisma.team.findUnique({
       where: { id: teamId },
       select: { settings: true },
@@ -153,7 +159,7 @@ export class EmailService {
     }
 
     const saved = team.settings?.emailNotification
-    return {
+    const emailSettings: EmailNotificationSettings = {
       enabled: saved?.enabled ?? DEFAULT_EMAIL_SETTINGS.enabled,
       host: saved?.host ?? DEFAULT_EMAIL_SETTINGS.host,
       port: saved?.port ?? DEFAULT_EMAIL_SETTINGS.port,
@@ -163,6 +169,10 @@ export class EmailService {
       ignoreCert: saved?.ignoreCert ?? DEFAULT_EMAIL_SETTINGS.ignoreCert,
       from: saved?.from ?? DEFAULT_EMAIL_SETTINGS.from,
       replyTo: saved?.replyTo ?? DEFAULT_EMAIL_SETTINGS.replyTo,
+    }
+    return {
+      emailSettings,
+      displayName: team.settings?.appearance?.branding?.displayName || 'Shumai',
     }
   }
 
@@ -215,7 +225,7 @@ export class EmailService {
     currentUser: { id: string; email: string; name: string },
     overrides?: Partial<EmailNotificationSettings>,
   ): Promise<{ success: boolean; messageId: string }> {
-    const saved = await this.getEmailSettings(teamId)
+    const { emailSettings: saved, displayName: name } = await this.getDeliverySettings(teamId)
     const effectiveConfig: EmailNotificationSettings = {
       ...saved,
       ...overrides,
@@ -242,13 +252,13 @@ export class EmailService {
     }
 
     const baseUrl = this.getBaseUrl()
-    const subject = 'Test email from Shumai'
+    const subject = `Test email from ${name}`
     const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Test Email from Shumai</title>
+  <title>Test Email from ${escapeHtml(name)}</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f9fafb; margin: 0; padding: 24px; color: #111827; }
     .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e5e7eb; padding: 32px; }
@@ -260,15 +270,15 @@ export class EmailService {
 </head>
 <body>
   <div class="container">
-    <div class="header">Shumai Notification System</div>
+    <div class="header">${escapeHtml(name)} Notification System</div>
     <div class="badge">SMTP Verified</div>
     <div class="content">
       <p>Hello ${escapeHtml(currentUser.name || 'Admin')},</p>
-      <p>This is a test email confirming that your SMTP server settings are correctly configured for team notifications in Shumai.</p>
+      <p>This is a test email confirming that your SMTP server settings are correctly configured for team notifications in ${escapeHtml(name)}.</p>
       <p>Notifications for new comments, mentions, uploads, and Kanban tasks will now be delivered via this email service.</p>
     </div>
     <div class="footer">
-      Sent from Shumai at <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">${baseUrl}</a>
+      Sent from ${escapeHtml(name)} at <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">${baseUrl}</a>
     </div>
   </div>
 </body>
@@ -276,13 +286,13 @@ export class EmailService {
 `.trim()
 
     const text = `
-Shumai Notification System - Test Email
+${name} Notification System - Test Email
 
 Hello ${currentUser.name || 'Admin'},
 
-This is a test email confirming that your SMTP server settings are correctly configured for team notifications in Shumai.
+This is a test email confirming that your SMTP server settings are correctly configured for team notifications in ${name}.
 
-Sent from Shumai at ${baseUrl}
+Sent from ${name} at ${baseUrl}
 `.trim()
 
     try {
@@ -306,8 +316,9 @@ Sent from Shumai at ${baseUrl}
     text: string
   } {
     const baseUrl = this.getBaseUrl()
+    const name = ctx.displayName || 'Shumai'
     let actionUrl = baseUrl
-    let actionText = 'View in Shumai'
+    let actionText = `View in ${name}`
 
     if (ctx.projectId && ctx.assetId) {
       actionUrl = `${baseUrl}/projects/${ctx.projectId}/files/${ctx.assetId}`
@@ -320,10 +331,10 @@ Sent from Shumai at ${baseUrl}
       actionText = 'View Task'
     } else if (ctx.teamId) {
       actionUrl = `${baseUrl}/teams/${ctx.teamId}`
-      actionText = 'Open Shumai'
+      actionText = `Open ${name}`
     }
 
-    let subject = '[Shumai] Notification'
+    let subject = `[${name}] Notification`
     let headline = 'You have a new notification'
     let detail = ''
 
@@ -342,20 +353,20 @@ Sent from Shumai at ${baseUrl}
     switch (ctx.type) {
       case NotificationType.comment_created: {
         const target = ctx.assetName ? `"${ctx.assetName}"` : 'an asset'
-        subject = `[Shumai] ${actor} commented on ${target}`
+        subject = `[${name}] ${actor} commented on ${target}`
         headline = `${actor} left a comment`
         detail = commentMessage ? `"${commentMessage}"` : `New comment on ${target}`
         break
       }
       case NotificationType.reply_created: {
         const target = ctx.assetName ? `"${ctx.assetName}"` : 'an asset'
-        subject = `[Shumai] ${actor} replied to your comment on ${target}`
+        subject = `[${name}] ${actor} replied to your comment on ${target}`
         headline = `${actor} replied to your comment`
         detail = commentMessage ? `"${commentMessage}"` : `Reply on ${target}`
         break
       }
       case NotificationType.mention: {
-        subject = `[Shumai] ${actor} mentioned you`
+        subject = `[${name}] ${actor} mentioned you`
         headline = `${actor} mentioned you`
         detail = commentMessage ? `"${commentMessage}"` : 'You were mentioned in a comment'
         break
@@ -364,7 +375,7 @@ Sent from Shumai at ${baseUrl}
         const target = ctx.assetName ? `"${ctx.assetName}"` : 'a file'
         const projectInfo = ctx.projectName ? ` to ${ctx.projectName}` : ''
         if (ctx.fileCount && ctx.fileCount > 1) {
-          subject = `[Shumai] ${actor} uploaded ${ctx.fileCount} files${projectInfo}`
+          subject = `[${name}] ${actor} uploaded ${ctx.fileCount} files${projectInfo}`
           headline = `${actor} uploaded ${ctx.fileCount} new files${projectInfo}`
           let filesSummary: string
           if (ctx.fileNames && ctx.fileNames.length > 0) {
@@ -380,7 +391,7 @@ Sent from Shumai at ${baseUrl}
           details.push(`Files: ${filesSummary}`)
           detail = details.join('\n')
         } else {
-          subject = `[Shumai] ${actor} uploaded ${target}${projectInfo}`
+          subject = `[${name}] ${actor} uploaded ${target}${projectInfo}`
           headline = `${actor} uploaded ${target}${projectInfo}`
           const details: string[] = []
           if (ctx.assetName) details.push(`Asset: ${ctx.assetName}`)
@@ -392,62 +403,62 @@ Sent from Shumai at ${baseUrl}
       }
       case NotificationType.metadata_field_updated_status: {
         const target = ctx.assetName ? `"${ctx.assetName}"` : 'an asset'
-        subject = `[Shumai] ${actor} updated status of ${target}`
+        subject = `[${name}] ${actor} updated status of ${target}`
         headline = `${actor} updated status of ${target}`
         detail = `Status update on ${target}`
         break
       }
       case NotificationType.new_user_join_team: {
-        subject = `[Shumai] ${actor} joined ${ctx.teamName}`
+        subject = `[${name}] ${actor} joined ${ctx.teamName}`
         headline = `${actor} joined the team`
         detail = `${actor} is now a member of ${ctx.teamName}`
         break
       }
       case NotificationType.new_user_join_project: {
         const project = ctx.projectName || 'a project'
-        subject = `[Shumai] ${actor} joined project ${project}`
+        subject = `[${name}] ${actor} joined project ${project}`
         headline = `${actor} joined project ${project}`
         detail = `${actor} is now a member of ${project}`
         break
       }
       case NotificationType.kanban_task_created: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} created task ${task}`
+        subject = `[${name}] ${actor} created task ${task}`
         headline = `${actor} created task ${task}`
         detail = commentMessage || `Task ${task} was created`
         break
       }
       case NotificationType.kanban_task_assigned: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} assigned you to task ${task}`
+        subject = `[${name}] ${actor} assigned you to task ${task}`
         headline = `${actor} assigned you to task ${task}`
         detail = `You have been assigned to ${task}`
         break
       }
       case NotificationType.kanban_task_status_updated: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} updated status of task ${task}`
+        subject = `[${name}] ${actor} updated status of task ${task}`
         headline = `${actor} updated status of ${task}`
         detail = commentMessage || `Status changed for ${task}`
         break
       }
       case NotificationType.kanban_task_updated: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} updated task ${task}`
+        subject = `[${name}] ${actor} updated task ${task}`
         headline = `${actor} updated task ${task}`
         detail = commentMessage || `Task ${task} was updated`
         break
       }
       case NotificationType.kanban_task_deleted: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} deleted task ${task}`
+        subject = `[${name}] ${actor} deleted task ${task}`
         headline = `${actor} deleted task ${task}`
         detail = `Task ${task} was deleted`
         break
       }
       case NotificationType.kanban_task_comment_created: {
         const task = ctx.kanbanTaskTitle ? `"${ctx.kanbanTaskTitle}"` : 'a task'
-        subject = `[Shumai] ${actor} commented on task ${task}`
+        subject = `[${name}] ${actor} commented on task ${task}`
         headline = `${actor} commented on task ${task}`
         detail = commentMessage ? `"${commentMessage}"` : `New comment on ${task}`
         break
@@ -493,7 +504,7 @@ Sent from Shumai at ${baseUrl}
       <a href="${actionUrl}" class="btn">${escapeHtml(actionText)}</a>
     </div>
     <div class="footer">
-      Sent from <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">Shumai</a>
+      Sent from <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">${escapeHtml(name)}</a>
     </div>
   </div>
 </body>
@@ -506,7 +517,7 @@ ${subject}
 ${headline}
 ${formattedUploadTime ? `Uploaded at: ${formattedUploadTime}\n` : ''}${detail ? `\n${detail}\n` : ''}
 ${actionText}: ${actionUrl}
-Sent from Shumai at ${baseUrl}
+Sent from ${name} at ${baseUrl}
 `.trim()
 
     return { subject, html, text }
@@ -518,18 +529,19 @@ Sent from Shumai at ${baseUrl}
     text: string
   } {
     const baseUrl = this.getBaseUrl()
+    const name = ctx.displayName || 'Shumai'
     const teamUrl = `${baseUrl}/teams/${ctx.teamId}`
 
     if (ctx.items.length === 0) {
       return {
-        subject: `[Shumai] Notifications`,
+        subject: `[${name}] Notifications`,
         html: `<p>No new notifications.</p>`,
         text: `No new notifications.`,
       }
     }
 
     // Determine subject
-    let subject = `[Shumai] ${ctx.items.length} new notifications`
+    let subject = `[${name}] ${ctx.items.length} new notifications`
     if (ctx.items.length === 1) {
       const single = ctx.items[0]
       const actor = single.creatorName || 'Someone'
@@ -537,29 +549,29 @@ Sent from Shumai at ${baseUrl}
       const projectInfo = single.projectName ? ` to ${single.projectName}` : ''
       switch (single.type) {
         case NotificationType.successful_file_uploaded:
-          subject = `[Shumai] ${actor} uploaded ${target}${projectInfo}`
+          subject = `[${name}] ${actor} uploaded ${target}${projectInfo}`
           break
         case NotificationType.comment_created:
-          subject = `[Shumai] ${actor} commented on ${target}`
+          subject = `[${name}] ${actor} commented on ${target}`
           break
         case NotificationType.reply_created:
-          subject = `[Shumai] ${actor} replied to your comment on ${target}`
+          subject = `[${name}] ${actor} replied to your comment on ${target}`
           break
         case NotificationType.mention:
-          subject = `[Shumai] ${actor} mentioned you`
+          subject = `[${name}] ${actor} mentioned you`
           break
         case NotificationType.kanban_task_assigned: {
           const task = single.kanbanTaskTitle ? `"${single.kanbanTaskTitle}"` : 'a task'
-          subject = `[Shumai] ${actor} assigned you to task ${task}`
+          subject = `[${name}] ${actor} assigned you to task ${task}`
           break
         }
         case NotificationType.kanban_task_created: {
           const task = single.kanbanTaskTitle ? `"${single.kanbanTaskTitle}"` : 'a task'
-          subject = `[Shumai] ${actor} created task ${task}`
+          subject = `[${name}] ${actor} created task ${task}`
           break
         }
         default:
-          subject = `[Shumai] 1 new notification`
+          subject = `[${name}] 1 new notification`
           break
       }
     }
@@ -587,7 +599,7 @@ Sent from Shumai at ${baseUrl}
       if (cluster.length <= 3) {
         // Render detailed individual rows
         for (const item of cluster) {
-          const action = getItemAction(baseUrl, item)
+          const action = getItemAction(baseUrl, item, name)
           const timeStr = formatUploadTime(item.uploadTime || item.createdAt)
           const detail = getNotificationItemDetail(item)
 
@@ -713,16 +725,16 @@ Sent from Shumai at ${baseUrl}
 </head>
 <body>
   <div class="container">
-    <div class="header">Shumai Notifications</div>
+    <div class="header">${escapeHtml(name)} Notifications</div>
     <div class="subtitle">You have ${ctx.items.length} new update${ctx.items.length > 1 ? 's' : ''}:</div>
     <div>
       ${htmlRows.join('\n')}
     </div>
     <div style="text-align: center; margin-top: 20px;">
-      <a href="${teamUrl}" class="btn">Open Shumai</a>
+      <a href="${teamUrl}" class="btn">Open ${escapeHtml(name)}</a>
     </div>
     <div class="footer">
-      Sent from <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">Shumai</a>
+      Sent from <a href="${baseUrl}" style="color: #6366f1; text-decoration: none;">${escapeHtml(name)}</a>
     </div>
   </div>
 </body>
@@ -730,14 +742,14 @@ Sent from Shumai at ${baseUrl}
 `.trim()
 
     const text = `
-Shumai Notifications
+${name} Notifications
 
 You have ${ctx.items.length} new update(s):
 
 ${textRows.join('\n\n')}
 
-Open Shumai: ${teamUrl}
-Sent from Shumai at ${baseUrl}
+Open ${name}: ${teamUrl}
+Sent from ${name} at ${baseUrl}
 `.trim()
 
     return { subject, html, text }
@@ -831,6 +843,7 @@ function getNotificationItemDetail(item: BatchedNotificationItem): {
 function getItemAction(
   baseUrl: string,
   item: BatchedNotificationItem,
+  name: string,
 ): { url: string; text: string } {
   if (item.projectId && item.assetId) {
     return {
@@ -850,10 +863,10 @@ function getItemAction(
   } else if (item.teamId) {
     return {
       url: `${baseUrl}/teams/${item.teamId}`,
-      text: 'Open Shumai',
+      text: `Open ${name}`,
     }
   }
-  return { url: baseUrl, text: 'Open Shumai' }
+  return { url: baseUrl, text: `Open ${name}` }
 }
 
 function renderAvatarHtml(actor: string, avatarUrl?: string): string {

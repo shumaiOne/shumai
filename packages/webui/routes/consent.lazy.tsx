@@ -1,3 +1,4 @@
+import { useBranding } from '@/ui/components/branding'
 import { AuthLayout } from '@/ui/components/auth-layout'
 import { Button } from '@/ui/components/ui/button'
 import { authClient } from '@/ui/lib/auth-client'
@@ -12,6 +13,7 @@ export const Route = createLazyFileRoute('/consent')({
 })
 
 function ConsentPage() {
+  const { displayName: name } = useBranding()
   const search = Route.useSearch()
   const rawUser = useAuthStore((state) => state.user)
   const user =
@@ -51,7 +53,9 @@ function ConsentPage() {
             {m.authorize_application()}
           </h1>
         </div>
-        <p className="text-muted-foreground text-sm">{m.authorize_application_subtitle()}</p>
+        <p className="text-muted-foreground text-sm">
+          {m.authorize_application_subtitle({ name })}
+        </p>
       </div>
 
       {error && (
@@ -89,7 +93,9 @@ function ConsentPage() {
             <div className="flex items-start gap-2 text-sm bg-muted/50 p-2.5 rounded-lg border border-border/50">
               <Check className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
               <div>
-                <p className="font-medium text-foreground text-xs">{m.mcp_access_scope_desc()}</p>
+                <p className="font-medium text-foreground text-xs">
+                  {m.mcp_access_scope_desc({ name })}
+                </p>
                 <div className="flex flex-wrap gap-1 mt-1">
                   {scopes.map((s) => (
                     <span

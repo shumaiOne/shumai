@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **appearance**: Customize your workspace name, logo, and sign-in image. Crop images in settings and automatically use your logo as the browser icon.
+
 ### Fixed
 
 ### Changed

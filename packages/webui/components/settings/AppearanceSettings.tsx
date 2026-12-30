@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TeamSettingsResponse } from '@shumai/dtos'
 import { client } from '@/ui/api/client'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/components/ui/card'
+import { Card } from '@/ui/components/ui/card'
+import { BrandingSettings } from './BrandingSettings'
+import { ScrollArea } from '../ui/scroll-area'
 import { Switch } from '@/ui/components/ui/switch'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -68,32 +70,27 @@ export function AppearanceSettings({ teamId }: AppearanceSettingsProps) {
   }
 
   return (
-    <div className="h-full overflow-y-auto pr-1">
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.appearance_settings()}</CardTitle>
-          <CardDescription>{m.appearance_settings_description()}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
-            <div className="space-y-1">
-              <label
-                htmlFor="hide-agent-switch"
-                className="text-sm font-medium leading-none cursor-pointer"
-              >
-                {m.hide_agent()}
-              </label>
-              <p className="text-xs text-muted-foreground">{m.hide_agent_description()}</p>
-            </div>
-            <Switch
-              id="hide-agent-switch"
-              checked={hideAgent}
-              onCheckedChange={handleToggleHideAgent}
-              disabled={isUpdating}
-            />
+    <ScrollArea className="h-full">
+      <div className="space-y-5 pr-3 pb-4">
+        <BrandingSettings teamId={teamId} />
+        <Card className="flex-row items-center justify-between gap-4 px-6">
+          <div className="space-y-1">
+            <label
+              htmlFor="hide-agent-switch"
+              className="text-sm font-medium leading-none cursor-pointer"
+            >
+              {m.hide_agent()}
+            </label>
+            <p className="text-xs text-muted-foreground">{m.hide_agent_description()}</p>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <Switch
+            id="hide-agent-switch"
+            checked={hideAgent}
+            onCheckedChange={handleToggleHideAgent}
+            disabled={isUpdating}
+          />
+        </Card>
+      </div>
+    </ScrollArea>
   )
 }

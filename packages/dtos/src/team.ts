@@ -286,6 +286,25 @@ export const updateEmbeddingServerSettingsRequestSchema = z.object({
     }, 'Enter an HTTP or HTTPS URL without credentials, a query string, or a fragment.'),
 })
 
+export const brandingImageSizes = [16, 32, 96, 180, 192, 512] as const
+export const brandingUpdateSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .max(64)
+    .regex(/^[^\p{Cc}]*$/u)
+    .optional(),
+  logo: z.union([z.instanceof(File), z.literal('reset')]).optional(),
+  signInImage: z.union([z.instanceof(File), z.literal('reset')]).optional(),
+})
+export type BrandingUpdate = z.infer<typeof brandingUpdateSchema>
+export interface PublicBranding {
+  displayName: string
+  hasCustomName: boolean
+  logoUrl?: string
+  signInImageUrl?: string
+}
+
 export interface TeamAppearanceSettings {
   hideAgent?: boolean
 }

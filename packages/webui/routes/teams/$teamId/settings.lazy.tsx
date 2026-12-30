@@ -62,7 +62,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/ui/components/ui/avatar'
 import { Input } from '@/ui/components/ui/input'
 import { Button } from '@/ui/components/ui/button'
-import { AvatarCropDialog } from '@/ui/components/settings/AvatarCropDialog'
+import { ImageCropDialog } from '@/ui/components/settings/ImageCropDialog'
 import { toast } from 'sonner'
 import {
   Select,
@@ -982,7 +982,7 @@ export function TeamSettingsPage() {
                     </CardContent>
                   </Card>
 
-                  <AvatarCropDialog
+                  <ImageCropDialog
                     isOpen={isCropOpen}
                     onClose={() => setIsCropOpen(false)}
                     imageSrc={cropImageSrc}

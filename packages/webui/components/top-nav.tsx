@@ -1,6 +1,6 @@
+import { BrandLogo } from '@/ui/components/branding'
 import { useTopNavStore } from '@/ui/stores/top-nav'
 import { BreadcrumbNav } from './breadcrumb-nav'
-import { ShumaiLogo } from '@/ui/components/ui/icons'
 import { useUiStore } from '@/ui/stores/ui'
 import { useChatbotStore } from '@/ui/stores/chatbot'
 import { useUserMetadataStore } from '@/ui/stores/user-metadata'
@@ -199,7 +199,7 @@ function TeamHeader() {
         <Menu className="h-5 w-5" />
       </Button>
       <div className="flex flex-1 items-center justify-center">
-        <ShumaiLogo className="w-10 h-10 text-orange-600" />
+        <BrandLogo className="w-10 h-10 text-orange-600" />
       </div>
       <div className="w-9 md:hidden" />
     </div>

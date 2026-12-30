@@ -134,7 +134,7 @@ export class NotificationJobService {
 
       // 4. Process each team
       for (const [teamId, teamNotifs] of byTeam) {
-        const emailSettings = await emailService.getEmailSettings(teamId)
+        const { emailSettings, displayName } = await emailService.getDeliverySettings(teamId)
         if (!emailSettings.enabled || !emailSettings.host || !emailSettings.from) {
           logger.debug(
             { teamId },
@@ -419,6 +419,7 @@ export class NotificationJobService {
           try {
             const rendered = emailService.renderBatchedNotificationEmail({
               teamId,
+              displayName,
               teamName: teamNotifs[0].team?.name || 'Team',
               recipientName: user.name || 'Member',
               items,

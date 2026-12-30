@@ -1,6 +1,7 @@
+import { BrandLogo } from '@/ui/components/branding'
 import { Avatar, AvatarFallback, AvatarImage } from '@/ui/components/ui/avatar'
 import { Button } from '@/ui/components/ui/button'
-import { DrawAnnotation, ShumaiLogo } from '@/ui/components/ui/icons'
+import { DrawAnnotation } from '@/ui/components/ui/icons'
 import { getViewerForFile } from '@/ui/components/viewers/registry'
 import { formatFrame, formatTimecode } from '@/ui/components/viewers/video/utils'
 import { isImageFileName } from '@/ui/lib/media'
@@ -610,7 +611,7 @@ export const PrintCommentsView: React.FC<PrintCommentsViewProps> = ({
           />
 
           <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-            {/* Top row: Breadcrumbs + Shumai Logo */}
+            {/* Top row: Breadcrumbs and logo */}
             <div className="flex items-center justify-between gap-4">
               <nav
                 aria-label="Breadcrumb"
@@ -623,7 +624,7 @@ export const PrintCommentsView: React.FC<PrintCommentsViewProps> = ({
                   </React.Fragment>
                 ))}
               </nav>
-              <ShumaiLogo className="h-4 w-4 shrink-0 text-foreground" aria-label="Shumai" />
+              <BrandLogo className="h-4 w-4 shrink-0 text-foreground" />
             </div>
 
             {/* Bottom row: Filename + Creator & Date */}

@@ -28,6 +28,41 @@ describe('EmailService', () => {
     mockVerify.mockResolvedValue(true)
   })
 
+  it('escapes branding in email HTML while preserving the name in subjects and plain text', async () => {
+    const displayName = 'A & <B>'
+    const team = await prisma.team.create({
+      data: { name: 'Example', settings: { appearance: { branding: { displayName } } } },
+    })
+    const item = {
+      teamId: team.id,
+      teamName: team.name,
+      type: NotificationType.new_user_join_team,
+      creatorName: 'Alex',
+      createdAt: new Date(),
+      id: 'one',
+    }
+    await emailService.sendTestEmail(
+      team.id,
+      { id: 'user', email: 'a@example.com', name: 'A' },
+      { host: 'mail.example.com', from: 'b@example.com' },
+    )
+    for (const message of [
+      mockSendMail.mock.calls[0][0],
+      emailService.renderNotificationEmail({ ...item, displayName }),
+      emailService.renderBatchedNotificationEmail({
+        ...item,
+        displayName,
+        recipientName: 'A',
+        items: [item],
+      }),
+    ]) {
+      expect(message.subject).toContain(displayName)
+      expect(message.text).toContain(displayName)
+      expect(message.html).toContain('A &amp; &lt;B&gt;')
+      expect(message.html).not.toContain(displayName)
+    }
+  })
+
   describe('getEmailSettings', () => {
     it('returns default settings when team settings are not set', async () => {
       const team = await prisma.team.create({ data: { name: 'Team Alpha' } })

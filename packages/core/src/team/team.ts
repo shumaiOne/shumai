@@ -37,10 +37,12 @@ import {
 } from '@shumai/dtos'
 
 export class TeamService {
+  findDefaultTeam() {
+    return prisma.team.findFirst({ where: { name: 'Default Team' }, orderBy: { id: 'desc' } })
+  }
+
   async ensureDefaultTeam() {
-    let team = await prisma.team.findFirst({
-      where: { name: 'Default Team' },
-    })
+    let team = await this.findDefaultTeam()
 
     if (!team) {
       team = await prisma.team.create({
@@ -318,6 +320,8 @@ export class TeamService {
       [key: string]: unknown
     }
     delete rawSettings.emailNotification
+    if (rawSettings.appearance)
+      rawSettings.appearance = { hideAgent: rawSettings.appearance.hideAgent }
     const settings = rawSettings as TeamSettingsResponse
 
     const embeddingAgent =

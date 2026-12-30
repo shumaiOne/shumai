@@ -1,3 +1,6 @@
+import { brandingService } from '@shumai/core/src/branding/branding'
+import { brandingUpdateSchema } from '@shumai/dtos'
+import { bodyLimit } from 'hono/body-limit'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { authzService, Permission, ResourceType } from '@shumai/core/src/authz/authz'
@@ -163,6 +166,34 @@ const route = new Hono<{ Variables: { user: User } }>()
 
     return c.json({ success: true })
   })
+  .put(
+    '/teams/:teamId/branding',
+    async (c, next) => {
+      const user = c.get('user')
+      const teamId = c.req.param('teamId')
+      await authzService.hasPermission({
+        user,
+        permission: Permission.Admin,
+        type: ResourceType.Team,
+        id: teamId,
+      })
+      await next()
+    },
+    bodyLimit({ maxSize: 15 * 1024 * 1024 + 64 * 1024 }),
+    zValidator('form', brandingUpdateSchema),
+    async (c) => {
+      const user = c.get('user')
+      const teamId = c.req.param('teamId')
+      const branding = await brandingService.update(teamId, c.req.valid('form'))
+      await auditLogService.logAction({
+        action: AuditAction.team_update,
+        teamId,
+        userId: user.id,
+        itemId: teamId,
+      })
+      return c.json(branding)
+    },
+  )
   .get('/teams/:teamId/settings', async (c) => {
     const user = c.get('user')
     const teamId = c.req.param('teamId')
