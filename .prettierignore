@@ -6,6 +6,7 @@ packages/db/src/generated
 packages/core/src/generated
 src/ui/components/ui
 packages/webui/paraglide
+packages/webui/project.inlang/.meta.json
 *.md
 **/*.md
 docs/changelog.mdx
