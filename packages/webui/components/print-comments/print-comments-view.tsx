@@ -1,4 +1,4 @@
-import { BrandLogo } from '@/ui/components/branding'
+import { BrandLogo, useBrandingState } from '@/ui/components/branding'
 import { Avatar, AvatarFallback, AvatarImage } from '@/ui/components/ui/avatar'
 import { Button } from '@/ui/components/ui/button'
 import { DrawAnnotation } from '@/ui/components/ui/icons'
@@ -306,6 +306,7 @@ export const PrintCommentsView: React.FC<PrintCommentsViewProps> = ({
   const settledFrameCount = Array.from(frameUrls).filter(
     ([id, url]) => settledFrameUrls[id] === url,
   ).length
+  const { isPending: isLoadingBranding } = useBrandingState()
   const isLoadingFrames = settledFrameCount < frameUrls.size
 
   const sortIndicatorLabel = useMemo(() => {
@@ -588,7 +589,7 @@ export const PrintCommentsView: React.FC<PrintCommentsViewProps> = ({
             <Button
               type="button"
               size="sm"
-              disabled={isLoadingFrames}
+              disabled={isLoadingFrames || isLoadingBranding}
               onClick={() => window.print()}
               className="gap-1.5 cursor-pointer"
               data-testid="print-comments-button"

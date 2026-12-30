@@ -36,8 +36,9 @@ test('owner crops, publishes and resets branding', async ({ file, browser }) => 
   await expect(name).toHaveValue('Acme Studio')
   const guest = await browser.newPage()
   await guest.goto(new URL('/login', page.url()).href)
-  await expect(guest.getByText('Acme Studio', { exact: true })).toBeVisible()
   await expect(guest.locator('img[src*="/branding/sign-in-image"]')).toBeVisible()
+  await expect(guest.getByText('Acme Studio', { exact: true })).toHaveCount(0)
+  await expect(guest.getByRole('img', { name: 'Acme Studio' })).toHaveCount(0)
   await expect
     .poll(() =>
       guest
@@ -51,7 +52,8 @@ test('owner crops, publishes and resets branding', async ({ file, browser }) => 
     'image/png',
   )
   await guest.setViewportSize({ width: 390, height: 844 })
-  await expect(guest.getByText('Acme Studio', { exact: true })).toBeVisible()
+  await expect(guest.getByRole('heading', { name: 'Welcome Back' })).toBeVisible()
+  await expect(guest.getByText('Acme Studio', { exact: true })).toHaveCount(0)
   await expect(guest.locator('img[src*="/branding/sign-in-image"]')).toBeHidden()
   const share = await apiCreateShare(file.context.request, file.projectId, 'Client Review')
   await apiAddAssetsToShare(file.context.request, share.id, [file.fileId])

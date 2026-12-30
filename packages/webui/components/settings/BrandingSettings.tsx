@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { BrandingUpdate } from '@shumai/dtos'
-import { ImageIcon, Upload } from 'lucide-react'
+import { ImageIcon, Loader2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { client } from '@/ui/api/client'
-import { brandingQueryKey, useLoadedBranding } from '../branding'
+import { brandingQueryKey, useBrandingState } from '../branding'
 import { m } from '@/ui/paraglide/messages.js'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../ui/card'
 import { Button } from '../ui/button'
@@ -128,7 +128,7 @@ function ImageField({
 }
 
 export function BrandingSettings({ teamId }: { teamId: string }) {
-  const brand = useLoadedBranding()
+  const { data: brand, isPending } = useBrandingState()
   const queryClient = useQueryClient()
   const initial = brand?.hasCustomName ? brand.displayName : ''
   const [draft, setDraft] = useState<Partial<BrandingUpdate>>({})
@@ -151,6 +151,12 @@ export function BrandingSettings({ teamId }: { teamId: string }) {
     },
     onError: () => toast.error(m.failed_update_appearance_settings()),
   })
+  if (isPending)
+    return (
+      <Card className="items-center">
+        <Loader2 className="animate-spin text-muted-foreground" />
+      </Card>
+    )
   if (!brand)
     return (
       <Card className="items-center">

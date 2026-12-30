@@ -29,20 +29,30 @@ export function ImageCropDialog({
   const [zoom, setZoom] = useState(1.0)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [isSaving, setIsSaving] = useState(false)
-  const [ratio, setRatio] = useState(0)
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 })
   const dragStart = useRef<{ x: number; y: number } | null>(null)
   const imageRef = useRef<HTMLImageElement>(null)
+  const avatar = mode === 'avatar'
   const portrait = mode === 'signInImage'
   const width = portrait ? 210 : 250
   const height = portrait ? 280 : 250
-  const baseHeight = !ratio
-    ? 0
-    : mode === 'logo'
-      ? Math.min(height, width / ratio)
-      : Math.max(height, width / ratio)
-  const h = baseHeight * zoom
-  const w = h * ratio
+  const w = imageSize.width * zoom
+  const h = imageSize.height * zoom
+
+  function fitImage({ naturalWidth, naturalHeight }: HTMLImageElement) {
+    // Avatars originally used max-height: 100% without upscaling or constraining width.
+    const scaleY = height / naturalHeight
+    const scaleX = width / naturalWidth
+    const scale = avatar
+      ? Math.min(1, scaleY)
+      : portrait
+        ? Math.max(scaleX, scaleY)
+        : Math.min(scaleX, scaleY)
+    setImageSize({ width: naturalWidth * scale, height: naturalHeight * scale })
+  }
+
   const bound = (value: number, span: number, frame: number) => {
+    if (avatar) return value
     const limit = portrait ? Math.max(0, (span - frame) / 2) : span / 2
     return Math.min(limit, Math.max(-limit, value))
   }
@@ -52,12 +62,12 @@ export function ImageCropDialog({
   useEffect(() => {
     setZoom(1)
     setOffset({ x: 0, y: 0 })
-    setRatio(0)
+    setImageSize({ width: 0, height: 0 })
   }, [imageSrc, isOpen])
 
   const handleConfirm = async () => {
     const img = imageRef.current
-    if (!img || !ratio) return
+    if (!img || !w) return
     setIsSaving(true)
     try {
       const canvas = document.createElement('canvas')
@@ -68,7 +78,7 @@ export function ImageCropDialog({
       ctx.scale(canvas.width / width, canvas.height / height)
       ctx.drawImage(img, (width - w) / 2 + x, (height - h) / 2 + y, w, h)
       const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, mode === 'avatar' ? 'image/jpeg' : 'image/png', 0.9),
+        canvas.toBlob(resolve, avatar ? 'image/jpeg' : 'image/png', 0.9),
       )
       if (!blob) throw new Error()
       await onConfirm(blob)
@@ -95,7 +105,13 @@ export function ImageCropDialog({
             className="relative overflow-hidden bg-muted select-none touch-none cursor-move"
             style={{ width, height }}
             onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
+              if (avatar && !e.isPrimary) {
+                dragStart.current = null
+                return
+              }
+              if (!avatar || e.pointerType !== 'mouse') {
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }
               dragStart.current = { x: e.clientX - x, y: e.clientY - y }
             }}
             onPointerMove={(e) => {
@@ -105,32 +121,40 @@ export function ImageCropDialog({
                 y: bound(e.clientY - dragStart.current.y, h, height),
               })
             }}
+            onPointerLeave={(e) => {
+              if (avatar && e.pointerType === 'mouse') dragStart.current = null
+            }}
+            onPointerUp={() => {
+              dragStart.current = null
+            }}
             onLostPointerCapture={() => {
               dragStart.current = null
             }}
-            onWheel={(e) => setZoom((z) => Math.max(1, Math.min(3, z - e.deltaY / 500)))}
+            onWheel={
+              avatar
+                ? undefined
+                : (e) => setZoom((z) => Math.max(1, Math.min(3, z - e.deltaY / 500)))
+            }
           >
             {imageSrc && (
               <img
                 ref={imageRef}
                 src={imageSrc}
-                alt=""
-                onLoad={(e) =>
-                  setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)
-                }
+                alt={avatar ? m.avatar_source() : ''}
+                onLoad={(e) => fitImage(e.currentTarget)}
                 onError={() => {
                   toast.error(m.brand_invalid())
                   onClose()
                 }}
                 className="absolute max-w-none pointer-events-none"
                 style={
-                  ratio
+                  w
                     ? { width: w, height: h, left: (width - w) / 2 + x, top: (height - h) / 2 + y }
                     : { visibility: 'hidden' }
                 }
               />
             )}
-            {mode === 'avatar' && (
+            {avatar && (
               <>
                 <div className="absolute inset-0 pointer-events-none border-[3px] border-primary/90 rounded-full" />
                 <div
@@ -167,13 +191,13 @@ export function ImageCropDialog({
           <Button variant="outline" onClick={onClose} disabled={isSaving}>
             {m.cancel()}
           </Button>
-          <Button onClick={handleConfirm} disabled={isSaving || !ratio} className="min-w-[80px]">
+          <Button onClick={handleConfirm} disabled={isSaving || !w} className="min-w-[80px]">
             {isSaving ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
                 {m.saving()}
               </>
-            ) : mode === 'avatar' ? (
+            ) : avatar ? (
               m.save()
             ) : (
               m.apply()
