@@ -33,6 +33,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/
 import { AgentSessionLogsDialog } from '../agent/agent-session-logs-dialog'
 import { isImageFileName } from '@/ui/lib/media'
 import { EmojiPickerPopover } from '../ui/emoji-picker'
+import { CommentTimestamp } from './comment-timestamp'
 import { MessageEditForm } from './message-edit-form'
 
 interface MessageCardProps {
@@ -463,12 +464,7 @@ export const MessageCard: React.FC<MessageCardProps> = ({
         <div className="flex items-center justify-between w-full mb-1">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-sm">{creator?.name || 'Unknown'}</span>
-            <span className="text-xs text-gray-400">
-              {new Date(message.createdAt!).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </span>
+            <CommentTimestamp createdAt={message.createdAt} />
             {message.isInternal && (
               <TooltipProvider>
                 <Tooltip>

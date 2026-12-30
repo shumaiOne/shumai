@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **comments**: File comments and replies now show how long ago they were posted. Hover over or focus the timestamp to see the exact date and time.
+
 ## [0.7.7] - 2026-12-29
 
 ### Added
