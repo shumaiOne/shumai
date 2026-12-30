@@ -6,7 +6,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "test": "bun --bun vitest run"
+    "test": "bun test --isolate ./src"
   },
   "dependencies": {}
 }

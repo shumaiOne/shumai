@@ -9,7 +9,7 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["bun"],
+    "types": ["bun", "bun-types/vitest"],
     "paths": {
       "@/ui/*": ["./packages/webui/*"],
       "@shumai/webui": ["./packages/webui/index.html"],

@@ -152,7 +152,7 @@ Use structured **pino** logging via `import { logger } from '@shumai/core/src/lo
 
 ## Testing
 
-Use **Vitest** via `bun run test` (**never** use `bun test`).
+Use `bun run test` for unit tests. The wrapper starts an isolated PostgreSQL database before running Bun’s native test runner. Import test APIs from `vitest` using Bun’s built-in compatibility layer. Do not bypass the wrapper for database tests.
 
 - **Bug Fixes**: Always write a test case that reproduces the bug (demonstrates failure) before applying a backend fix.
 - **Test Maintenance**: Check existing coverage before adding tests. Consolidate redundant cases when all distinct scenarios and assertions remain covered. Otherwise retain tests until their feature is permanently removed.

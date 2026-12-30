@@ -1,6 +1,6 @@
 #syntax=docker/dockerfile:1.7-labs
 # Stage 1: Builder
-FROM oven/bun:1.4.4 AS builder
+FROM oven/bun:1.5.0 AS builder
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ RUN bun run build.ts
 RUN bun run scripts/extract-runtime-deps.ts
 
 # Stage 2: Runner
-FROM oven/bun:1.4.4 AS runner
+FROM oven/bun:1.5.0 AS runner
 
 ENV NODE_ENV=production
 
