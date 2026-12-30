@@ -1,18 +1,20 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { PublicBranding } from '@shumai/dtos'
 import { client } from '@/ui/api/client'
 import { ShumaiLogo } from './ui/icons'
 
 const defaults: PublicBranding = { displayName: 'Shumai', hasCustomName: false }
-const BrandingContext = createContext<PublicBranding | undefined>(undefined)
-export const useLoadedBranding = () => useContext(BrandingContext)
-export const useBranding = () => useLoadedBranding() ?? defaults
+const BrandingContext = createContext<Pick<UseQueryResult<PublicBranding>, 'data' | 'isPending'>>({
+  data: undefined,
+  isPending: false,
+})
+export const useBrandingState = () => useContext(BrandingContext)
+export const useBranding = () => useBrandingState().data ?? defaults
 export const brandingQueryKey = ['branding'] as const
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const { data: loaded, isPending } = useQuery({
+  const branding = useQuery({
     queryKey: brandingQueryKey,
     queryFn: async ({ signal }): Promise<PublicBranding> => {
       const response = await client.api.branding.$get(
@@ -23,10 +25,11 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       return response.json()
     },
     staleTime: 60000,
+    notifyOnChangeProps: ['data', 'isPending'],
     retry: false,
     networkMode: 'always',
   })
-  const data = loaded ?? defaults
+  const data = branding.data ?? defaults
   useEffect(() => {
     if (!location.pathname.startsWith('/print/')) document.title = data.displayName
     const restore: Array<() => void> = []
@@ -61,13 +64,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
     return () => restore.forEach((fn) => fn())
   }, [data])
-  if (isPending)
-    return (
-      <div className="grid min-h-dvh place-items-center">
-        <Loader2 className="animate-spin text-muted-foreground" />
-      </div>
-    )
-  return <BrandingContext.Provider value={loaded}>{children}</BrandingContext.Provider>
+  return <BrandingContext.Provider value={branding}>{children}</BrandingContext.Provider>
 }
 
 export function BrandLogo({ className }: { className?: string }) {
@@ -77,17 +74,5 @@ export function BrandLogo({ className }: { className?: string }) {
     <img alt={displayName} src={logoUrl} className={className} onError={() => setFailed(logoUrl)} />
   ) : (
     <ShumaiLogo className={className} role="img" aria-label={displayName} />
-  )
-}
-
-export function BrandIdentity({ className }: { className?: string }) {
-  const { displayName } = useBranding()
-  return (
-    <div className={'flex min-w-0 items-center gap-3 ' + (className ?? '')}>
-      <BrandLogo className="size-10 shrink-0 object-contain" />
-      <span className="truncate text-xl font-bold text-foreground" title={displayName}>
-        {displayName}
-      </span>
-    </div>
   )
 }

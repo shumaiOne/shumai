@@ -16,3 +16,4 @@ helm-charts
 .idea
 coverage*
 packages/webui/paraglide
+transcode-calibration

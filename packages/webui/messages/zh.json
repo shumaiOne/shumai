@@ -809,12 +809,12 @@
   "avatar_source": "头像来源",
   "saving": "保存中",
 
-  "auth_tagline": "一站式创意资产管理协作平台。",
-  "auth_description": "在专为创作者打造的工作区中上传和管理文件，添加自定义元数据，直接在媒体上绘制标注并收集反馈。",
-  "auth_feature_uploads": "即时资产上传 & 高保真媒体播放器",
-  "auth_feature_metadata": "自定义元数据模式 & 画布标注审阅",
-  "auth_feature_teams": "无缝团队工作区 & 安全分享",
-  "auth_community_cta": "加入我们的开发者和设计师社区。",
+  "auth_tagline": "创意团队的协作空间",
+  "auth_description": "在同一个工作空间里整理素材、审阅作品，与团队一起推进项目。",
+  "auth_feature_review": "逐帧评论，直接在画面上标注",
+  "auth_feature_kanban": "使用内置看板规划项目",
+  "auth_feature_integrations": "通过 MCP 和 CLI 接入你的 AI 智能体",
+  "auth_community_cta": "加入社区",
 
   "versions": "版本",
   "manage_versions": "管理版本",

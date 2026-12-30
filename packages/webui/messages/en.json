@@ -809,12 +809,12 @@
   "avatar_source": "Avatar Source",
   "saving": "Saving",
 
-  "auth_tagline": "One workspace for all your creative assets.",
-  "auth_description": "Upload and index your files, enrich them with custom metadata schemas, draw annotations directly on media, and gather instant feedback — all in one modern workspace built for creators.",
-  "auth_feature_uploads": "Instant asset uploads & high-fidelity media players",
-  "auth_feature_metadata": "Custom metadata schemas & drawing canvas reviews",
-  "auth_feature_teams": "Frictionless team workspaces & secure sharing",
-  "auth_community_cta": "Join our community of developers and designers.",
+  "auth_tagline": "Where creative teams work together.",
+  "auth_description": "Organize your media, review creative work, and move projects forward in one shared workspace.",
+  "auth_feature_review": "Frame-accurate feedback and visual annotations",
+  "auth_feature_kanban": "Project planning with built-in Kanban boards",
+  "auth_feature_integrations": "Connect your AI agents via MCP and CLI",
+  "auth_community_cta": "Join our community",
 
   "versions": "Versions",
   "manage_versions": "Manage versions",
