@@ -67,7 +67,7 @@ apps/web/e2e/
 | Owner generates a team invitation using the configured site or browser origin and the invitee joins | `tests/team/invite-member.spec.ts` |
 | Owner removes a member via the members dialog; the membership is deleted from the DB | `tests/team/remove-member.spec.ts` |
 | Owner changes a team member role in the members dialog and permissions update | `tests/team/change-member-role.spec.ts` |
-| Owner crops, saves, previews and resets branding, including public sign-in, browser icons, password-protected sharing and printed comments | `tests/team/branding.spec.ts` |
+| Owner crops, saves, previews and resets branding, on sign-in pages, browser icons and printed comments while preserving the original share header | `tests/team/branding.spec.ts` |
 | Owner manages resource quotas in settings and resets usage from the dashboard | `tests/team/quotas-settings.spec.ts` |
 | Video Transcoding shows seven cards, saves original video reuse and 10-bit mode by click or keyboard, and preserves proxy quality and independent H.264 and HEVC acceleration choices after reload, including changes reversed during a save | `tests/team/transcode-settings.spec.ts` |
 | Owner creates an API token that is shown once, listed by hint, and authenticates API calls | `tests/team/api-tokens.spec.ts` |

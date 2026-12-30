@@ -1,5 +1,4 @@
 'use client'
-import { BrandIdentity, useBranding } from './branding'
 
 import { client } from '@/ui/api/client'
 import { useTopNavStore } from '@/ui/stores/top-nav'
@@ -66,7 +65,6 @@ export function PublicShareManager({
   compareRightId,
   compareActiveSide = 'left',
 }: PublicShareManagerProps) {
-  const { logoUrl, hasCustomName } = useBranding()
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const [password, setPassword] = useState(() => {
@@ -845,19 +843,7 @@ export function PublicShareManager({
 
   return (
     <div className="flex h-[100dvh] flex-col bg-background">
-      {(!isMobile || !viewingFileId) &&
-        (logoUrl || hasCustomName ? (
-          <div className="flex items-center border-b bg-card">
-            <BrandIdentity className="max-w-[40%] px-3 [&_img]:size-7 [&_svg]:size-7 [&_span]:text-sm" />
-            {shareInfo && (
-              <div className="min-w-0 flex-1">
-                <TopNav />
-              </div>
-            )}
-          </div>
-        ) : (
-          <TopNav />
-        ))}
+      {(!isMobile || !viewingFileId) && <TopNav />}
       {content}
     </div>
   )
