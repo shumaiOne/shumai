@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { creationMetadataSchema, startedUploadSchema } from './create-file'
 
 export const createVersion = defineOperation({
+  category: 'upload',
   name: 'create_version',
   title: 'Create Version',
   description:

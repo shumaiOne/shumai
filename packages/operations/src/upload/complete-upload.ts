@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { assetSummarySchema } from '../schemas'
 
 export const completeUpload = defineOperation({
+  category: 'upload',
   name: 'complete_upload',
   title: 'Complete Upload',
   description:

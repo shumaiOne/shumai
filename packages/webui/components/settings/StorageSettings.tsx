@@ -119,7 +119,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({ teamId }) => {
 
   if (isError) {
     return (
-      <div className="h-full overflow-y-auto space-y-6 pr-1">
+      <div className="space-y-6">
         <Card className="border-destructive/50">
           <CardHeader>
             <CardTitle className="text-destructive flex items-center gap-2">
@@ -141,7 +141,7 @@ export const StorageSettings: React.FC<StorageSettingsProps> = ({ teamId }) => {
   }
 
   return (
-    <div className="h-full overflow-y-auto space-y-6 pr-1">
+    <div className="space-y-6">
       {/* Read-only Archive Storage Config Card */}
       <Card>
         <CardHeader>

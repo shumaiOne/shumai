@@ -162,6 +162,11 @@ export interface ArchiveStorageInfo {
 
 export const updateTeamSettingsRequestSchema = z.union([
   z.object({
+    key: z.literal('operationOverrides'),
+    // Partial update, or null to restore every default.
+    value: z.record(z.string(), z.boolean()).nullable(),
+  }),
+  z.object({
     key: z.literal('transcode.videoStrategy'),
     value: z.nativeEnum(VideoTranscodeStrategy),
   }),

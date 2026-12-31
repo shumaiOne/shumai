@@ -10,6 +10,7 @@ export const METADATA_VALUES_DESCRIPTION =
   'Use null to clear a value.'
 
 export const updateAssetMetadata = defineOperation({
+  category: 'metadata',
   name: 'update_asset_metadata',
   title: 'Update Asset Metadata',
   description:

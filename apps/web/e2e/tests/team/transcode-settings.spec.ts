@@ -14,6 +14,15 @@ test('owner can select and save the 10-bit proxy mode using the cards', async ({
     'FFmpeg Threads',
   ])
 
+  const heading = page.getByRole('heading', { name: 'Video Transcoding', exact: true })
+  await expect(heading).toBeInViewport()
+  await page.getByRole('heading', { name: 'FFmpeg Threads' }).scrollIntoViewIfNeeded()
+  await expect(heading).not.toBeInViewport()
+  await page.getByRole('button', { name: 'Operations', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Operations', exact: true })).toBeInViewport()
+  await page.getByRole('button', { name: 'Video Transcoding', exact: true }).click()
+  await expect(heading).toBeInViewport()
+
   const cards = page.getByRole('radiogroup', { name: '10-bit video proxies' })
   const avc = cards.getByRole('radio', { name: 'H.264 only (default)' })
   const dual = cards.getByRole('radio', { name: 'H.264 + HEVC Main10' })

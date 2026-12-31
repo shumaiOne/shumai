@@ -68,8 +68,9 @@ apps/web/e2e/
 | Owner removes a member via the members dialog; the membership is deleted from the DB | `tests/team/remove-member.spec.ts` |
 | Owner changes a team member role in the members dialog and permissions update | `tests/team/change-member-role.spec.ts` |
 | Owner crops, saves, previews and resets branding, on sign-in pages, browser icons and printed comments while preserving the original share header | `tests/team/branding.spec.ts` |
+| Owner configures team operations, verifies CLI access and restores defaults | `tests/team/operations-settings.spec.ts` |
 | Owner manages resource quotas in settings and resets usage from the dashboard | `tests/team/quotas-settings.spec.ts` |
-| Video Transcoding shows seven cards, saves original video reuse and 10-bit mode by click or keyboard, and preserves proxy quality and independent H.264 and HEVC acceleration choices after reload, including changes reversed during a save | `tests/team/transcode-settings.spec.ts` |
+| Video Transcoding scrolls with its heading, opens at the top after changing tabs, shows seven cards, saves original video reuse and 10-bit mode by click or keyboard, and preserves proxy quality and independent H.264 and HEVC acceleration choices after reload, including changes reversed during a save | `tests/team/transcode-settings.spec.ts` |
 | Owner creates an API token that is shown once, listed by hint, and authenticates API calls | `tests/team/api-tokens.spec.ts` |
 | Session logs scroll through long messages and expanded records with the usage footer pinned and the token breakdown available on desktop and narrow screens | `tests/team/agent-session-logs.spec.ts` |
 | Provider cards open the editor by click and keyboard, keep menu actions independent, and show a scrollable model preview on desktop and mobile | `tests/team/provider-model-refresh.spec.ts` |

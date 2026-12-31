@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { assetSummarySchema, MAX_PAGE_SIZE, pageInfoSchema } from '../schemas'
 
 export const listAssets = defineOperation({
+  category: 'asset',
   name: 'list_assets',
   title: 'List Assets',
   description:

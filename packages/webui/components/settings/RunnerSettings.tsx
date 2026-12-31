@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
-import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { Card, CardContent } from '@/ui/components/ui/card'
 import { Input } from '@/ui/components/ui/input'
 import { Button } from '@/ui/components/ui/button'
@@ -203,153 +202,149 @@ export function RunnerSettings({ teamId }: { teamId: string }) {
 
   return (
     <>
-      <ScrollArea className="h-full">
-        <div className="space-y-4 pr-4 pb-8">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">
-              {runners.length > 0 ? `${runners.length} ${m.runners()}` : ''}
-            </div>
-            <Button onClick={() => setIsCreateOpen(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              {m.create_runner()}
-            </Button>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-muted-foreground">
+            {runners.length > 0 ? `${runners.length} ${m.runners()}` : ''}
           </div>
+          <Button onClick={() => setIsCreateOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            {m.create_runner()}
+          </Button>
+        </div>
 
-          {runners.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
-                  <Terminal className="w-6 h-6 text-muted-foreground" />
-                </div>
-                <h3 className="text-base font-semibold text-foreground mb-1">
-                  {m.runner_empty_title()}
-                </h3>
-                <p className="text-sm text-muted-foreground max-w-md mb-6">
-                  {m.runner_empty_description()}
-                </p>
-                <Button onClick={() => setIsCreateOpen(true)}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  {m.create_runner()}
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {runners.map((runner) => {
-                const isOnline = runner.status === 'connected'
-                return (
-                  <Card key={runner.id} className="border-border">
-                    <CardContent className="p-4 flex items-center justify-between gap-4">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-foreground truncate">
-                            {runner.name}
-                          </span>
-                          <Badge
-                            variant="outline"
+        {runners.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
+                <Terminal className="w-6 h-6 text-muted-foreground" />
+              </div>
+              <h3 className="text-base font-semibold text-foreground mb-1">
+                {m.runner_empty_title()}
+              </h3>
+              <p className="text-sm text-muted-foreground max-w-md mb-6">
+                {m.runner_empty_description()}
+              </p>
+              <Button onClick={() => setIsCreateOpen(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                {m.create_runner()}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {runners.map((runner) => {
+              const isOnline = runner.status === 'connected'
+              return (
+                <Card key={runner.id} className="border-border">
+                  <CardContent className="p-4 flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-foreground truncate">
+                          {runner.name}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={
+                            isOnline
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1.5'
+                              : 'bg-muted text-muted-foreground border-border gap-1.5'
+                          }
+                        >
+                          <span
                             className={
                               isOnline
-                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1.5'
-                                : 'bg-muted text-muted-foreground border-border gap-1.5'
+                                ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
+                                : 'w-1.5 h-1.5 rounded-full bg-muted-foreground'
                             }
+                          />
+                          {isOnline ? m.runner_status_connected() : m.runner_status_disconnected()}
+                        </Badge>
+                        {runner.isDefault && (
+                          <Badge
+                            variant="secondary"
+                            className="bg-primary/10 text-primary border-primary/20 gap-1"
                           >
-                            <span
-                              className={
-                                isOnline
-                                  ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
-                                  : 'w-1.5 h-1.5 rounded-full bg-muted-foreground'
-                              }
-                            />
-                            {isOnline
-                              ? m.runner_status_connected()
-                              : m.runner_status_disconnected()}
+                            <Star className="w-3 h-3 fill-current" />
+                            {m.runner_default_badge()}
                           </Badge>
-                          {runner.isDefault && (
-                            <Badge
-                              variant="secondary"
-                              className="bg-primary/10 text-primary border-primary/20 gap-1"
-                            >
-                              <Star className="w-3 h-3 fill-current" />
-                              {m.runner_default_badge()}
-                            </Badge>
-                          )}
-                        </div>
-                        {runner.description && (
-                          <p className="text-xs text-muted-foreground line-clamp-1">
-                            {runner.description}
-                          </p>
                         )}
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                          <span className="font-mono bg-muted px-1.5 py-0.5 rounded border border-border">
-                            {m.runner_key_prefix_label()}: {runner.keyPrefix}...
-                          </span>
-                          <span>
-                            {runner.lastConnectedAt
-                              ? m.runner_last_seen_label({
-                                  time: new Date(runner.lastConnectedAt).toLocaleString(),
-                                })
-                              : m.runner_never_connected()}
-                          </span>
-                        </div>
                       </div>
+                      {runner.description && (
+                        <p className="text-xs text-muted-foreground line-clamp-1">
+                          {runner.description}
+                        </p>
+                      )}
+                      <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
+                        <span className="font-mono bg-muted px-1.5 py-0.5 rounded border border-border">
+                          {m.runner_key_prefix_label()}: {runner.keyPrefix}...
+                        </span>
+                        <span>
+                          {runner.lastConnectedAt
+                            ? m.runner_last_seen_label({
+                                time: new Date(runner.lastConnectedAt).toLocaleString(),
+                              })
+                            : m.runner_never_connected()}
+                        </span>
+                      </div>
+                    </div>
 
-                      <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
-                          {!runner.isDefault && (
-                            <DropdownMenuItem
-                              onClick={() =>
-                                updateRunnerMutation.mutate({
-                                  runnerId: runner.id,
-                                  isDefault: true,
-                                })
-                              }
-                              className="gap-2 cursor-pointer"
-                            >
-                              <Star className="w-4 h-4" />
-                              {m.runner_set_default_action()}
-                            </DropdownMenuItem>
-                          )}
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        {!runner.isDefault && (
                           <DropdownMenuItem
-                            onClick={() => {
-                              setEditingRunner(runner)
-                              setEditName(runner.name)
-                              setEditDescription(runner.description || '')
-                            }}
+                            onClick={() =>
+                              updateRunnerMutation.mutate({
+                                runnerId: runner.id,
+                                isDefault: true,
+                              })
+                            }
                             className="gap-2 cursor-pointer"
                           >
-                            <Edit2 className="w-4 h-4" />
-                            {m.runner_edit_action()}
+                            <Star className="w-4 h-4" />
+                            {m.runner_set_default_action()}
                           </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => setRunnerToRotate(runner)}
-                            className="gap-2 cursor-pointer"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                            {m.runner_rotate_key_action()}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => setRunnerToDelete(runner)}
-                            className="text-destructive focus:text-destructive gap-2 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                            {m.delete()}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </ScrollArea>
+                        )}
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setEditingRunner(runner)
+                            setEditName(runner.name)
+                            setEditDescription(runner.description || '')
+                          }}
+                          className="gap-2 cursor-pointer"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                          {m.runner_edit_action()}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => setRunnerToRotate(runner)}
+                          className="gap-2 cursor-pointer"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                          {m.runner_rotate_key_action()}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => setRunnerToDelete(runner)}
+                          className="text-destructive focus:text-destructive gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          {m.delete()}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Create Runner Dialog */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>

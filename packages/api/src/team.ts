@@ -1,3 +1,4 @@
+import { operationDefinitions, isOperationEnabled } from '@shumai/operations'
 import { brandingService } from '@shumai/core/src/branding/branding'
 import { brandingUpdateSchema } from '@shumai/dtos'
 import { bodyLimit } from 'hono/body-limit'
@@ -194,6 +195,27 @@ const route = new Hono<{ Variables: { user: User } }>()
       return c.json(branding)
     },
   )
+  .get('/teams/:teamId/operations', async (c) => {
+    const teamId = c.req.param('teamId')
+    await authzService.hasPermission({
+      user: c.get('user'),
+      permission: Permission.Admin,
+      type: ResourceType.Team,
+      id: teamId,
+    })
+    const overrides = await teamService.getOperationOverrides(teamId)
+    return c.json(
+      operationDefinitions.map((def) => ({
+        name: def.name,
+        title: def.title,
+        description: def.description,
+        category: def.category,
+        surfaces: def.surfaces,
+        defaultEnabled: def.defaultEnabled ?? true,
+        enabled: isOperationEnabled(def, overrides),
+      })),
+    )
+  })
   .get('/teams/:teamId/settings', async (c) => {
     const user = c.get('user')
     const teamId = c.req.param('teamId')

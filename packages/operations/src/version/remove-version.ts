@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineOperation } from '../define'
 
 export const removeVersion = defineOperation({
+  category: 'version',
   name: 'remove_version',
   title: 'Remove Version',
   description:

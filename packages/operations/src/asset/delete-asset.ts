@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineOperation } from '../define'
 
 export const deleteAsset = defineOperation({
+  category: 'asset',
   name: 'delete_asset',
   title: 'Delete Asset',
   description:

@@ -48,6 +48,7 @@ const conditionSchema = z.object({
 })
 
 export const searchAssets = defineOperation({
+  category: 'asset',
   name: 'search_assets',
   title: 'Search Assets',
   description:

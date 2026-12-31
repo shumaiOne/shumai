@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { assetSummarySchema } from '../schemas'
 
 export const createVersionStack = defineOperation({
+  category: 'version',
   name: 'create_version_stack',
   title: 'Create Version Stack',
   description:
