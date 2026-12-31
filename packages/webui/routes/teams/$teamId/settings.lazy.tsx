@@ -18,6 +18,7 @@ import { AgentsSettings } from '@/ui/components/settings/AgentsSettings'
 import { ProvidersSettings } from '@/ui/components/settings/ProvidersSettings'
 import { RunnerSettings } from '@/ui/components/settings/RunnerSettings'
 import { SkillsConfigCard } from '@/ui/components/settings/SkillsConfigCard'
+import { OperationsSettings } from '@/ui/components/settings/OperationsSettings'
 import { McpConfigCard } from '@/ui/components/settings/McpConfigCard'
 import { NotificationSettings } from '@/ui/components/settings/NotificationSettings'
 import { DeveloperSettings } from '@/ui/components/settings/DeveloperSettings'
@@ -48,6 +49,7 @@ import {
   Loader2,
   Mail,
   Puzzle,
+  SlidersHorizontal,
   Server,
   Shield,
   Sparkles,
@@ -84,6 +86,7 @@ type SettingsTab =
   | 'integrations'
   | 'storage'
   | 'skills'
+  | 'operations'
   | 'mcp'
   | 'providers'
   | 'image-video'
@@ -101,6 +104,7 @@ const VALID_SETTINGS_TABS: readonly SettingsTab[] = [
   'integrations',
   'storage',
   'skills',
+  'operations',
   'mcp',
   'providers',
   'image-video',
@@ -326,6 +330,7 @@ export function TeamSettingsPage() {
       'providers',
       'image-video',
       'skills',
+      'operations',
       'mcp',
       'agents',
       'runners',
@@ -765,6 +770,22 @@ export function TeamSettingsPage() {
                 </button>
 
                 <button
+                  onClick={() => handleTabChange('operations')}
+                  className={cn(
+                    'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
+                    activeTab === 'operations'
+                      ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-border'
+                      : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  )}
+                >
+                  <SlidersHorizontal className="w-5 h-5" />
+                  {m.operations()}
+                  {activeTab === 'operations' && (
+                    <div className="hidden md:block ml-auto w-1.5 h-1.5 rounded-full bg-sidebar-primary" />
+                  )}
+                </button>
+
+                <button
                   onClick={() => handleTabChange('mcp')}
                   className={cn(
                     'flex shrink-0 items-center gap-2 min-h-11 px-3.5 text-sm font-medium whitespace-nowrap rounded-lg transition-all md:w-full md:gap-3 md:min-h-0 md:px-4 md:py-3',
@@ -818,8 +839,18 @@ export function TeamSettingsPage() {
 
         {/* Main Content Area */}
         <main className="flex-1 min-h-0 min-w-0 bg-background/50 md:h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
-          <div className="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto p-4 md:p-10 overflow-hidden">
-            <div className="flex-none flex items-center justify-between mb-6">
+          <div
+            className={cn(
+              'flex-1 min-h-0 flex flex-col w-full overflow-hidden',
+              activeTab !== 'operations' && 'max-w-4xl mx-auto p-4 md:p-10',
+            )}
+          >
+            <div
+              className={cn(
+                'flex-none flex items-center justify-between mb-6',
+                activeTab === 'operations' && 'hidden',
+              )}
+            >
               <div>
                 <h2 className="text-2xl font-bold text-foreground">
                   {activeTab === 'general' && m.general_settings()}
@@ -1328,6 +1359,10 @@ export function TeamSettingsPage() {
                 <div className="h-full overflow-y-auto pr-1">
                   <SkillsConfigCard teamId={teamId} />
                 </div>
+              )}
+
+              {activeTab === 'operations' && me?.role === 'owner' && (
+                <OperationsSettings teamId={teamId} />
               )}
 
               {activeTab === 'mcp' && (

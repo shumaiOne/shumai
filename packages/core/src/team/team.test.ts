@@ -8,6 +8,42 @@ import type { TeamSettingsResponse } from '@shumai/dtos'
 describe('TeamService', () => {
   setupTestDbHooks()
 
+  it('merges team operation changes, hides overrides and restores defaults', async () => {
+    const team = await teamService.ensureDefaultTeam()
+    expect(await teamService.getOperationOverrides(team.id)).toEqual({})
+    await Promise.all(
+      ['delete_asset', 'list_assets'].map((name) =>
+        teamService.updateSettings(team.id, 'operationOverrides', { [name]: false }),
+      ),
+    )
+    expect(await teamService.getOperationOverrides()).toEqual({
+      ['delete_asset']: false,
+      ['list_assets']: false,
+    })
+    for (const isAdmin of [false, true]) {
+      expect(await teamService.getSettings(team.id, { isAdmin })).not.toHaveProperty(
+        'operationOverrides',
+      )
+    }
+    await teamService.updateSettings(team.id, 'operationOverrides', { ['list_assets']: true })
+    expect(await teamService.getOperationOverrides(team.id)).toEqual({ ['delete_asset']: false })
+    for (const value of [
+      { ['delete_asset']: true, ['unknown_tool']: false },
+      { ['delete_asset']: 1 },
+    ]) {
+      await expect(
+        teamService.updateSettings(team.id, 'operationOverrides', value),
+      ).rejects.toMatchObject({ status: 400 })
+    }
+    expect(await teamService.getOperationOverrides(team.id)).toEqual({ ['delete_asset']: false })
+    await teamService.updateSettings(team.id, 'operationOverrides', null)
+    const saved = await prisma.team.findUniqueOrThrow({ where: { id: team.id } })
+    expect(saved.settings).toEqual(team.settings)
+    await expect(teamService.getOperationOverrides('missing')).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+
   it('rejects invalid transcode settings before changing the team', async () => {
     const team = await teamService.ensureDefaultTeam()
     await expect(

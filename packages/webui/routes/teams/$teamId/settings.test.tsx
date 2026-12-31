@@ -555,21 +555,24 @@ describe('TeamSettingsPage Transcode Settings', () => {
     ).toBeDefined()
   })
 
-  it('redirects non-owners attempting to access storage tab to general', async () => {
-    window.location.hash = '#storage'
-    mockGetMe.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ role: 'member' }),
-    })
+  it.each(['storage', 'operations'])(
+    'redirects non-owners attempting to access %s to general',
+    async (tab) => {
+      window.location.hash = '#' + tab
+      mockGetMe.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ role: 'editor' }),
+      })
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <TeamSettingsPage />
-      </QueryClientProvider>,
-    )
+      render(
+        <QueryClientProvider client={queryClient}>
+          <TeamSettingsPage />
+        </QueryClientProvider>,
+      )
 
-    await waitFor(() => {
+      expect(await screen.findByText('Personal Info')).toBeDefined()
       expect(screen.queryByText('Storage Settings')).toBeNull()
-    })
-  })
+      expect(screen.queryByText('Operations')).toBeNull()
+    },
+  )
 })

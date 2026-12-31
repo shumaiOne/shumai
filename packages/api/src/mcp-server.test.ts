@@ -35,6 +35,7 @@ describe('MCP server', () => {
 
   beforeEach(async () => {
     vi.mocked(runOperation).mockReset()
+    vi.spyOn(teamService, 'getOperationOverrides').mockResolvedValue({})
     client = await connect()
   })
 
@@ -47,6 +48,29 @@ describe('MCP server', () => {
   it('identifies itself and shares usage instructions', () => {
     expect(client.getServerVersion()).toMatchObject({ name: 'shumai', title: 'Shumai' })
     expect(client.getInstructions()).toBe(MCP_SERVER_INSTRUCTIONS)
+  })
+
+  it('removes disabled operations and rejects stale calls on an existing client', async () => {
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain('create_folder')
+    vi.mocked(teamService.getOperationOverrides).mockResolvedValue({ ['create_folder']: false })
+    const names = (await client.listTools()).tools.map((t) => t.name)
+    expect(names).not.toContain('create_folder')
+    expect(names).toContain('list_assets')
+    await expect(
+      client.callTool({
+        name: 'create_folder',
+        arguments: { parent: 'root', name: 'Renders' },
+      }),
+    ).rejects.toThrow('Tool create_folder disabled')
+    expect(runOperation).not.toHaveBeenCalled()
+  })
+
+  it('keeps an empty tool list available when all operations are disabled', async () => {
+    const { tools } = await client.listTools()
+    vi.mocked(teamService.getOperationOverrides).mockResolvedValue(
+      Object.fromEntries(tools.map((t) => [t.name, false])),
+    )
+    expect((await client.listTools()).tools).toEqual([])
   })
 
   it('lists every mcp-surface Operation with schemas and annotations', async () => {

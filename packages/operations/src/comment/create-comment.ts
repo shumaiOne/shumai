@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineOperation } from '../define'
 
 export const createComment = defineOperation({
+  category: 'comment',
   name: 'create_comment',
   title: 'Create Comment',
   description:

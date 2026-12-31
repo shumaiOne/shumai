@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { projectSummarySchema } from '../schemas'
 
 export const createProject = defineOperation({
+  category: 'project',
   name: 'create_project',
   title: 'Create Project',
   description:

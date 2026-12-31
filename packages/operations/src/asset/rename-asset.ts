@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { assetSummarySchema } from '../schemas'
 
 export const renameAsset = defineOperation({
+  category: 'asset',
   name: 'rename_asset',
   title: 'Rename Asset',
   description: 'Rename an existing asset (file or folder).',

@@ -34,6 +34,7 @@ export const metadataFieldSchema = z.object({
 export type MetadataFieldSummary = z.infer<typeof metadataFieldSchema>
 
 export const listMetadataFields = defineOperation({
+  category: 'metadata',
   name: 'list_metadata_fields',
   title: 'List Metadata Fields',
   description:

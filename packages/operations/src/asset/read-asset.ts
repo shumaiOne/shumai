@@ -126,6 +126,7 @@ const maxWaitSeconds = z
   )
 
 export const readAsset = defineOperation({
+  category: 'asset',
   name: 'read_asset',
   title: 'Read Asset',
   description:
@@ -168,6 +169,7 @@ export const readAsset = defineOperation({
 })
 
 export const getAssetRender = defineOperation({
+  category: 'asset',
   name: 'get_asset_render',
   title: 'Get Asset Render',
   description:

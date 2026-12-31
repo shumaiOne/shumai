@@ -1,3 +1,4 @@
+import { getOperationDefinition } from '@shumai/operations'
 import { prisma } from '@shumai/db'
 import { Prisma } from '@shumai/db'
 import { PaginatedData, paginateQuery } from '@shumai/core/src/pagination'
@@ -308,6 +309,16 @@ export class TeamService {
     })
   }
 
+  async getOperationOverrides(teamId?: string): Promise<Record<string, boolean>> {
+    // The MCP endpoint is instance-wide. Shumai has a single team per instance.
+    const team =
+      teamId === undefined
+        ? await this.findDefaultTeam()
+        : await prisma.team.findUnique({ where: { id: teamId }, select: { settings: true } })
+    if (!team && teamId) throw new HTTPException(404, { message: 'team not found' })
+    return team?.settings?.operationOverrides ?? {}
+  }
+
   async getSettings(
     teamId: string,
     options?: { isAdmin?: boolean },
@@ -319,6 +330,7 @@ export class TeamService {
     const rawSettings = { ...(team.settings || {}) } as PrismaJson.Settings & {
       [key: string]: unknown
     }
+    delete rawSettings.operationOverrides
     delete rawSettings.emailNotification
     if (rawSettings.appearance)
       rawSettings.appearance = { hideAgent: rawSettings.appearance.hideAgent }
@@ -469,6 +481,20 @@ export class TeamService {
         throw new HTTPException(400, {
           message: 'Cannot enable auto archive when archive storage is not configured',
         })
+      }
+      if (update.key === 'operationOverrides') {
+        const overrides = settings.operationOverrides ?? {}
+        for (const [name, enabled] of Object.entries(update.value ?? {})) {
+          const definition = getOperationDefinition(name)
+          if (!definition || !definition.surfaces.some((surface) => surface !== 'cli')) {
+            throw new HTTPException(400, { message: 'Unknown or unsupported operation' })
+          }
+          if (enabled === (definition.defaultEnabled ?? true)) delete overrides[name]
+          else overrides[name] = enabled
+        }
+        if (update.value && Object.keys(overrides).length) settings.operationOverrides = overrides
+        else delete settings.operationOverrides
+        return settings
       }
       const transcode = () => (settings.transcode ??= { videoStrategy: 'best_match' })
       const autoArchive = () => (settings.autoArchive ??= { ...DEFAULT_AUTO_ARCHIVE_SETTINGS })

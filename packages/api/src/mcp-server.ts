@@ -3,7 +3,8 @@ import { createMcpHandler, McpServer, type CallToolResult } from '@modelcontextp
 import { requireMcpAuth } from '@better-auth/mcp'
 import type { z } from 'zod'
 import type { Prisma } from '@shumai/db'
-import { dropNullOptionals } from '@shumai/operations'
+import { teamService } from '@shumai/core/src/team/team'
+import { dropNullOptionals, isOperationEnabled } from '@shumai/operations'
 import { getOperationsForSurface, runOperation, type Operation } from '@shumai/core/src/operations'
 import { auth, authBaseUrl, isMcpOauthEnabled, mcpResource } from '@shumai/core/src/auth/auth'
 import { apiTokenService } from '@shumai/core/src/user/api-token'
@@ -89,16 +90,23 @@ async function callOperation(
   }
 }
 
-/** A fresh MCP server exposing every `mcp`-surface Operation on behalf of one user. */
-export function buildMcpServer(userId: string): McpServer {
+/** A fresh MCP server exposing each enabled `mcp`-surface Operation on behalf of one user. */
+export async function buildMcpServer(userId: string): Promise<McpServer> {
+  const overrides = await teamService.getOperationOverrides()
+  const operations = getOperationsForSurface('mcp')
+  const allEnabled = operations.every((op) => isOperationEnabled(op.definition, overrides))
   const server = new McpServer(
     { name: 'shumai', title: 'Shumai', version: MCP_SERVER_VERSION },
-    { instructions: MCP_SERVER_INSTRUCTIONS },
+    {
+      instructions: allEnabled
+        ? MCP_SERVER_INSTRUCTIONS
+        : 'Shumai is a media asset workspace. Use the available tools to work with projects, folders and files.',
+    },
   )
-  for (const op of getOperationsForSurface('mcp')) {
+  for (const op of operations) {
     const { definition } = op
     const extension = mcpExtensions.get(definition.name)
-    server.registerTool(
+    const tool = server.registerTool(
       definition.name,
       {
         title: definition.title,
@@ -119,6 +127,8 @@ export function buildMcpServer(userId: string): McpServer {
       },
       (args) => callOperation(op, userId, args),
     )
+    // Keep tools/list available even when the owner disables every operation.
+    if (!isOperationEnabled(definition, overrides)) tool.disable()
   }
   return server
 }

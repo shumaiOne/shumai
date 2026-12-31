@@ -39,6 +39,8 @@ import { DEFAULT_DENIED_TOOLS } from '@shumai/dtos'
 import * as path from 'path'
 import { Type, type TSchema } from 'typebox'
 import { createAutofillReadAssetTool } from './operation-extensions'
+import { teamService } from '@shumai/core/src/team/team'
+import { getOperationDefinition, isOperationEnabled } from '@shumai/operations'
 import { buildOperationTools } from './operation-tools'
 import { createGenerateImageTool } from './tools/generate-image'
 import { createGenerateVideoTool } from './tools/generate-video'
@@ -190,10 +192,18 @@ export async function createAgentSession(params: CreateAgentSessionParams) {
     const role = userId ? await resolveEffectiveRole(teamId, projectId, userId) : undefined
 
     const wrapToolWithQuota = (tool: AgentTool): AgentTool => {
+      const operation = getOperationDefinition(tool.name)
       const originalExecute = tool.execute
       return {
         ...tool,
         execute: async (args, api, context) => {
+          // Recheck before quota or extension side effects for already-open sessions.
+          if (
+            operation &&
+            !isOperationEnabled(operation, await teamService.getOperationOverrides(teamId))
+          ) {
+            throw new Error('This operation has been disabled by the team owner.')
+          }
           try {
             await quotaService.checkQuota(
               {
@@ -372,7 +382,13 @@ export async function createAgentSession(params: CreateAgentSessionParams) {
       ...systemTools,
       ...customTools,
     ]
-    const allTools = rawTools.map((tool) => wrapToolWithQuota(tool))
+    const overrides = disableTools ? {} : await teamService.getOperationOverrides(teamId)
+    const allTools = rawTools
+      .filter((tool) => {
+        const operation = getOperationDefinition(tool.name)
+        return !operation || isOperationEnabled(operation, overrides)
+      })
+      .map(wrapToolWithQuota)
     const enabledTools = disableTools
       ? []
       : allTools.filter((tool) => !deniedTools.includes(tool.name))
@@ -450,6 +466,10 @@ export async function createAgentSession(params: CreateAgentSessionParams) {
 
       if (teamSkills.length > 0) {
         prompt += formatSkillsForPrompt(teamSkills)
+      }
+      if (allTools.length < rawTools.length) {
+        prompt +=
+          '\n\nSome operations are disabled for this team. If a required tool is unavailable, explain the limitation and stop that action. Never substitute shell commands or guess asset contents.'
       }
       return prompt
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { defineOperation, type OperationDefinition } from './define'
+import { isOperationEnabled, defineOperation, type OperationDefinition } from './define'
 
 function baseDefinition(): OperationDefinition<string, z.ZodObject<{ id: z.ZodString }>> {
   return {
@@ -15,6 +15,15 @@ function baseDefinition(): OperationDefinition<string, z.ZodObject<{ id: z.ZodSt
 }
 
 describe('defineOperation', () => {
+  it('uses the operation default unless the team explicitly overrides it', () => {
+    const def = baseDefinition()
+    expect(isOperationEnabled(def, {})).toBe(true)
+    expect(isOperationEnabled(def, { ['get_thing']: false })).toBe(false)
+    const optIn = { ...def, defaultEnabled: false }
+    expect(isOperationEnabled(optIn, {})).toBe(false)
+    expect(isOperationEnabled(optIn, { ['get_thing']: true })).toBe(true)
+  })
+
   it('returns a frozen definition', () => {
     const def = defineOperation(baseDefinition())
     expect(def.name).toBe('get_thing')

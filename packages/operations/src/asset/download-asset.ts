@@ -25,6 +25,7 @@ export const downloadAssetOutputSchema = z.object({
 export type DownloadAssetOutput = z.infer<typeof downloadAssetOutputSchema>
 
 export const downloadAsset = defineOperation({
+  category: 'asset',
   name: 'download_asset',
   title: 'Download Asset',
   description:

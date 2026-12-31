@@ -15,6 +15,7 @@ export const versionSummarySchema = z.object({
 })
 
 export const listVersions = defineOperation({
+  category: 'version',
   name: 'list_versions',
   title: 'List Versions',
   description:

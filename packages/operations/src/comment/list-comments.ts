@@ -32,6 +32,7 @@ export const commentThreadSchema = z.object({
 export type CommentThread = z.infer<typeof commentThreadSchema>
 
 export const listComments = defineOperation({
+  category: 'comment',
   name: 'list_comments',
   title: 'List Comments',
   description:

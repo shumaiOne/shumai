@@ -335,6 +335,58 @@ describe('team api', () => {
     })
   })
 
+  it('returns registry metadata and effective switches to owners and audits changes', async () => {
+    const read = vi
+      .spyOn(teamService, 'getOperationOverrides')
+      .mockResolvedValue({ ['delete_asset']: false })
+    const res = await app.request('/teams/t1/operations')
+    expect(read).toHaveBeenCalledWith('t1')
+    expect(authzService.hasPermission).toHaveBeenLastCalledWith(
+      expect.objectContaining({ permission: Permission.Admin, id: 't1', type: ResourceType.Team }),
+    )
+    expect(await res.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'delete_asset',
+          category: 'asset',
+          enabled: false,
+          defaultEnabled: true,
+        }),
+        expect.objectContaining({ name: 'complete_upload', surfaces: ['mcp'], enabled: true }),
+      ]),
+    )
+    mockUpdateSettings.mockResolvedValue({})
+    const saved = await app.request('/teams/t1/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'operationOverrides', value: { ['delete_asset']: false } }),
+    })
+    expect(saved.status).toBe(200)
+    expect(mockUpdateSettings).toHaveBeenCalledWith('t1', 'operationOverrides', {
+      ['delete_asset']: false,
+    })
+    expect(auditLogService.logAction).toHaveBeenCalledWith(
+      expect.objectContaining({ action: AuditAction.team_update, teamId: 't1', userId: 'user1' }),
+    )
+  })
+
+  it('denies non-admin operation reads and updates without side effects', async () => {
+    const read = vi.spyOn(teamService, 'getOperationOverrides')
+    vi.mocked(authzService.hasPermission).mockImplementation(async ({ permission }) => {
+      if (permission === Permission.Admin) throw new HTTPException(403)
+    })
+    expect((await app.request('/teams/t1/operations')).status).toBe(403)
+    const saved = await app.request('/teams/t1/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'operationOverrides', value: null }),
+    })
+    expect(saved.status).toBe(403)
+    expect(read).not.toHaveBeenCalled()
+    expect(mockUpdateSettings).not.toHaveBeenCalled()
+    expect(auditLogService.logAction).not.toHaveBeenCalled()
+  })
+
   it('GET /teams/:teamId/settings returns settings', async () => {
     mockGetSettings.mockResolvedValue({ someKey: 'some_value' })
 

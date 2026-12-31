@@ -181,10 +181,16 @@ describe('createAgentSession runner bash policy', () => {
 
   async function setupSession(opts: {
     role: 'owner' | 'editor' | 'reviewer' | 'none' | 'non-member'
+    operationOverrides?: Record<string, boolean>
     deniedTools?: string[]
     sessionId?: string
   }): Promise<{ team: { id: string }; userId?: string; harness: TestHarness }> {
-    const team = await prisma.team.create({ data: { name: 'Bash Restriction Team' } })
+    const team = await prisma.team.create({
+      data: {
+        name: 'Bash Restriction Team',
+        settings: { operationOverrides: opts.operationOverrides ?? {} },
+      },
+    })
     await runnerService.createRunner(team.id, { name: 'Team Runner' })
 
     await prisma.user.create({
@@ -237,6 +243,25 @@ describe('createAgentSession runner bash policy', () => {
     })
     return { team, userId, harness }
   }
+
+  it('combines team and agent restrictions and blocks stale operations', async () => {
+    const { team, harness } = await setupSession({
+      role: 'owner',
+      deniedTools: ['create_folder'],
+      operationOverrides: { ['delete_asset']: false },
+    })
+    const tools = await getAgentTools(harness)
+    expect(await getAgentPrompt(harness)).toContain('If a required tool is unavailable')
+    expect(tools.map((t) => t.name)).not.toContain('delete_asset')
+    expect(tools.map((t) => t.name)).not.toContain('create_folder')
+    const list = tools.find((t) => t.name === 'list_projects')
+    expect(list).toBeDefined()
+    await prisma.team.update({
+      where: { id: team.id },
+      data: { settings: { operationOverrides: { ['list_projects']: false } } },
+    })
+    await expect(invokeTool(list!, '1', {})).rejects.toThrow('disabled by the team owner')
+  })
 
   it('should include the bash tool from the start for team owners', async () => {
     const { harness } = await setupSession({ role: 'owner' })

@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { assetSummarySchema } from '../schemas'
 
 export const createFolder = defineOperation({
+  category: 'asset',
   name: 'create_folder',
   title: 'Create Folder',
   description: 'Create a new folder in a specified parent folder.',

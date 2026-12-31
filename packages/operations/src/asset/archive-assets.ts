@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineOperation } from '../define'
 
 export const archiveAssets = defineOperation({
+  category: 'asset',
   name: 'archive_assets',
   title: 'Archive Assets',
   description:

@@ -31,6 +31,7 @@ const UPLOAD_STEPS =
   `asset. The upload URL expires after about an hour.`
 
 export const createFile = defineOperation({
+  category: 'upload',
   name: 'create_file',
   title: 'Create File',
   description: `Start uploading a new file into a folder. ${UPLOAD_STEPS}`,

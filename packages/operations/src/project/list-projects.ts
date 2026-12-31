@@ -3,6 +3,7 @@ import { defineOperation } from '../define'
 import { MAX_PAGE_SIZE, projectSummarySchema } from '../schemas'
 
 export const listProjects = defineOperation({
+  category: 'project',
   name: 'list_projects',
   title: 'List Projects',
   description:

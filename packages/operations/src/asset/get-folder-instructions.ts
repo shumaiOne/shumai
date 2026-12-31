@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defineOperation } from '../define'
 
 export const getFolderInstructions = defineOperation({
+  category: 'asset',
   name: 'get_folder_instructions',
   title: 'Get Folder Instructions',
   description:

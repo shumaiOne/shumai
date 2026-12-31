@@ -65,6 +65,10 @@ export interface OperationDefinition<
 > {
   /** Unique snake_case name, used as the agent/MCP tool name and the `/api/ops/:name` path. */
   readonly name: TName
+  /** Settings group. New groups can use their own display label. */
+  readonly category?: string
+  /** Team default for built-in agent and MCP exposure only. */
+  readonly defaultEnabled?: boolean
   /** Short human-readable label. */
   readonly title: string
   /** What the Operation does, written for an LLM choosing between tools. */
@@ -124,4 +128,13 @@ export function defineOperation<
     }
   }
   return Object.freeze(def)
+}
+
+export function isOperationEnabled(
+  definition: AnyOperationDefinition,
+  overrides: Record<string, boolean>,
+) {
+  return Object.hasOwn(overrides, definition.name)
+    ? overrides[definition.name]
+    : (definition.defaultEnabled ?? true)
 }

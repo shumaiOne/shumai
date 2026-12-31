@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **settings**: Team owners can choose which operations Shumai’s built-in agents and MCP server offer to everyone on the team. The CLI and web interface are unaffected.
+
 - **appearance**: Customize your workspace name, logo, and sign-in image. Crop images in settings and automatically use your logo as the browser icon.
 
 ### Fixed

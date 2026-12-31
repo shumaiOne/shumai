@@ -124,6 +124,7 @@ declare global {
     }
 
     export interface Settings {
+      operationOverrides?: Record<string, boolean>
       transcode?: TranscodeSettings
       turntable?: TurntableSettings
       gotenberg?: GotenbergSettings
