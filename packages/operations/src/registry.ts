@@ -31,25 +31,6 @@ import { removeVersion } from './version/remove-version'
  * `@shumai/core/src/operations/registry.ts` (enforced by the type checker).
  */
 export const operationDefinitions = [
-  kanban.listKanbanTasks,
-  kanban.getKanbanTask,
-  kanban.createKanbanTask,
-  kanban.updateKanbanTask,
-  kanban.deleteKanbanTask,
-  kanban.listKanbanGoals,
-  kanban.getKanbanGoal,
-  kanban.createKanbanGoal,
-  kanban.updateKanbanGoal,
-  kanban.deleteKanbanGoal,
-  kanban.listKanbanComments,
-  kanban.addKanbanComment,
-  kanban.deleteKanbanComment,
-  kanban.listKanbanEvents,
-  kanban.listKanbanTaskAssets,
-  kanban.linkKanbanTaskAssets,
-  kanban.unlinkKanbanTaskAsset,
-  kanban.listAssetKanbanTasks,
-
   createProject,
   listProjects,
   listAssets,
@@ -76,6 +57,25 @@ export const operationDefinitions = [
   createVersionStack,
   listVersions,
   removeVersion,
+
+  kanban.listKanbanTasks,
+  kanban.getKanbanTask,
+  kanban.createKanbanTask,
+  kanban.updateKanbanTask,
+  kanban.deleteKanbanTask,
+  kanban.listKanbanGoals,
+  kanban.getKanbanGoal,
+  kanban.createKanbanGoal,
+  kanban.updateKanbanGoal,
+  kanban.deleteKanbanGoal,
+  kanban.listKanbanComments,
+  kanban.addKanbanComment,
+  kanban.deleteKanbanComment,
+  kanban.listKanbanEvents,
+  kanban.listKanbanTaskAssets,
+  kanban.linkKanbanTaskAssets,
+  kanban.unlinkKanbanTaskAsset,
+  kanban.listAssetKanbanTasks,
 ] as const
 
 export type RegisteredOperationDefinition = (typeof operationDefinitions)[number]

@@ -17,6 +17,7 @@ test('owner configures team operations and restores defaults', async ({ owner })
     op.surfaces.some((s) => s === 'agent' || s === 'mcp'),
   )
   await expect(page.getByRole('switch')).toHaveCount(configurable.length)
+  await expect(page.getByRole('heading', { level: 3 }).last()).toHaveText('Kanban')
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.getByRole('switch').last().scrollIntoViewIfNeeded()
   await expect(heading).not.toBeInViewport()
