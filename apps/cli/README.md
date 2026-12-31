@@ -347,6 +347,24 @@ Show a folder's instructions for AI agents (its AGENTS.md).
 shumai-cli instructions <folderId>
 ```
 
+#### 18. Kanban
+
+Use `kanban task`, `kanban goal`, `kanban comment`, and `kanban asset` to manage the board. Team permissions apply. The team switches for built-in agents and MCP do not affect CLI access.
+
+```bash
+shumai-cli kanban goal ls
+shumai-cli kanban task create "Review the cut" --project-id <projectId> --priority HIGH
+shumai-cli kanban task ls --status TODO
+shumai-cli kanban task get <taskId>
+shumai-cli kanban task update <taskId> --from-status TODO --status IN_PROGRESS
+shumai-cli kanban task update <taskId> --clear-fields dueDate assigneeId parentIds
+shumai-cli kanban asset link <taskId> <assetId>
+shumai-cli kanban comment add <taskId> "Ready for review"
+shumai-cli kanban task events <taskId>
+```
+
+Omit `--project-id` to create a team-wide task. Use `--help` on a subcommand to see its options. Deleting a task, goal or comment requires `SHUMAI_ALLOW_DELETE=true`.
+
 ---
 
 ## Development

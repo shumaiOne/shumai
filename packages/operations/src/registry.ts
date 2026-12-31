@@ -1,3 +1,4 @@
+import * as kanban from './kanban'
 import { archiveAssets } from './asset/archive-assets'
 import { copyAssets } from './asset/copy-assets'
 import { createFolder } from './asset/create-folder'
@@ -56,6 +57,25 @@ export const operationDefinitions = [
   createVersionStack,
   listVersions,
   removeVersion,
+
+  kanban.listKanbanTasks,
+  kanban.getKanbanTask,
+  kanban.createKanbanTask,
+  kanban.updateKanbanTask,
+  kanban.deleteKanbanTask,
+  kanban.listKanbanGoals,
+  kanban.getKanbanGoal,
+  kanban.createKanbanGoal,
+  kanban.updateKanbanGoal,
+  kanban.deleteKanbanGoal,
+  kanban.listKanbanComments,
+  kanban.addKanbanComment,
+  kanban.deleteKanbanComment,
+  kanban.listKanbanEvents,
+  kanban.listKanbanTaskAssets,
+  kanban.linkKanbanTaskAssets,
+  kanban.unlinkKanbanTaskAsset,
+  kanban.listAssetKanbanTasks,
 ] as const
 
 export type RegisteredOperationDefinition = (typeof operationDefinitions)[number]

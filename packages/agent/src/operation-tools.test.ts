@@ -8,6 +8,7 @@ import { projectService } from '@shumai/core/src/project/project'
 import { AuditAction, type AssetInfo, type ProjectInfo } from '@shumai/dtos'
 import { Value } from 'typebox/value'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { operationDefinitions } from '@shumai/operations'
 import { buildOperationTools } from './operation-tools'
 
 const ctx = { userId: 'user-1', agentId: 'agent-1', teamId: 'team-1', projectId: 'proj-1' }
@@ -67,33 +68,36 @@ describe('operation-backed agent tools', () => {
         buildOperationTools(ctx)
           .map((t) => t.name)
           .sort(),
-      ).toEqual([
-        'archive_assets',
-        'copy_assets',
-        'create_comment',
-        'create_file',
-        'create_folder',
-        'create_project',
-        'create_version',
-        'create_version_stack',
-        'delete_asset',
-        'download_asset',
-        'get_asset_render',
-        'get_folder_instructions',
-        'list_assets',
-        'list_comments',
-        'list_metadata_fields',
-        'list_projects',
-        'list_versions',
-        'move_assets',
-        'read_asset',
-        'remove_version',
-        'rename_asset',
-        'resolve_comment',
-        'restore_archived_assets',
-        'search_assets',
-        'update_asset_metadata',
-      ])
+      ).toEqual(
+        [
+          ...operationDefinitions.filter((d) => d.category === 'kanban').map((d) => d.name),
+          'archive_assets',
+          'copy_assets',
+          'create_comment',
+          'create_file',
+          'create_folder',
+          'create_project',
+          'create_version',
+          'create_version_stack',
+          'delete_asset',
+          'download_asset',
+          'get_asset_render',
+          'get_folder_instructions',
+          'list_assets',
+          'list_comments',
+          'list_metadata_fields',
+          'list_projects',
+          'list_versions',
+          'move_assets',
+          'read_asset',
+          'remove_version',
+          'rename_asset',
+          'resolve_comment',
+          'restore_archived_assets',
+          'search_assets',
+          'update_asset_metadata',
+        ].sort(),
+      )
     })
 
     it('does not give the agent complete_upload: its create tools finish uploads themselves', () => {

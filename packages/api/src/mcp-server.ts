@@ -94,11 +94,15 @@ async function callOperation(
 export async function buildMcpServer(userId: string): Promise<McpServer> {
   const overrides = await teamService.getOperationOverrides()
   const operations = getOperationsForSurface('mcp')
-  const allEnabled = operations.every((op) => isOperationEnabled(op.definition, overrides))
+  const instructionsAvailable = operations.every(
+    ({ definition }) =>
+      !MCP_SERVER_INSTRUCTIONS.includes(definition.name) ||
+      isOperationEnabled(definition, overrides),
+  )
   const server = new McpServer(
     { name: 'shumai', title: 'Shumai', version: MCP_SERVER_VERSION },
     {
-      instructions: allEnabled
+      instructions: instructionsAvailable
         ? MCP_SERVER_INSTRUCTIONS
         : 'Shumai is a media asset workspace. Use the available tools to work with projects, folders and files.',
     },

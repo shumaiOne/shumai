@@ -54,6 +54,22 @@ describe('Kanban API Routes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(kanbanService, 'getTaskContext').mockResolvedValue({
+      id: taskId,
+      teamId,
+      projectId: null,
+      creatorId: 'user-1',
+      assigneeId: null,
+      reporterId: null,
+      status: KanbanTaskStatus.TODO,
+    })
+    vi.spyOn(kanbanService, 'getGoal').mockResolvedValue({
+      id: goalId,
+      teamId,
+      title: 'Goal',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
     vi.mocked(authzService.hasPermission).mockResolvedValue(undefined)
     vi.mocked(auditLogService.logAction, { partial: true }).mockResolvedValue({})
     vi.mocked(notificationService.notifyKanbanTaskEvent).mockResolvedValue(undefined)
@@ -261,26 +277,6 @@ describe('Kanban API Routes', () => {
     })
 
     it('PATCH /teams/:teamId/kanban/tasks/:taskId', async () => {
-      vi.spyOn(kanbanService, 'getTask').mockResolvedValue({
-        id: taskId,
-        title: 'Old Task Title',
-        isAgentTask: false,
-        status: KanbanTaskStatus.READY,
-        priority: KanbanTaskPriority.MEDIUM,
-        teamId,
-        creator: { id: 'user-1', name: 'User 1' },
-        dependencies: [],
-        dependents: [],
-        assets: [],
-        comments: [],
-        events: [],
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      })
       const mockUpdate = vi.spyOn(kanbanService, 'updateTask').mockResolvedValue({
         id: taskId,
         title: 'Updated Task Title',
@@ -313,27 +309,6 @@ describe('Kanban API Routes', () => {
     })
 
     it('PATCH /teams/:teamId/kanban/tasks/:taskId with beforeIndex and afterIndex', async () => {
-      vi.spyOn(kanbanService, 'getTask').mockResolvedValue({
-        id: taskId,
-        title: 'Task 1',
-        isAgentTask: false,
-        status: KanbanTaskStatus.READY,
-        priority: KanbanTaskPriority.MEDIUM,
-        sortIndex: 'a0V',
-        teamId,
-        creator: { id: 'user-1', name: 'User 1' },
-        dependencies: [],
-        dependents: [],
-        assets: [],
-        comments: [],
-        events: [],
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      })
       const mockUpdate = vi.spyOn(kanbanService, 'updateTask').mockResolvedValue({
         id: taskId,
         title: 'Task 1',
@@ -367,26 +342,6 @@ describe('Kanban API Routes', () => {
     })
 
     it('PATCH /teams/:teamId/kanban/tasks/:taskId with fromStatus for CAS', async () => {
-      vi.spyOn(kanbanService, 'getTask').mockResolvedValue({
-        id: taskId,
-        title: 'Task 1',
-        isAgentTask: false,
-        status: KanbanTaskStatus.TODO,
-        priority: KanbanTaskPriority.MEDIUM,
-        teamId,
-        creator: { id: 'user-1', name: 'User 1' },
-        dependencies: [],
-        dependents: [],
-        assets: [],
-        comments: [],
-        events: [],
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      })
       const mockUpdate = vi.spyOn(kanbanService, 'updateTask').mockResolvedValue({
         id: taskId,
         title: 'Task 1',
@@ -419,26 +374,6 @@ describe('Kanban API Routes', () => {
     })
 
     it('DELETE /teams/:teamId/kanban/tasks/:taskId', async () => {
-      vi.spyOn(kanbanService, 'getTask').mockResolvedValue({
-        id: taskId,
-        title: 'Task to delete',
-        isAgentTask: false,
-        status: KanbanTaskStatus.READY,
-        priority: KanbanTaskPriority.MEDIUM,
-        teamId,
-        creator: { id: 'user-1', name: 'User 1' },
-        dependencies: [],
-        dependents: [],
-        assets: [],
-        comments: [],
-        events: [],
-        commentCount: 0,
-        dependencyCount: 0,
-        dependentCount: 0,
-        assetCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      })
       const mockDelete = vi.spyOn(kanbanService, 'deleteTask').mockResolvedValue({
         id: taskId,
         title: 'Task to delete',
@@ -484,7 +419,7 @@ describe('Kanban API Routes', () => {
       const json = await res.json()
       expect(json).toHaveLength(1)
       expect(json[0].name).toBe('Video.mp4')
-      expect(mockListTaskAssets).toHaveBeenCalledWith(taskId)
+      expect(mockListTaskAssets).toHaveBeenCalledWith(taskId, 'user-1')
     })
 
     it('POST /teams/:teamId/kanban/tasks/:taskId/assets', async () => {
@@ -749,8 +684,7 @@ describe('Kanban API Routes', () => {
           id: 'e-1',
           taskId,
           actor: { id: 'user-1', name: 'User 1' },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          type: 'CREATED' as any,
+          type: 'CREATED',
           createdAt: new Date().toISOString(),
         },
       ])

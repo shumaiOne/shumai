@@ -73,7 +73,7 @@ describe('MCP server', () => {
     expect((await client.listTools()).tools).toEqual([])
   })
 
-  it('lists every mcp-surface Operation with schemas and annotations', async () => {
+  it('lists the default MCP operations with schemas and annotations', async () => {
     const { tools } = await client.listTools()
 
     expect(tools.map((t) => t.name).sort()).toEqual([

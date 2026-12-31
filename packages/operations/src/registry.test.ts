@@ -15,8 +15,43 @@ describe('operation registry', () => {
     expect(new Set(names).size).toBe(names.length)
   })
 
+  const kanbanNames = [
+    'add_kanban_comment',
+    'create_kanban_goal',
+    'create_kanban_task',
+    'delete_kanban_comment',
+    'delete_kanban_goal',
+    'delete_kanban_task',
+    'get_kanban_goal',
+    'get_kanban_task',
+    'link_kanban_task_assets',
+    'list_asset_kanban_tasks',
+    'list_kanban_comments',
+    'list_kanban_events',
+    'list_kanban_goals',
+    'list_kanban_task_assets',
+    'list_kanban_tasks',
+    'unlink_kanban_task_asset',
+    'update_kanban_goal',
+    'update_kanban_task',
+  ]
+  it('makes every Kanban operation opt-in on agent and MCP while keeping CLI commands', () => {
+    const definitions = operationDefinitions.filter((def) => def.category === 'kanban')
+    expect(definitions.map((def) => def.name).sort()).toEqual(kanbanNames)
+    for (const def of definitions) {
+      expect(def.defaultEnabled).toBe(false)
+      expect(def.surfaces).toEqual(['agent', 'mcp', 'cli'])
+      expect(def.cli?.command[0]).toBe('kanban')
+    }
+  })
+
   it('contains the asset, project, comment, metadata, version, and upload operations', () => {
-    expect(operationDefinitions.map((d) => d.name).sort()).toEqual([
+    expect(
+      operationDefinitions
+        .filter((d) => d.category !== 'kanban')
+        .map((d) => d.name)
+        .sort(),
+    ).toEqual([
       'archive_assets',
       'complete_upload',
       'copy_assets',
@@ -60,22 +95,30 @@ describe('operation registry', () => {
     )
   })
 
-  it('annotates only delete_asset as destructive', () => {
+  it('annotates destructive operations and reads', () => {
     const destructive = operationDefinitions.filter((d) => d.annotations.destructive)
-    expect(destructive.map((d) => d.name)).toEqual(['delete_asset'])
-    const readOnly = operationDefinitions.filter((d) => d.annotations.readOnly)
-    expect(readOnly.map((d) => d.name).sort()).toEqual([
-      'download_asset',
-      'get_asset_render',
-      'get_folder_instructions',
-      'list_assets',
-      'list_comments',
-      'list_metadata_fields',
-      'list_projects',
-      'list_versions',
-      'read_asset',
-      'search_assets',
+    expect(destructive.map((d) => d.name).sort()).toEqual([
+      'delete_asset',
+      'delete_kanban_comment',
+      'delete_kanban_goal',
+      'delete_kanban_task',
     ])
+    const readOnly = operationDefinitions.filter((d) => d.annotations.readOnly)
+    expect(readOnly.map((d) => d.name).sort()).toEqual(
+      [
+        ...kanbanNames.filter((name) => name.startsWith('list_') || name.startsWith('get_')),
+        'download_asset',
+        'get_asset_render',
+        'get_folder_instructions',
+        'list_assets',
+        'list_comments',
+        'list_metadata_fields',
+        'list_projects',
+        'list_versions',
+        'read_asset',
+        'search_assets',
+      ].sort(),
+    )
   })
 
   it('exposes uploads on the agent and MCP only, and complete_upload on MCP only', () => {
@@ -120,7 +163,7 @@ describe('operation registry', () => {
 
   it('keeps legacy CLI invocations mapped', () => {
     const commands = operationDefinitions
-      .filter((d) => d.cli)
+      .filter((d) => d.cli && d.category !== 'kanban')
       .map((d) => [d.name, [...(d.cli?.command ?? []), ...(d.cli?.aliases ?? [])]])
     expect(commands).toEqual([
       ['create_project', ['project', 'create']],

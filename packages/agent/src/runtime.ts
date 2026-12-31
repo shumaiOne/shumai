@@ -467,7 +467,7 @@ export async function createAgentSession(params: CreateAgentSessionParams) {
       if (teamSkills.length > 0) {
         prompt += formatSkillsForPrompt(teamSkills)
       }
-      if (allTools.length < rawTools.length) {
+      if (allTools.length < rawTools.length && Object.values(overrides).includes(false)) {
         prompt +=
           '\n\nSome operations are disabled for this team. If a required tool is unavailable, explain the limitation and stop that action. Never substitute shell commands or guess asset contents.'
       }

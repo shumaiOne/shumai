@@ -42,6 +42,7 @@ export function OperationsSettings({ teamId }: { teamId: string }) {
     ['comment', m.comments()],
     ['metadata', m.operation_metadata()],
     ['version', m.versions()],
+    ['kanban', m.kanban()],
   ])
   const labels = { agent: m.operation_agent(), mcp: m.operation_mcp(), cli: m.operation_cli() }
   const query = search.trim().toLowerCase()
