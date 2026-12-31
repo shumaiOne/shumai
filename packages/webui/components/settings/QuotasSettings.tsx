@@ -5,7 +5,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/
 import { Button } from '@/ui/components/ui/button'
 import { Badge } from '@/ui/components/ui/badge'
 import { Switch } from '@/ui/components/ui/switch'
-import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -103,8 +102,8 @@ export const QuotasSettings: React.FC<QuotasSettingsProps> = ({ teamId }) => {
   const rules: QuotaRuleResponse[] = data?.rules || []
 
   return (
-    <ScrollArea className="h-full">
-      <div className="space-y-6 pr-4 pb-10">
+    <>
+      <div className="space-y-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
             <div className="flex items-center gap-3">
@@ -309,6 +308,6 @@ export const QuotasSettings: React.FC<QuotasSettingsProps> = ({ teamId }) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </ScrollArea>
+    </>
   )
 }

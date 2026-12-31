@@ -10,6 +10,7 @@ import {
   HlsResolutionLadder,
   DEFAULT_HLS_RESOLUTIONS,
 } from '@shumai/dtos'
+import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { Switch } from '@/ui/components/ui/switch'
 import { Checkbox } from '@/ui/components/ui/checkbox'
 import { client } from '@/ui/api/client'
@@ -838,60 +839,53 @@ export function TeamSettingsPage() {
         </div>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-h-0 min-w-0 bg-background/50 md:h-full flex flex-col transition-colors duration-300 overflow-y-hidden">
-          <div
-            className={cn(
-              'flex-1 min-h-0 flex flex-col w-full overflow-hidden',
-              activeTab !== 'operations' && 'max-w-4xl mx-auto p-4 md:p-10',
-            )}
-          >
-            <div
-              className={cn(
-                'flex-none flex items-center justify-between mb-6',
-                activeTab === 'operations' && 'hidden',
-              )}
-            >
-              <div>
-                <h2 className="text-2xl font-bold text-foreground">
-                  {activeTab === 'general' && m.general_settings()}
-                  {activeTab === 'transcode' && m.video_transcoding()}
-                  {activeTab === 'quotas' && m.resource_quotas()}
-                  {activeTab === 'appearance' && m.appearance_settings()}
-                  {activeTab === 'email' && m.email_notifications()}
-                  {activeTab === 'integrations' && m.integrations()}
-                  {activeTab === 'storage' && m.storage_settings()}
-                  {activeTab === 'skills' && m.skills_management()}
-                  {activeTab === 'mcp' && m.mcp_servers()}
-                  {activeTab === 'providers' && m.ai_providers()}
-                  {activeTab === 'image-video' && m.image_video_generation()}
-                  {activeTab === 'agents' && m.ai_agents()}
-                  {activeTab === 'runners' && m.agent_runners_settings()}
-                  {activeTab === 'notifications' && m.notification_settings()}
-                  {activeTab === 'developer' && m.developer_settings()}
-                </h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {activeTab === 'general' && m.general_settings_description()}
-                  {activeTab === 'transcode' && m.video_transcoding_description()}
-                  {activeTab === 'quotas' && m.resource_quotas_description()}
-                  {activeTab === 'appearance' && m.appearance_settings_description()}
-                  {activeTab === 'email' && m.email_notifications_description()}
-                  {activeTab === 'integrations' && m.integrations_settings_description()}
-                  {activeTab === 'storage' && m.storage_settings_description()}
-                  {activeTab === 'skills' && m.skills_description()}
-                  {activeTab === 'mcp' && m.mcp_servers_description()}
-                  {activeTab === 'providers' && m.providers_description()}
-                  {activeTab === 'image-video' && m.media_generation_settings_description()}
-                  {activeTab === 'agents' && m.agents_description()}
-                  {activeTab === 'runners' && m.runners_description()}
-                  {activeTab === 'notifications' && m.notifications_description()}
-                  {activeTab === 'developer' && m.developer_description()}
-                </p>
-              </div>
-            </div>
+        <ScrollArea
+          key={activeTab}
+          className="min-h-0 min-w-0 flex-1 bg-background/50 transition-colors duration-300 [&>div>div]:block!"
+        >
+          <main className="mx-auto w-full max-w-4xl p-4 md:p-10">
+            <header className="mb-6">
+              <h2 className="text-2xl font-bold text-foreground">
+                {activeTab === 'general' && m.general_settings()}
+                {activeTab === 'transcode' && m.video_transcoding()}
+                {activeTab === 'quotas' && m.resource_quotas()}
+                {activeTab === 'appearance' && m.appearance_settings()}
+                {activeTab === 'email' && m.email_notifications()}
+                {activeTab === 'integrations' && m.integrations()}
+                {activeTab === 'storage' && m.storage_settings()}
+                {activeTab === 'skills' && m.skills_management()}
+                {activeTab === 'operations' && me?.role === 'owner' && m.operations()}
+                {activeTab === 'mcp' && m.mcp_servers()}
+                {activeTab === 'providers' && m.ai_providers()}
+                {activeTab === 'image-video' && m.image_video_generation()}
+                {activeTab === 'agents' && m.ai_agents()}
+                {activeTab === 'runners' && m.agent_runners_settings()}
+                {activeTab === 'notifications' && m.notification_settings()}
+                {activeTab === 'developer' && m.developer_settings()}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {activeTab === 'general' && m.general_settings_description()}
+                {activeTab === 'transcode' && m.video_transcoding_description()}
+                {activeTab === 'quotas' && m.resource_quotas_description()}
+                {activeTab === 'appearance' && m.appearance_settings_description()}
+                {activeTab === 'email' && m.email_notifications_description()}
+                {activeTab === 'integrations' && m.integrations_settings_description()}
+                {activeTab === 'storage' && m.storage_settings_description()}
+                {activeTab === 'skills' && m.skills_description()}
+                {activeTab === 'operations' && me?.role === 'owner' && m.operation_scope()}
+                {activeTab === 'mcp' && m.mcp_servers_description()}
+                {activeTab === 'providers' && m.providers_description()}
+                {activeTab === 'image-video' && m.media_generation_settings_description()}
+                {activeTab === 'agents' && m.agents_description()}
+                {activeTab === 'runners' && m.runners_description()}
+                {activeTab === 'notifications' && m.notifications_description()}
+                {activeTab === 'developer' && m.developer_description()}
+              </p>
+            </header>
 
-            <div className="flex-1 overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
               {activeTab === 'general' && (
-                <div className="h-full overflow-y-auto space-y-6 pr-1">
+                <div className="space-y-6">
                   <Card>
                     <CardHeader>
                       <CardTitle>{m.personal_info()}</CardTitle>
@@ -1023,7 +1017,7 @@ export function TeamSettingsPage() {
               )}
 
               {activeTab === 'transcode' && (
-                <div className="h-full overflow-y-auto space-y-6 pr-1 pb-8">
+                <div className="space-y-6">
                   <Card>
                     <CardHeader>
                       <CardTitle role="heading" aria-level={3}>
@@ -1355,44 +1349,30 @@ export function TeamSettingsPage() {
                 </div>
               )}
 
-              {activeTab === 'skills' && (
-                <div className="h-full overflow-y-auto pr-1">
-                  <SkillsConfigCard teamId={teamId} />
-                </div>
-              )}
+              {activeTab === 'skills' && <SkillsConfigCard teamId={teamId} />}
 
               {activeTab === 'operations' && me?.role === 'owner' && (
                 <OperationsSettings teamId={teamId} />
               )}
 
-              {activeTab === 'mcp' && (
-                <div className="h-full overflow-y-auto pr-1">
-                  <McpConfigCard teamId={teamId} />
-                </div>
-              )}
+              {activeTab === 'mcp' && <McpConfigCard teamId={teamId} />}
 
               {activeTab === 'providers' && <ProvidersSettings teamId={teamId} />}
 
               {activeTab === 'image-video' && <ImageVideoGenerationSettings teamId={teamId} />}
 
               {activeTab === 'agents' && (
-                <div className="h-full overflow-y-auto pr-1">
-                  <AgentsSettings
-                    teamId={teamId}
-                    localEmbeddingProviderConfigured={
-                      settings?.localEmbeddingProviderConfigured ?? false
-                    }
-                    transcriptionAgentManagedByEnv={settings?.transcriptionAgentManagedByEnv}
-                    onOpenIntegrations={() => handleTabChange('integrations')}
-                  />
-                </div>
+                <AgentsSettings
+                  teamId={teamId}
+                  localEmbeddingProviderConfigured={
+                    settings?.localEmbeddingProviderConfigured ?? false
+                  }
+                  transcriptionAgentManagedByEnv={settings?.transcriptionAgentManagedByEnv}
+                  onOpenIntegrations={() => handleTabChange('integrations')}
+                />
               )}
 
-              {activeTab === 'runners' && (
-                <div className="h-full overflow-y-auto pr-1">
-                  <RunnerSettings teamId={teamId} />
-                </div>
-              )}
+              {activeTab === 'runners' && <RunnerSettings teamId={teamId} />}
 
               {activeTab === 'notifications' && <NotificationSettings teamId={teamId} />}
 
@@ -1405,7 +1385,7 @@ export function TeamSettingsPage() {
               {activeTab === 'email' && <EmailNotificationSettings teamId={teamId} />}
 
               {activeTab === 'integrations' && (
-                <div className="h-full overflow-y-auto space-y-6 pr-1">
+                <div className="space-y-6">
                   <EmbeddingServerSettingsCard key={teamId} teamId={teamId} />
                   <TurntableSettingsCard teamId={teamId} />
                   <GotenbergSettingsCard teamId={teamId} />
@@ -1414,8 +1394,8 @@ export function TeamSettingsPage() {
 
               {activeTab === 'storage' && <StorageSettings teamId={teamId} />}
             </div>
-          </div>
-        </main>
+          </main>
+        </ScrollArea>
       </div>
     </div>
   )

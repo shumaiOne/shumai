@@ -234,7 +234,7 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
   }
 
   return (
-    <div className="h-full flex flex-col space-y-0">
+    <div className="flex flex-col">
       <div className="flex flex-none flex-wrap items-center gap-3 pb-4">
         <div className="relative min-w-0 flex-[1_1_10rem] px-0.5">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -252,52 +252,50 @@ export function ProvidersSettings({ teamId }: ProvidersSettingsProps) {
         </Button>
       </div>
 
-      <ScrollArea className="flex-1 min-h-0">
-        <div className="pr-4 py-2 grid grid-cols-1 gap-4">
-          {filteredProviders.map((provider) => (
-            <ProviderCard
-              key={provider.id}
-              provider={provider}
-              isRefreshing={
-                refreshMutation.isPending && refreshMutation.variables?.provider.id === provider.id
-              }
-              refreshInProgress={refreshMutation.isPending}
-              onEdit={(trigger) => setEditing({ providerId: provider.id, trigger })}
-              onRefresh={(trigger) => refreshMutation.mutate({ provider, trigger })}
-              onDelete={() => {
-                setProviderToDelete(provider)
-                setIsDeleteDialogOpen(true)
-              }}
-            />
-          ))}
+      <div className="py-2 grid grid-cols-1 gap-4">
+        {filteredProviders.map((provider) => (
+          <ProviderCard
+            key={provider.id}
+            provider={provider}
+            isRefreshing={
+              refreshMutation.isPending && refreshMutation.variables?.provider.id === provider.id
+            }
+            refreshInProgress={refreshMutation.isPending}
+            onEdit={(trigger) => setEditing({ providerId: provider.id, trigger })}
+            onRefresh={(trigger) => refreshMutation.mutate({ provider, trigger })}
+            onDelete={() => {
+              setProviderToDelete(provider)
+              setIsDeleteDialogOpen(true)
+            }}
+          />
+        ))}
 
-          {providers?.length === 0 && (
-            <div className="text-center py-12 bg-muted/30 rounded-2xl border-2 border-dashed border-border">
-              <Cpu className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
-              <h4 className="text-foreground font-medium">{m.no_providers_configured()}</h4>
-              <p className="text-sm text-muted-foreground mt-1">{m.add_first_provider()}</p>
-            </div>
-          )}
+        {providers?.length === 0 && (
+          <div className="text-center py-12 bg-muted/30 rounded-2xl border-2 border-dashed border-border">
+            <Cpu className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+            <h4 className="text-foreground font-medium">{m.no_providers_configured()}</h4>
+            <p className="text-sm text-muted-foreground mt-1">{m.add_first_provider()}</p>
+          </div>
+        )}
 
-          {providers && providers.length > 0 && filteredProviders.length === 0 && (
-            <div className="text-center py-12">
-              <Search className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
-              <h4 className="text-foreground font-medium">{m.no_matches_found()}</h4>
-              <p className="text-sm text-muted-foreground mt-1">
-                {m.try_adjusting_search({ query: searchQuery })}
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSearchQuery('')}
-                className="mt-4 text-primary hover:text-primary/90 hover:bg-primary/10"
-              >
-                {m.clear_search()}
-              </Button>
-            </div>
-          )}
-        </div>
-      </ScrollArea>
+        {providers && providers.length > 0 && filteredProviders.length === 0 && (
+          <div className="text-center py-12">
+            <Search className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+            <h4 className="text-foreground font-medium">{m.no_matches_found()}</h4>
+            <p className="text-sm text-muted-foreground mt-1">
+              {m.try_adjusting_search({ query: searchQuery })}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchQuery('')}
+              className="mt-4 text-primary hover:text-primary/90 hover:bg-primary/10"
+            >
+              {m.clear_search()}
+            </Button>
+          </div>
+        )}
+      </div>
 
       <CreateProviderDialog
         isOpen={isCreateDialogOpen}

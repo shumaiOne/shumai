@@ -100,115 +100,113 @@ export function ImageVideoGenerationSettings({ teamId }: { teamId: string }) {
   }
 
   return (
-    <div className="flex flex-col h-full min-w-0 w-full">
-      <ScrollArea className="h-full pr-1 [&>div>div]:block!">
-        <div className="pb-12 min-w-0 w-full">
-          <Card className="border-border min-w-0 w-full">
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">{m.media_providers()}</CardTitle>
-              <CardDescription>{m.media_providers_description()}</CardDescription>
-            </CardHeader>
-            <CardContent className="min-w-0">
-              <div className="space-y-2.5 min-w-0">
-                {providers.map((provider) => {
-                  const displayName = PROVIDER_NAMES[provider.provider] || provider.provider
-                  const isCustom = provider.status === 'configured_custom'
-                  const isEnv = provider.status === 'configured_env'
+    <div className="flex min-w-0 flex-col">
+      <div className="min-w-0 w-full">
+        <Card className="border-border min-w-0 w-full">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">{m.media_providers()}</CardTitle>
+            <CardDescription>{m.media_providers_description()}</CardDescription>
+          </CardHeader>
+          <CardContent className="min-w-0">
+            <div className="space-y-2.5 min-w-0">
+              {providers.map((provider) => {
+                const displayName = PROVIDER_NAMES[provider.provider] || provider.provider
+                const isCustom = provider.status === 'configured_custom'
+                const isEnv = provider.status === 'configured_env'
 
-                  const imageCount = enabledModels.filter(
-                    (m) => m.provider === provider.provider && m.type === 'image',
-                  ).length
-                  const videoCount = enabledModels.filter(
-                    (m) => m.provider === provider.provider && m.type === 'video',
-                  ).length
+                const imageCount = enabledModels.filter(
+                  (m) => m.provider === provider.provider && m.type === 'image',
+                ).length
+                const videoCount = enabledModels.filter(
+                  (m) => m.provider === provider.provider && m.type === 'video',
+                ).length
 
-                  return (
-                    <div
-                      key={provider.provider}
-                      onClick={() => setSelectedProvider(provider)}
-                      className="group cursor-pointer flex items-center justify-between gap-4 p-3.5 rounded-xl border border-border bg-card/50 hover:bg-card/80 hover:border-primary/50 transition-all shadow-none hover:shadow-xs min-w-0"
-                    >
-                      <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-                        {/* Row 1: Provider Name + Env / Custom Key */}
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-semibold text-sm text-foreground truncate">
-                            {displayName}
-                          </span>
-                          <span
-                            className="text-xs text-muted-foreground font-mono opacity-60 truncate"
-                            title={provider.customApiKeyOrEnv || provider.defaultEnvKey}
-                          >
-                            {provider.customApiKeyOrEnv || provider.defaultEnvKey}
-                          </span>
-                        </div>
-
-                        {/* Row 2: All labels (configured status, n image enabled, n video enabled) */}
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          {isCustom && (
-                            <Badge
-                              variant="outline"
-                              className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] shrink-0 font-normal gap-1"
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                              {m.provider_status_configured_custom()}
-                            </Badge>
-                          )}
-                          {isEnv && (
-                            <Badge
-                              variant="outline"
-                              className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 text-[10px] shrink-0 font-normal gap-1"
-                            >
-                              <CheckCircle2 className="w-3 h-3" />
-                              {m.provider_status_configured_env()}
-                            </Badge>
-                          )}
-                          {!isCustom && !isEnv && (
-                            <Badge
-                              variant="outline"
-                              className="bg-muted text-muted-foreground border-border text-[10px] shrink-0 font-normal"
-                            >
-                              {m.provider_status_not_configured()}
-                            </Badge>
-                          )}
-
-                          {provider.supportedTypes.includes('image') && (
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border shrink-0 font-normal transition-colors',
-                                imageCount > 0
-                                  ? 'bg-primary/10 text-primary border-primary/20'
-                                  : 'bg-muted/50 text-muted-foreground border-border/60',
-                              )}
-                            >
-                              <ImageIcon className="w-3 h-3" />
-                              {m.image_models_count({ count: imageCount })}
-                            </span>
-                          )}
-                          {provider.supportedTypes.includes('video') && (
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border shrink-0 font-normal transition-colors',
-                                videoCount > 0
-                                  ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
-                                  : 'bg-muted/50 text-muted-foreground border-border/60',
-                              )}
-                            >
-                              <VideoIcon className="w-3 h-3" />
-                              {m.video_models_count({ count: videoCount })}
-                            </span>
-                          )}
-                        </div>
+                return (
+                  <div
+                    key={provider.provider}
+                    onClick={() => setSelectedProvider(provider)}
+                    className="group cursor-pointer flex items-center justify-between gap-4 p-3.5 rounded-xl border border-border bg-card/50 hover:bg-card/80 hover:border-primary/50 transition-all shadow-none hover:shadow-xs min-w-0"
+                  >
+                    <div className="flex flex-col gap-1.5 min-w-0 flex-1">
+                      {/* Row 1: Provider Name + Env / Custom Key */}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-semibold text-sm text-foreground truncate">
+                          {displayName}
+                        </span>
+                        <span
+                          className="text-xs text-muted-foreground font-mono opacity-60 truncate"
+                          title={provider.customApiKeyOrEnv || provider.defaultEnvKey}
+                        >
+                          {provider.customApiKeyOrEnv || provider.defaultEnvKey}
+                        </span>
                       </div>
 
-                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+                      {/* Row 2: All labels (configured status, n image enabled, n video enabled) */}
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        {isCustom && (
+                          <Badge
+                            variant="outline"
+                            className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] shrink-0 font-normal gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            {m.provider_status_configured_custom()}
+                          </Badge>
+                        )}
+                        {isEnv && (
+                          <Badge
+                            variant="outline"
+                            className="bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 text-[10px] shrink-0 font-normal gap-1"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            {m.provider_status_configured_env()}
+                          </Badge>
+                        )}
+                        {!isCustom && !isEnv && (
+                          <Badge
+                            variant="outline"
+                            className="bg-muted text-muted-foreground border-border text-[10px] shrink-0 font-normal"
+                          >
+                            {m.provider_status_not_configured()}
+                          </Badge>
+                        )}
+
+                        {provider.supportedTypes.includes('image') && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border shrink-0 font-normal transition-colors',
+                              imageCount > 0
+                                ? 'bg-primary/10 text-primary border-primary/20'
+                                : 'bg-muted/50 text-muted-foreground border-border/60',
+                            )}
+                          >
+                            <ImageIcon className="w-3 h-3" />
+                            {m.image_models_count({ count: imageCount })}
+                          </span>
+                        )}
+                        {provider.supportedTypes.includes('video') && (
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border shrink-0 font-normal transition-colors',
+                              videoCount > 0
+                                ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20'
+                                : 'bg-muted/50 text-muted-foreground border-border/60',
+                            )}
+                          >
+                            <VideoIcon className="w-3 h-3" />
+                            {m.video_models_count({ count: videoCount })}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  )
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </ScrollArea>
+
+                    <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Provider Details Dialog */}
       {currentSelectedProvider && (

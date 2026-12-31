@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/ui/api/client'
-import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { Card, CardContent, CardFooter } from '@/ui/components/ui/card'
 import { Switch } from '@/ui/components/ui/switch'
 import { Input } from '@/ui/components/ui/input'
@@ -134,208 +133,195 @@ export function EmailNotificationSettings({ teamId }: EmailNotificationSettingsP
 
   return (
     <>
-      <ScrollArea className="h-full">
-        <div className="space-y-6 pr-4 pb-8">
-          <Card>
-            <CardContent className="space-y-6 pt-6">
-              {/* Enable Switch */}
-              <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="enable-email-switch"
-                    className="text-sm font-medium leading-none cursor-pointer"
-                  >
-                    {m.enable_email_notifications()}
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="space-y-6 pt-6">
+            {/* Enable Switch */}
+            <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
+              <div className="space-y-1">
+                <label
+                  htmlFor="enable-email-switch"
+                  className="text-sm font-medium leading-none cursor-pointer"
+                >
+                  {m.enable_email_notifications()}
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {m.enable_email_notifications_description()}
+                </p>
+              </div>
+              <Switch
+                id="enable-email-switch"
+                checked={formData.enabled}
+                onCheckedChange={(checked) => setFormData({ ...formData, enabled: checked })}
+              />
+            </div>
+
+            {/* SMTP Server Settings */}
+            <div className="space-y-4 pt-2">
+              <h4 className="text-sm font-semibold text-foreground">{m.smtp_settings()}</h4>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2 md:col-span-2">
+                  <label htmlFor="smtp-host-input" className="text-sm font-medium text-foreground">
+                    {m.smtp_host()}
                   </label>
-                  <p className="text-xs text-muted-foreground">
-                    {m.enable_email_notifications_description()}
-                  </p>
+                  <Input
+                    id="smtp-host-input"
+                    value={formData.host}
+                    onChange={(e) => setFormData({ ...formData, host: e.target.value })}
+                    placeholder={m.smtp_host_placeholder()}
+                    disabled={!formData.enabled}
+                  />
                 </div>
-                <Switch
-                  id="enable-email-switch"
-                  checked={formData.enabled}
-                  onCheckedChange={(checked) => setFormData({ ...formData, enabled: checked })}
+                <div className="space-y-2">
+                  <label htmlFor="smtp-port-input" className="text-sm font-medium text-foreground">
+                    {m.smtp_port()}
+                  </label>
+                  <Input
+                    id="smtp-port-input"
+                    type="number"
+                    value={formData.port}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        port: parseInt(e.target.value, 10) || 587,
+                      })
+                    }
+                    disabled={!formData.enabled}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label
+                    htmlFor="smtp-username-input"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    {m.smtp_username()}
+                  </label>
+                  <Input
+                    id="smtp-username-input"
+                    value={formData.username || ''}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    placeholder={m.smtp_username_placeholder()}
+                    disabled={!formData.enabled}
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label
+                    htmlFor="smtp-password-input"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    {m.smtp_password()}
+                  </label>
+                  <Input
+                    id="smtp-password-input"
+                    type="password"
+                    value={formData.password || ''}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder={
+                      settings?.password
+                        ? m.smtp_password_keep_placeholder()
+                        : m.smtp_password_placeholder()
+                    }
+                    disabled={!formData.enabled}
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="smtps-switch"
+                      className="text-sm font-medium leading-none cursor-pointer"
+                    >
+                      {m.smtp_secure()}
+                    </label>
+                    <p className="text-xs text-muted-foreground">{m.smtp_secure_description()}</p>
+                  </div>
+                  <Switch
+                    id="smtps-switch"
+                    checked={formData.smtps}
+                    onCheckedChange={(checked) => setFormData({ ...formData, smtps: checked })}
+                    disabled={!formData.enabled}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="ignore-cert-switch"
+                      className="text-sm font-medium leading-none cursor-pointer"
+                    >
+                      {m.smtp_ignore_cert()}
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {m.smtp_ignore_cert_description()}
+                    </p>
+                  </div>
+                  <Switch
+                    id="ignore-cert-switch"
+                    checked={formData.ignoreCert}
+                    onCheckedChange={(checked) => setFormData({ ...formData, ignoreCert: checked })}
+                    disabled={!formData.enabled}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Sender Information */}
+            <div className="space-y-4 pt-4 border-t border-border">
+              <h4 className="text-sm font-semibold text-foreground">{m.sender_settings()}</h4>
+
+              <div className="space-y-2">
+                <label htmlFor="sender-from-input" className="text-sm font-medium text-foreground">
+                  {m.sender_from()}
+                </label>
+                <Input
+                  id="sender-from-input"
+                  value={formData.from}
+                  onChange={(e) => setFormData({ ...formData, from: e.target.value })}
+                  placeholder="Shumai <noreply@example.com>"
+                  disabled={!formData.enabled}
                 />
+                <p className="text-xs text-muted-foreground">{m.sender_from_description()}</p>
               </div>
 
-              {/* SMTP Server Settings */}
-              <div className="space-y-4 pt-2">
-                <h4 className="text-sm font-semibold text-foreground">{m.smtp_settings()}</h4>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2 md:col-span-2">
-                    <label
-                      htmlFor="smtp-host-input"
-                      className="text-sm font-medium text-foreground"
-                    >
-                      {m.smtp_host()}
-                    </label>
-                    <Input
-                      id="smtp-host-input"
-                      value={formData.host}
-                      onChange={(e) => setFormData({ ...formData, host: e.target.value })}
-                      placeholder={m.smtp_host_placeholder()}
-                      disabled={!formData.enabled}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="smtp-port-input"
-                      className="text-sm font-medium text-foreground"
-                    >
-                      {m.smtp_port()}
-                    </label>
-                    <Input
-                      id="smtp-port-input"
-                      type="number"
-                      value={formData.port}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          port: parseInt(e.target.value, 10) || 587,
-                        })
-                      }
-                      disabled={!formData.enabled}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="smtp-username-input"
-                      className="text-sm font-medium text-foreground"
-                    >
-                      {m.smtp_username()}
-                    </label>
-                    <Input
-                      id="smtp-username-input"
-                      value={formData.username || ''}
-                      onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                      placeholder={m.smtp_username_placeholder()}
-                      disabled={!formData.enabled}
-                      autoComplete="off"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="smtp-password-input"
-                      className="text-sm font-medium text-foreground"
-                    >
-                      {m.smtp_password()}
-                    </label>
-                    <Input
-                      id="smtp-password-input"
-                      type="password"
-                      value={formData.password || ''}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      placeholder={
-                        settings?.password
-                          ? m.smtp_password_keep_placeholder()
-                          : m.smtp_password_placeholder()
-                      }
-                      disabled={!formData.enabled}
-                      autoComplete="new-password"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="smtps-switch"
-                        className="text-sm font-medium leading-none cursor-pointer"
-                      >
-                        {m.smtp_secure()}
-                      </label>
-                      <p className="text-xs text-muted-foreground">{m.smtp_secure_description()}</p>
-                    </div>
-                    <Switch
-                      id="smtps-switch"
-                      checked={formData.smtps}
-                      onCheckedChange={(checked) => setFormData({ ...formData, smtps: checked })}
-                      disabled={!formData.enabled}
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between space-x-4 rounded-lg border border-border p-4">
-                    <div className="space-y-1">
-                      <label
-                        htmlFor="ignore-cert-switch"
-                        className="text-sm font-medium leading-none cursor-pointer"
-                      >
-                        {m.smtp_ignore_cert()}
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        {m.smtp_ignore_cert_description()}
-                      </p>
-                    </div>
-                    <Switch
-                      id="ignore-cert-switch"
-                      checked={formData.ignoreCert}
-                      onCheckedChange={(checked) =>
-                        setFormData({ ...formData, ignoreCert: checked })
-                      }
-                      disabled={!formData.enabled}
-                    />
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <label
+                  htmlFor="sender-reply-to-input"
+                  className="text-sm font-medium text-foreground"
+                >
+                  {m.sender_reply_to()}
+                </label>
+                <Input
+                  id="sender-reply-to-input"
+                  value={formData.replyTo || ''}
+                  onChange={(e) => setFormData({ ...formData, replyTo: e.target.value })}
+                  placeholder="noreply@example.com"
+                  disabled={!formData.enabled}
+                />
+                <p className="text-xs text-muted-foreground">{m.sender_reply_to_description()}</p>
               </div>
+            </div>
+          </CardContent>
 
-              {/* Sender Information */}
-              <div className="space-y-4 pt-4 border-t border-border">
-                <h4 className="text-sm font-semibold text-foreground">{m.sender_settings()}</h4>
-
-                <div className="space-y-2">
-                  <label
-                    htmlFor="sender-from-input"
-                    className="text-sm font-medium text-foreground"
-                  >
-                    {m.sender_from()}
-                  </label>
-                  <Input
-                    id="sender-from-input"
-                    value={formData.from}
-                    onChange={(e) => setFormData({ ...formData, from: e.target.value })}
-                    placeholder="Shumai <noreply@example.com>"
-                    disabled={!formData.enabled}
-                  />
-                  <p className="text-xs text-muted-foreground">{m.sender_from_description()}</p>
-                </div>
-
-                <div className="space-y-2">
-                  <label
-                    htmlFor="sender-reply-to-input"
-                    className="text-sm font-medium text-foreground"
-                  >
-                    {m.sender_reply_to()}
-                  </label>
-                  <Input
-                    id="sender-reply-to-input"
-                    value={formData.replyTo || ''}
-                    onChange={(e) => setFormData({ ...formData, replyTo: e.target.value })}
-                    placeholder="noreply@example.com"
-                    disabled={!formData.enabled}
-                  />
-                  <p className="text-xs text-muted-foreground">{m.sender_reply_to_description()}</p>
-                </div>
-              </div>
-            </CardContent>
-
-            <CardFooter className="flex flex-col sm:flex-row items-center justify-end gap-3 border-t border-border p-6 bg-muted/20">
-              <Button variant="outline" onClick={handleSave} disabled={isSaving}>
-                {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                {m.save()}
-              </Button>
-              <Button onClick={handleSaveAndTest} disabled={isSaving || !formData.enabled}>
-                {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                {m.save_and_send_test_email()}
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      </ScrollArea>
+          <CardFooter className="flex flex-col sm:flex-row items-center justify-end gap-3 border-t border-border p-6 bg-muted/20">
+            <Button variant="outline" onClick={handleSave} disabled={isSaving}>
+              {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {m.save()}
+            </Button>
+            <Button onClick={handleSaveAndTest} disabled={isSaving || !formData.enabled}>
+              {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {m.save_and_send_test_email()}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
 
       <TestEmailDialog
         isOpen={isTestDialogOpen}
