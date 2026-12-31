@@ -1,5 +1,6 @@
 import { setupTestDbHooks } from '@shumai/db/test'
-import { assert, describe, expect, it } from 'vitest'
+import assert from 'node:assert/strict'
+import { describe, expect, it } from 'vitest'
 
 import { prisma } from '@shumai/db'
 import { authzService, Permission, ResourceType } from '@shumai/core/src/authz/authz'
@@ -227,7 +228,7 @@ describe('AuthzService', () => {
         }
         assert(err instanceof Error, tt.name)
         if (tt.errMessage) {
-          expect(err.message).include(tt.errMessage)
+          expect(err.message).toContain(tt.errMessage)
         }
       } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

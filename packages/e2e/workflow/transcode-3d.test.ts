@@ -1,4 +1,4 @@
-import { assert } from 'vitest'
+import assert from 'node:assert/strict'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { prisma, AssetStatus } from '@shumai/db'
 import { setupTestDbHooks } from '@shumai/db/test'
@@ -170,8 +170,7 @@ describe('Workflow E2E - 3D Asset Transcode', () => {
     expect(updatedAsset?.status).toBe(AssetStatus.processed)
 
     const mediaInfo = updatedAsset?.media
-    assert.isDefined(mediaInfo)
-    assert.isNotNull(mediaInfo)
+    assert(mediaInfo != null)
     expect(mediaInfo).toBeDefined()
     expect(mediaInfo.proxyType).toBe('3d')
     expect(mediaInfo.videoPreview?.key).toBe('projects/e2e/turntable.mp4')

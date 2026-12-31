@@ -1,4 +1,5 @@
-import { assert, describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
+import assert from 'node:assert/strict'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { getPrismaTestingHelper, prisma } from '@shumai/db'
 import { mediaFixture, setupTestDbHooks } from '@shumai/db/test'
 import { HTTPException } from 'hono/http-exception'

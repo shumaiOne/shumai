@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://github.com/s
 | Linux | ARM64, x64 | glibc 2.17 or later; kernel 5.6+ recommended |
 | Windows | ARM64, x64 | Windows 10 version 1809 or later |
 
-Native builds use Bun 1.4.4's runtime; x64 CPUs need SSE4.2. See [Bun's system requirements](https://bun.com/docs/installation). Alpine/musl is not included in these native downloads. Native downloads are available for releases containing the installer assets; use npm for earlier releases.
+Native builds use Bun 1.5.0's runtime; x64 CPUs need SSE4.2. See [Bun's system requirements](https://bun.com/docs/installation). Alpine/musl is not included in these native downloads. Native downloads are available for releases containing the installer assets; use npm for earlier releases.
 
 On macOS/Linux the default directory is `~/.local/bin`. If it is missing from your current PATH, the installer prints a command to run in your current Bash/Zsh terminal:
 

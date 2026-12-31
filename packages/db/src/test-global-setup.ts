@@ -34,10 +34,6 @@ export async function globalTestSetup() {
   console.log('DBOS Migrations completed.')
 }
 
-export async function setup() {
-  await globalTestSetup()
-}
-
 export async function teardown() {
   await dbContainer?.stop()
 }

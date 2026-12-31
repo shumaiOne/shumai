@@ -61,7 +61,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -83,6 +83,9 @@ jobs:
 
       - name: Compile i18n
         run: bun run i18n:compile
+
+      - name: Check formatting
+        run: bun fmt --check
 
       - name: Lint
         run: bun run lint
