@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+### Fixed
+
+### Changed
+
+## [0.7.8] - 2026-12-31
+
+### Added
+
 - **kanban**: Manage tasks, goals, comments and linked assets from the CLI. Team owners can enable individual Kanban tools for built-in agents and MCP in Settings → Operations. All Kanban tools are off by default for agents and MCP.
 
 - **settings**: Team owners can choose which operations Shumai’s built-in agents and MCP server offer to everyone on the team. The CLI and web interface are unaffected.
