@@ -29,7 +29,7 @@ import { createProgram } from './program'
 import { version } from '../package.json'
 
 /** Runs the CLI with mocked Operation calls and captures stdout/stderr. */
-function setup() {
+function setup(columns = 120) {
   let stdout = ''
   let stderr = ''
   const callOperation = vi.fn<CallOperation>()
@@ -37,7 +37,7 @@ function setup() {
   const program = createProgram({
     callOperation,
     startRunner,
-    output: { out: { write: (s) => void (stdout += s) }, isTty: true, columns: 120 },
+    output: { out: { write: (s) => void (stdout += s) }, isTty: true, columns },
   })
   const configure = (cmd: Command) => {
     cmd.exitOverride().configureOutput({
@@ -80,6 +80,78 @@ const pendingRead = {
 }
 
 describe('shumai-cli', () => {
+  it.each([
+    {
+      args: ['task', 'ls', '--project-id', 'p', '--first', '5'],
+      name: 'list_kanban_tasks',
+      input: { projectId: 'p', first: 5 },
+    },
+    {
+      args: [
+        'task',
+        'update',
+        't',
+        '--status',
+        'BLOCKED',
+        '--clear-fields',
+        'assigneeId',
+        'dueDate',
+        'parentIds',
+      ],
+      name: 'update_kanban_task',
+      input: {
+        taskId: 't',
+        status: 'BLOCKED',
+        clearFields: ['assigneeId', 'dueDate', 'parentIds'],
+      },
+    },
+    { args: ['goal', 'create', 'Launch'], name: 'create_kanban_goal', input: { title: 'Launch' } },
+    {
+      args: ['comment', 'add', 't', 'Ready'],
+      name: 'add_kanban_comment',
+      input: { taskId: 't', body: 'Ready' },
+    },
+    {
+      args: ['asset', 'link', 't', 'a', 'b'],
+      name: 'link_kanban_task_assets',
+      input: { taskId: 't', assetIds: ['a', 'b'] },
+    },
+  ])('runs Kanban command $name', async ({ args, name, input }) => {
+    const cli = setup()
+    cli.callOperation.mockResolvedValue({ success: true })
+    await cli.run('--json', 'kanban', ...args)
+    expect(cli.callOperation).toHaveBeenCalledWith(expect.objectContaining({ name }), input)
+  })
+
+  it('shows usable task IDs, status and pagination in a narrow terminal', async () => {
+    const cli = setup(80)
+    const id = '01MB52BEQ0YR0XPZRAK7ANSQBM'
+    cli.callOperation.mockResolvedValue({
+      data: [
+        {
+          id,
+          title: 'Review the cut',
+          status: 'IN_PROGRESS',
+          description: 'Long details'.repeat(50),
+        },
+      ],
+      pageInfo: { hasNextPage: true, endCursor: 'next-page' },
+    })
+    await cli.run('kanban', 'task', 'ls')
+    for (const text of [id, 'Review the cut', 'IN_PROGRESS', '--after next-page'])
+      expect(cli.stdout()).toContain(text)
+    expect(cli.stdout()).not.toContain('Long details')
+  })
+
+  it('requires destructive command opt-in for Kanban deletions', async () => {
+    delete process.env.SHUMAI_ALLOW_DELETE
+    const cli = setup()
+    await expect(cli.run('kanban', 'task', 'delete', 'task-1')).rejects.toThrow(
+      'SHUMAI_ALLOW_DELETE',
+    )
+    expect(cli.callOperation).not.toHaveBeenCalled()
+  })
+
   it('reports its package version without calling the server', async () => {
     const cli = setup()
     await expect(cli.run('--version')).rejects.toMatchObject({ code: 'commander.version' })

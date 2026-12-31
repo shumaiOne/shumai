@@ -1,3 +1,4 @@
+import * as kanban from './kanban'
 import type { OperationName, Surface } from '@shumai/operations'
 import { archiveAssetsOp } from './asset/archive-assets'
 import { copyAssetsOp } from './asset/copy-assets'
@@ -44,6 +45,25 @@ function defineRegistry<const TOps extends readonly Operation[]>(
 
 /** Every implemented Operation. Each definition in `@shumai/operations` must appear exactly once. */
 export const operations = defineRegistry([
+  kanban.listKanbanTasksOp,
+  kanban.getKanbanTaskOp,
+  kanban.createKanbanTaskOp,
+  kanban.updateKanbanTaskOp,
+  kanban.deleteKanbanTaskOp,
+  kanban.listKanbanGoalsOp,
+  kanban.getKanbanGoalOp,
+  kanban.createKanbanGoalOp,
+  kanban.updateKanbanGoalOp,
+  kanban.deleteKanbanGoalOp,
+  kanban.listKanbanCommentsOp,
+  kanban.addKanbanCommentOp,
+  kanban.deleteKanbanCommentOp,
+  kanban.listKanbanEventsOp,
+  kanban.listKanbanTaskAssetsOp,
+  kanban.linkKanbanTaskAssetsOp,
+  kanban.unlinkKanbanTaskAssetOp,
+  kanban.listAssetKanbanTasksOp,
+
   createProjectOp,
   listProjectsOp,
   listAssetsOp,

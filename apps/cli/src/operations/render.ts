@@ -46,6 +46,28 @@ function renderAssets(output: { data: AssetSummary[]; pageInfo: PageInfo }, o: O
   }
 }
 
+function renderKanbanTasks(
+  output: { data: { id: string; title: string; status: string }[]; pageInfo?: PageInfo },
+  o: Output,
+): void {
+  if (!output.data.length) {
+    o.out.write('No tasks found.\n')
+    return
+  }
+  const tp = newTablePrinter(o.out, o.isTty, o.columns)
+  tp.addHeader(['ID', 'Title', 'Status'])
+  for (const task of output.data) {
+    tp.addField(task.id, withTruncate(null))
+    tp.addField(task.title)
+    tp.addField(task.status, withTruncate(null))
+    tp.endRow()
+  }
+  tp.render()
+  if (o.isTty && output.pageInfo?.hasNextPage && output.pageInfo.endCursor) {
+    o.out.write(`\nMore tasks available. Next page: --after ${output.pageInfo.endCursor}\n`)
+  }
+}
+
 function renderProjects(output: { data: ProjectSummary[] }, o: Output): void {
   if (output.data.length === 0) {
     o.out.write('No projects found.\n')
@@ -66,6 +88,8 @@ function renderProjects(output: { data: ProjectSummary[] }, o: Output): void {
 const tableRenderers = new Map<string, (output: never, o: Output) => void>([
   ['list_assets', renderAssets],
   ['list_projects', renderProjects],
+  ['list_kanban_tasks', renderKanbanTasks],
+  ['list_asset_kanban_tasks', renderKanbanTasks],
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {

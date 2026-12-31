@@ -1,3 +1,4 @@
+import { teamService } from '@shumai/core/src/team/team'
 import { mediaFixture } from '@shumai/db/test'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'fs'
@@ -59,6 +60,49 @@ describe('MCP server and /api/ops (integration)', () => {
     clients.push(client)
     return client
   }
+
+  it('keeps Kanban off for MCP until enabled, while CLI access remains available', async () => {
+    await prisma.team.update({ where: { id: teamId }, data: { name: 'Default Team' } })
+    const client = await connect(ownerToken)
+    const tools = async () =>
+      (await client.listTools()).tools.map((t) => t.name).filter((name) => name.includes('kanban'))
+    expect(await tools()).toEqual([])
+    const cli = await app.request('/api/ops/create_kanban_task', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${ownerToken}`,
+        'x-shumai-client': 'cli',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ title: 'From CLI', projectId }),
+    })
+    expect(cli.status).toBe(200)
+    const task = await prisma.kanbanTask.findFirstOrThrow({ where: { teamId, title: 'From CLI' } })
+    expect(await prisma.auditLog.findFirstOrThrow({ where: { itemId: task.id } })).toMatchObject({
+      via: 'cli',
+      action: 'kanban_task_create',
+    })
+    await teamService.updateSettings(teamId, 'operationOverrides', { ['list_kanban_tasks']: true })
+    expect(await tools()).toEqual(['list_kanban_tasks'])
+    const listed = await client.callTool({ name: 'list_kanban_tasks', arguments: { projectId } })
+    expect(listed.structuredContent).toMatchObject({ data: [{ id: task.id, status: 'TODO' }] })
+    await teamService.updateSettings(teamId, 'operationOverrides', { ['update_kanban_task']: true })
+    const updated = await client.callTool({
+      name: 'update_kanban_task',
+      arguments: { taskId: task.id, status: 'IN_PROGRESS', fromStatus: 'TODO', assigneeId: null },
+    })
+    expect(updated.structuredContent).toMatchObject({ id: task.id, status: 'IN_PROGRESS' })
+    expect(
+      await prisma.auditLog.findFirstOrThrow({
+        where: { itemId: task.id, action: 'kanban_task_update' },
+      }),
+    ).toMatchObject({ via: 'mcp', teamId, projectId })
+    await teamService.updateSettings(teamId, 'operationOverrides', null)
+    expect(await tools()).toEqual([])
+    await expect(client.callTool({ name: 'list_kanban_tasks', arguments: {} })).rejects.toThrow(
+      'disabled',
+    )
+  })
 
   it('lets an MCP client find a project and create a folder in it', async () => {
     const client = await connect(ownerToken)

@@ -244,6 +244,21 @@ describe('createAgentSession runner bash policy', () => {
     return { team, userId, harness }
   }
 
+  it('keeps Kanban tools off by default even without per-agent restrictions', async () => {
+    const { harness } = await setupSession({ role: 'owner', deniedTools: [] })
+    expect((await getAgentTools(harness)).some((t) => t.name.includes('kanban'))).toBe(false)
+  })
+  it('enables only the selected Kanban tools and respects agent denials', async () => {
+    const { harness } = await setupSession({
+      role: 'owner',
+      deniedTools: ['create_kanban_task'],
+      operationOverrides: { ['list_kanban_tasks']: true, ['create_kanban_task']: true },
+    })
+    expect(
+      (await getAgentTools(harness)).map((t) => t.name).filter((name) => name.includes('kanban')),
+    ).toEqual(['list_kanban_tasks'])
+  })
+
   it('combines team and agent restrictions and blocks stale operations', async () => {
     const { team, harness } = await setupSession({
       role: 'owner',

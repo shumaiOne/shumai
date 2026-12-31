@@ -48,12 +48,27 @@ function dependencyEventParentId(event: TaskEventWithActor): string | undefined 
   }
 }
 
+// A participant may see a team task without access to every linked project.
+function readableAssetLinks(viewerId?: string): Prisma.KanbanTaskAssetWhereInput {
+  if (!viewerId) return {}
+  return {
+    asset: {
+      OR: [
+        { projectId: null },
+        { project: { team: { members: { some: { userId: viewerId, scope: 'team' } } } } },
+        { project: { members: { some: { teamMember: { userId: viewerId } } } } },
+      ],
+    },
+  }
+}
+
 function taskRelationCountSelect(
   taskFilter: Prisma.KanbanTaskWhereInput | undefined,
+  viewerId?: string,
 ): Prisma.KanbanTaskCountOutputTypeSelect {
   return {
     comments: true,
-    assets: true,
+    assets: { where: readableAssetLinks(viewerId) },
     dependencies: taskFilter ? { where: { parent: taskFilter } } : true,
     dependents: taskFilter ? { where: { child: taskFilter } } : true,
   }
@@ -425,6 +440,24 @@ export class KanbanService {
     })
   }
 
+  /** Authorization, audit and notification context without loading the entire discussion. */
+  async getTaskContext(taskId: string) {
+    const task = await prisma.kanbanTask.findUnique({
+      where: { id: taskId },
+      select: {
+        id: true,
+        teamId: true,
+        projectId: true,
+        status: true,
+        creatorId: true,
+        assigneeId: true,
+        reporterId: true,
+      },
+    })
+    if (!task) throw new HTTPException(404, { message: 'Task not found' })
+    return task
+  }
+
   async getTask(taskId: string, viewerId?: string): Promise<KanbanTaskDetail> {
     const task = await prisma.kanbanTask.findUnique({
       where: { id: taskId },
@@ -441,6 +474,7 @@ export class KanbanService {
           include: { child: true },
         },
         assets: {
+          where: readableAssetLinks(viewerId),
           include: {
             asset: {
               include: {
@@ -795,6 +829,7 @@ export class KanbanService {
           where: {
             taskId,
             assetId: { notIn: distinctAssetIds },
+            ...readableAssetLinks(actorId),
           },
         })
         if (distinctAssetIds.length > 0) {
@@ -815,7 +850,7 @@ export class KanbanService {
 
     const latestStatusEvent = await this.resolveLatestStatusEvent(taskId, updated.status)
     const taskFilter = await this.readableTaskFilter(updated.teamId, actorId)
-    const counts = await this.getTaskCounts(taskId, taskFilter)
+    const counts = await this.getTaskCounts(taskId, taskFilter, actorId)
 
     return await this.toTaskInfo(updated, {
       folders: await readableDeliveryFolders(updated.teamId, actorId, [updated]),
@@ -930,7 +965,7 @@ export class KanbanService {
             assignee: true,
             goal: true,
             project: { select: { name: true } },
-            _count: { select: taskRelationCountSelect(taskFilter) },
+            _count: { select: taskRelationCountSelect(taskFilter, viewerId) },
           },
           orderBy: [{ sortIndex: 'asc' }, { id: 'asc' }],
           skip,
@@ -1356,9 +1391,9 @@ export class KanbanService {
     })
   }
 
-  async listTaskAssets(taskId: string): Promise<KanbanTaskAssetInfo[]> {
+  async listTaskAssets(taskId: string, viewerId?: string): Promise<KanbanTaskAssetInfo[]> {
     const links = await prisma.kanbanTaskAsset.findMany({
-      where: { taskId },
+      where: { taskId, ...readableAssetLinks(viewerId) },
       include: {
         asset: {
           include: {
@@ -1392,7 +1427,7 @@ export class KanbanService {
             assignee: true,
             goal: true,
             project: { select: { name: true } },
-            _count: { select: taskRelationCountSelect(taskFilter) },
+            _count: { select: taskRelationCountSelect(taskFilter, viewerId) },
           },
         },
       },
@@ -1462,6 +1497,7 @@ export class KanbanService {
   private async getTaskCounts(
     taskId: string,
     taskFilter?: Prisma.KanbanTaskWhereInput,
+    viewerId?: string,
   ): Promise<{
     commentCount: number
     dependencyCount: number
@@ -1470,7 +1506,7 @@ export class KanbanService {
   }> {
     const task = await prisma.kanbanTask.findUnique({
       where: { id: taskId },
-      select: { _count: { select: taskRelationCountSelect(taskFilter) } },
+      select: { _count: { select: taskRelationCountSelect(taskFilter, viewerId) } },
     })
     return {
       commentCount: task?._count.comments ?? 0,

@@ -1,95 +1,40 @@
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
-import { kanbanService } from '@shumai/core/src/kanban/kanban'
-import { notificationService } from '@shumai/core/src/notification/notification'
-import { auditLogService } from '@shumai/core/src/auditLog/auditLog'
 import {
-  authzService,
-  Permission,
-  ResourceType,
-  resolveEffectiveRole,
-} from '@shumai/core/src/authz/authz'
+  runOperation,
+  createKanbanTaskOp,
+  listKanbanTasksOp,
+  getKanbanTaskOp,
+  updateKanbanTaskOp,
+  deleteKanbanTaskOp,
+  listKanbanTaskAssetsOp,
+  linkKanbanTaskAssetsOp,
+  unlinkKanbanTaskAssetOp,
+  listAssetKanbanTasksOp,
+} from '@shumai/core/src/operations'
+import { clearableTaskFields } from '@shumai/operations'
+
 import {
   createKanbanTaskSchema,
   updateKanbanTaskSchema,
   listKanbanTasksRequestSchema,
   linkTaskAssetsSchema,
   linkAssetToTaskSchema,
-  AuditAction,
 } from '@shumai/dtos'
 import type { Prisma } from '@shumai/db'
-import { HTTPException } from 'hono/http-exception'
 
 type User = Prisma.UserGetPayload<Record<string, never>>
-
-/**
- * Linking a file to a task shows its name, folder path and thumbnail to everyone
- * who can read the task, so the caller must be able to read each linked file.
- */
-async function assertCanReadAssets(user: User, assetIds: string[] | undefined) {
-  for (const id of new Set(assetIds ?? [])) {
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.Asset,
-      id,
-    })
-  }
-}
-
 const route = new Hono<{ Variables: { user: User } }>()
   .post('/teams/:teamId/kanban/tasks', zValidator('json', createKanbanTaskSchema), async (c) => {
     const { teamId } = c.req.param()
     const req = c.req.valid('json')
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.Team,
-      id: teamId,
-    })
-
-    const role = await resolveEffectiveRole(teamId, req.projectId, user.id)
-    if (!role) {
-      throw new HTTPException(403, { message: 'No access to the selected scope' })
-    }
-
-    await assertCanReadAssets(user, req.assetIds)
-
-    const task = await kanbanService.createTask(teamId, req, user.id, role)
-
-    await auditLogService.logAction({
-      action: AuditAction.kanban_task_create,
-      teamId,
-      userId: user.id,
-      projectId: task.projectId ?? undefined,
-      itemId: task.id,
-    })
-
-    if (req.assigneeId && req.assigneeId !== user.id) {
-      notificationService.notifyKanbanTaskEvent({
-        type: 'kanban_task_assigned',
-        teamId,
-        projectId: task.projectId,
-        creatorId: user.id,
-        kanbanTaskId: task.id,
-        targetUserId: req.assigneeId,
-      })
-    }
-
-    if (req.reporterId && req.reporterId !== user.id && req.reporterId !== req.assigneeId) {
-      notificationService.notifyKanbanTaskEvent({
-        type: 'kanban_task_created',
-        teamId,
-        projectId: task.projectId,
-        creatorId: user.id,
-        kanbanTaskId: task.id,
-        targetUserId: req.reporterId,
-      })
-    }
-
-    return c.json(task)
+    const result = await runOperation(
+      createKanbanTaskOp,
+      { via: 'api', userId: user.id, teamId },
+      { teamId, ...req },
+    )
+    return c.json(result)
   })
   .get(
     '/teams/:teamId/kanban/tasks',
@@ -98,31 +43,24 @@ const route = new Hono<{ Variables: { user: User } }>()
       const { teamId } = c.req.param()
       const req = c.req.valid('query')
       const user = c.get('user')
-
-      await authzService.hasPermission({
-        user,
-        permission: Permission.Read,
-        type: ResourceType.Team,
-        id: teamId,
-      })
-
-      const result = await kanbanService.listTasks(teamId, req, user.id)
-      return c.json(result)
+      const result = await runOperation(
+        listKanbanTasksOp,
+        { via: 'api', userId: user.id, teamId },
+        { teamId, ...req },
+      )
+      const { total, endCursor } = result.pageInfo
+      return c.json({ data: result.data, pageInfo: { total, cursor: endCursor ?? undefined } })
     },
   )
   .get('/teams/:teamId/kanban/tasks/:taskId', async (c) => {
-    const { taskId } = c.req.param()
+    const { teamId, taskId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.KanbanTask,
-      id: taskId,
-    })
-
-    const task = await kanbanService.getTask(taskId, user.id)
-    return c.json(task)
+    const result = await runOperation(
+      getKanbanTaskOp,
+      { via: 'api', userId: user.id, teamId },
+      { taskId },
+    )
+    return c.json(result)
   })
   .patch(
     '/teams/:teamId/kanban/tasks/:taskId',
@@ -131,142 +69,37 @@ const route = new Hono<{ Variables: { user: User } }>()
       const { teamId, taskId } = c.req.param()
       const req = c.req.valid('json')
       const user = c.get('user')
+      // Tool schemas use explicit clears because models often send null for omitted options.
+      const clearFields = clearableTaskFields.filter((key) => req[key] === null)
+      const fields = Object.fromEntries(Object.entries(req).filter(([, value]) => value !== null))
 
-      await authzService.hasPermission({
-        user,
-        permission: Permission.Edit,
-        type: ResourceType.KanbanTask,
-        id: taskId,
-      })
-
-      await assertCanReadAssets(user, req.assetIds)
-
-      const existing = await kanbanService.getTask(taskId)
-      const role = await resolveEffectiveRole(teamId, existing.projectId ?? undefined, user.id)
-      const task = await kanbanService.updateTask(taskId, req, user.id, role)
-
-      const hasMeaningfulChanges =
-        req.title !== undefined ||
-        req.description !== undefined ||
-        req.priority !== undefined ||
-        req.startDate !== undefined ||
-        req.dueDate !== undefined ||
-        req.goalId !== undefined ||
-        req.assigneeId !== undefined ||
-        req.reporterId !== undefined ||
-        req.projectId !== undefined ||
-        req.targetFolderId !== undefined ||
-        (req.status !== undefined && req.status !== existing.status)
-
-      if (hasMeaningfulChanges) {
-        await auditLogService.logAction({
-          action: AuditAction.kanban_task_update,
-          teamId,
-          userId: user.id,
-          projectId: task.projectId ?? undefined,
-          itemId: task.id,
-        })
-      }
-
-      if (req.status !== undefined && req.status !== existing.status) {
-        notificationService.notifyKanbanTaskEvent({
-          type: 'kanban_task_status_updated',
-          teamId,
-          projectId: task.projectId,
-          creatorId: user.id,
-          kanbanTaskId: task.id,
-          stakeholderIds: [task.creator?.id, task.assignee?.id, task.reporter?.id],
-        })
-      }
-
-      if (
-        req.assigneeId !== undefined &&
-        req.assigneeId !== existing.assignee?.id &&
-        req.assigneeId !== null &&
-        req.assigneeId !== user.id
-      ) {
-        notificationService.notifyKanbanTaskEvent({
-          type: 'kanban_task_assigned',
-          teamId,
-          projectId: task.projectId,
-          creatorId: user.id,
-          kanbanTaskId: task.id,
-          targetUserId: req.assigneeId,
-        })
-      }
-
-      const hasOtherDetailsChanged =
-        req.title !== undefined ||
-        req.description !== undefined ||
-        req.priority !== undefined ||
-        req.startDate !== undefined ||
-        req.dueDate !== undefined ||
-        req.goalId !== undefined ||
-        req.reporterId !== undefined ||
-        req.projectId !== undefined ||
-        req.targetFolderId !== undefined
-
-      if (hasOtherDetailsChanged && req.status === undefined) {
-        notificationService.notifyKanbanTaskEvent({
-          type: 'kanban_task_updated',
-          teamId,
-          projectId: task.projectId,
-          creatorId: user.id,
-          kanbanTaskId: task.id,
-          stakeholderIds: [task.creator?.id, task.assignee?.id, task.reporter?.id],
-        })
-      }
-
-      return c.json(task)
+      const result = await runOperation(
+        updateKanbanTaskOp,
+        { via: 'api', userId: user.id, teamId },
+        { taskId, ...fields, ...(clearFields.length ? { clearFields } : {}) },
+      )
+      return c.json(result)
     },
   )
   .delete('/teams/:teamId/kanban/tasks/:taskId', async (c) => {
     const { teamId, taskId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Edit,
-      type: ResourceType.KanbanTask,
-      id: taskId,
-    })
-
-    const existing = await kanbanService.getTask(taskId)
-    const role = await resolveEffectiveRole(teamId, existing.projectId ?? undefined, user.id)
-
-    notificationService.notifyKanbanTaskEvent({
-      type: 'kanban_task_deleted',
-      teamId,
-      projectId: existing.projectId,
-      creatorId: user.id,
-      kanbanTaskId: taskId,
-      stakeholderIds: [existing.creator?.id, existing.assignee?.id, existing.reporter?.id],
-    })
-
-    await auditLogService.logAction({
-      action: AuditAction.kanban_task_delete,
-      teamId,
-      userId: user.id,
-      projectId: existing.projectId ?? undefined,
-      itemId: taskId,
-    })
-
-    await kanbanService.deleteTask(taskId, user.id, role)
-    return c.json({ success: true })
+    const result = await runOperation(
+      deleteKanbanTaskOp,
+      { via: 'api', userId: user.id, teamId },
+      { taskId },
+    )
+    return c.json(result)
   })
   .get('/teams/:teamId/kanban/tasks/:taskId/assets', async (c) => {
-    const { taskId } = c.req.param()
+    const { teamId, taskId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.KanbanTask,
-      id: taskId,
-    })
-
-    const assets = await kanbanService.listTaskAssets(taskId)
-    return c.json(assets)
+    const result = await runOperation(
+      listKanbanTaskAssetsOp,
+      { via: 'api', userId: user.id, teamId },
+      { taskId },
+    )
+    return c.json(result.data)
   })
   .post(
     '/teams/:teamId/kanban/tasks/:taskId/assets',
@@ -275,47 +108,33 @@ const route = new Hono<{ Variables: { user: User } }>()
       const { teamId, taskId } = c.req.param()
       const req = c.req.valid('json')
       const user = c.get('user')
-
-      await authzService.hasPermission({
-        user,
-        permission: Permission.Edit,
-        type: ResourceType.KanbanTask,
-        id: taskId,
-      })
-
-      await assertCanReadAssets(user, req.assetIds)
-
-      await kanbanService.linkAssets(teamId, taskId, req.assetIds)
-      return c.json({ success: true })
+      const result = await runOperation(
+        linkKanbanTaskAssetsOp,
+        { via: 'api', userId: user.id, teamId },
+        { taskId, assetIds: req.assetIds },
+      )
+      return c.json(result)
     },
   )
   .delete('/teams/:teamId/kanban/tasks/:taskId/assets/:assetId', async (c) => {
     const { teamId, taskId, assetId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Edit,
-      type: ResourceType.KanbanTask,
-      id: taskId,
-    })
-
-    await kanbanService.unlinkAsset(teamId, taskId, assetId)
-    return c.json({ success: true })
+    const result = await runOperation(
+      unlinkKanbanTaskAssetOp,
+      { via: 'api', userId: user.id, teamId },
+      { taskId, assetId },
+    )
+    return c.json(result)
   })
   .get('/teams/:teamId/kanban/assets/:assetId/tasks', async (c) => {
     const { teamId, assetId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Read,
-      type: ResourceType.Team,
-      id: teamId,
-    })
-
-    const tasks = await kanbanService.listTasksForAsset(teamId, assetId, user.id)
-    return c.json({ data: tasks, total: tasks.length })
+    const result = await runOperation(
+      listAssetKanbanTasksOp,
+      { via: 'api', userId: user.id, teamId },
+      { teamId, assetId },
+    )
+    return c.json(result)
   })
   .post(
     '/teams/:teamId/kanban/assets/:assetId/tasks',
@@ -324,33 +143,23 @@ const route = new Hono<{ Variables: { user: User } }>()
       const { teamId, assetId } = c.req.param()
       const req = c.req.valid('json')
       const user = c.get('user')
-
-      await authzService.hasPermission({
-        user,
-        permission: Permission.Edit,
-        type: ResourceType.KanbanTask,
-        id: req.taskId,
-      })
-
-      await assertCanReadAssets(user, [assetId])
-
-      await kanbanService.linkAsset(teamId, req.taskId, assetId)
-      return c.json({ success: true })
+      const result = await runOperation(
+        linkKanbanTaskAssetsOp,
+        { via: 'api', userId: user.id, teamId },
+        { taskId: req.taskId, assetIds: [assetId] },
+      )
+      return c.json(result)
     },
   )
   .delete('/teams/:teamId/kanban/assets/:assetId/tasks/:taskId', async (c) => {
     const { teamId, assetId, taskId } = c.req.param()
     const user = c.get('user')
-
-    await authzService.hasPermission({
-      user,
-      permission: Permission.Edit,
-      type: ResourceType.KanbanTask,
-      id: taskId,
-    })
-
-    await kanbanService.unlinkAsset(teamId, taskId, assetId)
-    return c.json({ success: true })
+    const result = await runOperation(
+      unlinkKanbanTaskAssetOp,
+      { via: 'api', userId: user.id, teamId },
+      { taskId, assetId },
+    )
+    return c.json(result)
   })
 
 export default route
