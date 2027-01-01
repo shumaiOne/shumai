@@ -72,6 +72,18 @@ export interface MobileFileDetailProps {
   onSelectVersion?: (versionId: string) => void
 }
 
+/**
+ * Upright (portrait) videos need more height than wide ones, so the comments sheet starts lower
+ * for them. Other files keep the half-and-half split. Dragging the sheet works as before.
+ */
+export function getInitialSheetHeightPercent(file: Pick<AssetInfo, 'media'>): number {
+  const transcode = file.media?.videoTranscodes?.[0]
+  if (transcode?.width && transcode.height && transcode.height > transcode.width) {
+    return 35
+  }
+  return 50
+}
+
 export function MobileFileDetail({
   projectId,
   teamId = '',
@@ -108,7 +120,9 @@ export function MobileFileDetail({
     projectId,
   })
 
-  const [sheetHeightPercent, setSheetHeightPercent] = useState(50)
+  const [sheetHeightPercent, setSheetHeightPercent] = useState(() =>
+    getInitialSheetHeightPercent(file),
+  )
   const [annotations, setAnnotations] = useState<Annotation[]>([])
   const [currentTime, setCurrentTime] = useState(0)
   const [selectedCommentId, setSelectedCommentId] = useState<string | null>(null)

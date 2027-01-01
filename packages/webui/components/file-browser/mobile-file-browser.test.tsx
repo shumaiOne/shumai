@@ -161,6 +161,27 @@ describe('MobileFileBrowser', () => {
     expect(onItemSelect).toHaveBeenCalled()
   })
 
+  it('opens an item on a touch tap and keeps the tick circle for selection', () => {
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+    try {
+      const onItemSelect = vi.fn()
+      const onItemDoubleClick = vi.fn()
+      renderComponent({ onItemSelect, onItemDoubleClick })
+
+      fireEvent.click(screen.getByText('Test Folder'))
+      expect(onItemDoubleClick).toHaveBeenCalledWith(mockFolder)
+      expect(onItemSelect).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
+  })
+
   it('triggers onItemDoubleClick when an item is double-clicked', () => {
     const onItemDoubleClick = vi.fn()
     renderComponent({ onItemDoubleClick })
