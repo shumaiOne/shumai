@@ -48,9 +48,7 @@ export function GuestIdentityPopup({
       if (shareId) {
         localStorage.setItem(`guest_user_id_${shareId}`, id)
       }
-      localStorage.setItem('guest_user_id', id)
       onSuccess(id)
-      onClose()
     } catch (err) {
       setError((err as Error).message)
     } finally {

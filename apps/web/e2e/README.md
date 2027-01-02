@@ -138,6 +138,7 @@ apps/web/e2e/
 | Generate a transcript from the empty video detail transcript panel when transcription is enabled, poll single-file status, handle failed jobs, transition to saved segments, and hide the toggle for reviewers | `tests/file/view-transcript.spec.ts` |
 | Upload an audio file, wait for transcode, and create a comment at a non-zero timestamp | `tests/file/audio-timestamp-comment.spec.ts` |
 | Create internal and public comments, verify internal comments are hidden on public share links | `tests/file/internal-comment-and-edit.spec.ts` |
+| Guest comments across shares on desktop and mobile, cancelled prompts, stale sessions, annotated video replies, password and network errors, and bounded retries | `tests/file/guest-comments.spec.ts` |
 | Author edits comment text, switches to internal, removes timestamp, and updates attachments | `tests/file/internal-comment-and-edit.spec.ts` |
 | Show preparing cards both before and after the video poster is available | `tests/file/processing-preview.spec.ts` |
 

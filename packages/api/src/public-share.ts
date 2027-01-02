@@ -547,7 +547,7 @@ const route = app
         const userId = await getPublicShareUserId(c, shareId)
 
         if (!userId) {
-          return c.json({ error: 'Unauthorized' }, 401)
+          return c.json({ error: 'Unauthorized', code: 'GUEST_IDENTITY_REQUIRED' }, 401)
         }
 
         const comment = await assetService.createComment(

@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **sharing**: Guests can post comments on multiple share links and keep their draft when asked to confirm their identity again.
+
 ### Changed
 
 ## [0.7.8] - 2026-12-31

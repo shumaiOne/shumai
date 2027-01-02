@@ -54,6 +54,7 @@ export interface AttachedFileMeta {
 
 export interface ChatInputProps {
   projectId: string
+  // Async senders return false to keep the draft, synchronous senders clear immediately.
   onSendMessage: (
     text: string,
     attachmentIds: string[],
@@ -62,7 +63,7 @@ export interface ChatInputProps {
     second?: number | null,
     attachedFilesMeta?: AttachedFileMeta[],
     isInternal?: boolean,
-  ) => void
+  ) => void | Promise<boolean>
 
   placeholder?: string
   initialText?: string
@@ -632,8 +633,9 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
       setUploadingFiles((prev) => prev.filter((f) => f.id !== id))
     }
 
-    const handleSend = () => {
-      if (!editorRef.current) return
+    const [sending, setSending] = useState(false)
+    const handleSend = async () => {
+      if (!editorRef.current || sending) return
       const isUploading = uploadingFiles.some((f) => !f.attachmentId && !f.error)
       if (isUploading) return
 
@@ -667,25 +669,28 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
       )
         return
 
-      if (allowInternalComments) {
-        onSendMessage(
-          processedText,
-          successfulAttachmentIds,
-          annotations,
-          replyingTo?.id,
-          effectiveAllowTimestamp && isTimestampEnabled ? currentTime : undefined,
-          successfulAttachedFilesMeta,
-          effectiveIsInternal,
-        )
-      } else {
-        onSendMessage(
-          processedText,
-          successfulAttachmentIds,
-          annotations,
-          replyingTo?.id,
-          effectiveAllowTimestamp && isTimestampEnabled ? currentTime : undefined,
-          successfulAttachedFilesMeta,
-        )
+      const result = onSendMessage(
+        processedText,
+        successfulAttachmentIds,
+        annotations,
+        replyingTo?.id,
+        effectiveAllowTimestamp && isTimestampEnabled ? currentTime : undefined,
+        successfulAttachedFilesMeta,
+        ...(allowInternalComments ? [effectiveIsInternal] : []),
+      )
+      if (result) {
+        setSending(true)
+        // The drawing canvas lives outside the inert editor.
+        if (isDrawing) setIsDrawing(false)
+        try {
+          if (!(await result)) {
+            if (isDrawing && editorRef.current) setIsDrawing(true)
+            return
+          }
+          if (!editorRef.current) return
+        } finally {
+          setSending(false)
+        }
       }
 
       // Reset editor
@@ -705,7 +710,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
     const isUploading = uploadingFiles.some((f) => !f.attachmentId && !f.error)
     const hasSuccessfulUploads = uploadingFiles.some((f) => !!f.attachmentId)
     const hasWorkspaceAssets = (workspaceAssets?.length ?? 0) > 0
-    const effectiveDisabled = disabled || isStreaming
+    const effectiveDisabled = disabled || isStreaming || sending
     const canSend =
       (hasContent || hasSuccessfulUploads || annotations.length > 0 || hasWorkspaceAssets) &&
       !effectiveDisabled
@@ -715,6 +720,7 @@ export const ChatInput = React.forwardRef<HTMLDivElement, ChatInputProps>(
     return (
       <div
         ref={ref}
+        inert={sending}
         className="relative flex flex-col w-full border border-foreground/35 rounded-3xl shadow-sm transition-all duration-200 bg-background"
       >
         <style>{`

@@ -1478,6 +1478,20 @@ describe('Share API', () => {
       })
 
       expect(res.status).toBe(401)
+      expect(await res.json()).toMatchObject({ code: 'GUEST_IDENTITY_REQUIRED' })
+    })
+
+    test('does not request guest identification for an invalid share password', async () => {
+      vi.spyOn(shareService, 'verifyPublicAccess').mockRejectedValue(
+        new ShareLinkPasswordInvalidError('Invalid password'),
+      )
+      const res = await app.request('/shares/share1/files/file1/comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'comment', attachmentIds: [] }),
+      })
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: 'Unauthorized' })
     })
 
     test('allows valid guest cookie bound to shareId and creates comment', async () => {
@@ -1520,7 +1534,10 @@ describe('Share API', () => {
       )
     })
 
-    test('rejects guest cookie bound to a different shareId', async () => {
+    test.each([
+      ['another share', createGuestToken({ userId: 'guest1', shareId: 'other-share' })],
+      ['expired', createGuestToken({ userId: 'guest1', shareId: 'share1' }, -1)],
+    ])('requests identification for invalid guest cookie (%s)', async (_, wrongToken) => {
       vi.mocked(vi.spyOn(shareService, 'getShareLink'), { partial: true }).mockResolvedValue({
         id: 'share1',
         projectId: 'p1',
@@ -1529,7 +1546,6 @@ describe('Share API', () => {
         id: 'share1',
       })
 
-      const wrongToken = createGuestToken({ userId: 'guest1', shareId: 'other-share' })
       const res = await app.request('/shares/share1/files/file1/comments', {
         method: 'POST',
         headers: {
@@ -1539,6 +1555,7 @@ describe('Share API', () => {
         body: JSON.stringify({ message: 'should fail', attachmentIds: [] }),
       })
 
+      expect(await res.json()).toMatchObject({ code: 'GUEST_IDENTITY_REQUIRED' })
       expect(res.status).toBe(401)
     })
   })

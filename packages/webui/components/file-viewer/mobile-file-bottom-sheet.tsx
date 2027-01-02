@@ -1,11 +1,10 @@
+import { FileCommentInput } from '@/ui/components/file-viewer/file-comment-input'
 import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
 import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
 import { client } from '@/ui/api/client'
 import { MessageCard } from '@/ui/components/chat/message-card'
-import { ChatInput } from '@/ui/components/chat/message-input'
 import FieldRenderer from '@/ui/components/field-renderer'
-import { GuestIdentityPopup } from '@/ui/components/guest-identity-popup'
 import { ScrollArea } from '@/ui/components/ui/scroll-area'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/components/ui/tabs'
 import { getViewerForFile } from '@/ui/components/viewers/registry'
@@ -14,12 +13,10 @@ import { cn } from '@/ui/lib/utils'
 import { m } from '@/ui/paraglide/messages.js'
 import { useFieldStore } from '@/ui/stores/fields'
 import type { MemberInfo } from '@/ui/stores/members'
-import type { Annotation } from '@/ui/types'
 import type { AssetInfo, CommentInfo, FieldValueInfo } from '@shumai/dtos'
 import { type FieldInfo as MetadataFieldInfo } from '@shumai/dtos'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 
 export interface MobileFileBottomSheetProps {
   teamId: string
@@ -62,16 +59,7 @@ export function MobileFileBottomSheet({
 }: MobileFileBottomSheetProps) {
   const { canEdit } = usePermissions(projectId)
   const { fields, setFields } = useFieldStore()
-  const queryClient = useQueryClient()
   const [replyingTo, setReplyingTo] = useState<CommentInfo | null>(null)
-  const [isGuestPopupOpen, setIsGuestPopupOpen] = useState(false)
-  const [pendingComment, setPendingComment] = useState<{
-    text: string
-    attachmentIds: string[]
-    annotations?: Annotation[]
-    replyToId?: string | null
-    second?: number | null
-  } | null>(null)
 
   // Dragging state
   const isDragging = useRef(false)
@@ -139,71 +127,6 @@ export function MobileFileBottomSheet({
       selectedCommentId,
     })
 
-  const { mutate: createComment } = useMutation({
-    mutationFn: async ({
-      text,
-      attachmentIds,
-      annotations,
-      replyToId,
-      second,
-      isInternal,
-    }: {
-      text: string
-      attachmentIds: string[]
-      annotations?: Annotation[]
-      replyToId?: string | null
-      second?: number | null
-      isInternal?: boolean
-    }) => {
-      if (isPublic) {
-        const password = localStorage.getItem(`share_pwd_${shareId}`) || ''
-        const res = await client.api.shares[':shareId'].files[':fileId'].comments.$post(
-          {
-            param: { shareId: shareId!, fileId: file!.id! },
-            json: {
-              message: text,
-              attachmentIds: attachmentIds,
-              replyToId: replyToId ?? undefined,
-              annotations: annotations,
-              second: second ?? undefined,
-            },
-          },
-          {
-            headers: {
-              'x-share-password': password,
-            },
-          },
-        )
-        if (!res.ok) throw new Error('Failed to create comment')
-        return await res.json()
-      } else {
-        const res = await client.api.files[':fileId'].comments.$post({
-          param: { fileId: file!.id! },
-          json: {
-            message: text,
-            attachmentIds: attachmentIds,
-            replyToId: replyToId ?? undefined,
-            annotations: annotations,
-            second: second ?? undefined,
-            isInternal: isInternal ?? false,
-          },
-        })
-        if (!res.ok) throw new Error('Failed to create comment')
-        return await res.json()
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: isPublic
-          ? ['shares', shareId, 'files', file?.id, 'comments']
-          : ['files', file?.id, 'comments'],
-      })
-    },
-    onError: () => {
-      toast.error(m.failed_to_post_comment?.() || 'Failed to post comment')
-    },
-  })
-
   const itemFieldValueMap = useMemo(() => {
     return (file?.fieldValues || []).reduce(
       (acc: Record<string, FieldValueInfo>, val: FieldValueInfo) => {
@@ -223,53 +146,6 @@ export function MobileFileBottomSheet({
       return 0
     })
   }, [fields])
-
-  const handleSendMessage = (
-    text: string,
-    attachmentIds: string[],
-    annotations: Annotation[] = [],
-    replyToId?: string | null,
-    second?: number | null,
-    _attachedFilesMeta?: unknown,
-    isInternal?: boolean,
-  ) => {
-    if (!text.trim() && attachmentIds.length === 0 && annotations.length === 0) return
-
-    const actualReplyToId = replyToId || replyingTo?.id || null
-    if (isPublic) {
-      const guestUserId = localStorage.getItem(`guest_user_id_${shareId}`)
-      if (!guestUserId) {
-        setPendingComment({ text, attachmentIds, annotations, replyToId: actualReplyToId, second })
-        setIsGuestPopupOpen(true)
-      } else {
-        createComment({
-          text,
-          attachmentIds,
-          annotations,
-          replyToId: actualReplyToId,
-          second,
-        })
-      }
-    } else {
-      createComment({
-        text,
-        attachmentIds,
-        annotations,
-        replyToId: actualReplyToId,
-        second,
-        isInternal,
-      })
-    }
-    setReplyingTo(null)
-  }
-
-  const handleGuestSuccess = () => {
-    if (pendingComment) {
-      createComment({ ...pendingComment })
-      setPendingComment(null)
-      setReplyingTo(null)
-    }
-  }
 
   const getUser = (id: string): MemberInfo => {
     const member = members.find((m) => m.id === id)
@@ -412,35 +288,31 @@ export function MobileFileBottomSheet({
           {/* Sticky Bottom Comment Input Bar */}
           {(!readOnly || isPublic) && (
             <div className="mt-auto shrink-0 bg-background border-t border-border pt-1">
-              <GuestIdentityPopup
-                isOpen={isGuestPopupOpen}
-                onClose={() => setIsGuestPopupOpen(false)}
-                onSuccess={handleGuestSuccess}
-                shareId={shareId || undefined}
-              >
-                <ChatInput
-                  projectId={projectId}
-                  onSendMessage={handleSendMessage}
-                  replyingTo={replyingTo}
-                  onCancelReply={() => setReplyingTo(null)}
-                  allowInternalComments={!isPublic}
-                  hideAnnotationControl={hideAnnotationControl}
-                  disableMentions={isPublic}
-                  currentTime={viewerDef?.commentsConfig?.hasTimestamp ? currentTime : undefined}
-                  formatTimestamp={viewerDef?.commentsConfig?.formatTimestamp}
-                  frameRate={
-                    viewerDef?.commentsConfig?.hasTimestamp
-                      ? file?.media?.metadata?.frameRate || 30
-                      : undefined
-                  }
-                  startTimecode={
-                    viewerDef?.commentsConfig?.hasTimestamp
-                      ? file?.media?.metadata?.startTimecode
-                      : undefined
-                  }
-                  onTyping={onTyping}
-                />
-              </GuestIdentityPopup>
+              <FileCommentInput
+                key={isPublic ? `${shareId}/${file?.id}` : undefined}
+                fileId={file?.id}
+                isPublic={isPublic}
+                shareId={shareId}
+                projectId={projectId}
+                replyingTo={replyingTo}
+                setReplyingTo={setReplyingTo}
+                allowInternalComments={!isPublic}
+                hideAnnotationControl={hideAnnotationControl}
+                disableMentions={isPublic}
+                currentTime={viewerDef?.commentsConfig?.hasTimestamp ? currentTime : undefined}
+                formatTimestamp={viewerDef?.commentsConfig?.formatTimestamp}
+                frameRate={
+                  viewerDef?.commentsConfig?.hasTimestamp
+                    ? file?.media?.metadata?.frameRate || 30
+                    : undefined
+                }
+                startTimecode={
+                  viewerDef?.commentsConfig?.hasTimestamp
+                    ? file?.media?.metadata?.startTimecode
+                    : undefined
+                }
+                onTyping={onTyping}
+              />
             </div>
           )}
         </TabsContent>
