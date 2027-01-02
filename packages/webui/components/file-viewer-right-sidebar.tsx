@@ -1,3 +1,4 @@
+import { FileCommentInput } from '@/ui/components/file-viewer/file-comment-input'
 import { CommentSortMenu } from '@/ui/components/file-viewer/comment-sort-menu'
 import { VideoInfoCard } from '@/ui/components/file-viewer/video-info-card'
 import { useAssetCommentPanel, type CommentFocus } from '@/ui/hooks/use-asset-comments'
@@ -8,13 +9,10 @@ import { client } from '@/ui/api/client'
 import { usePermissions } from '@/ui/hooks/use-permissions'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/components/ui/tabs'
 import { useFieldStore } from '@/ui/stores/fields'
-import type { Annotation } from '@/ui/types'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { MessageCard } from './chat/message-card'
-import { ChatInput } from './chat/message-input'
 import FieldRenderer from './field-renderer'
-import { GuestIdentityPopup } from './guest-identity-popup'
 import { ScrollArea } from './ui/scroll-area'
 import { Button } from './ui/button'
 import {
@@ -79,17 +77,8 @@ export function FileViewerRightSidebar({
 }: FileViewerRightSidebarProps) {
   const { canEdit } = usePermissions(projectId)
   const { fields, setFields } = useFieldStore()
-  const queryClient = useQueryClient()
   const [replyingTo, setReplyingTo] = useState<CommentInfo | null>(null)
-  const [isGuestPopupOpen, setIsGuestPopupOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
-  const [pendingComment, setPendingComment] = useState<{
-    text: string
-    attachmentIds: string[]
-    annotations?: Annotation[]
-    replyToId?: string | null
-    second?: number | null
-  } | null>(null)
 
   const handlePrintComments = () => {
     if (!file?.id) return
@@ -180,68 +169,6 @@ export function FileViewerRightSidebar({
     selectedCommentId,
   })
 
-  const { mutate: createComment } = useMutation({
-    mutationFn: async ({
-      text,
-      attachmentIds,
-      annotations,
-      replyToId,
-      second,
-      isInternal,
-    }: {
-      text: string
-      attachmentIds: string[]
-      annotations?: Annotation[]
-      replyToId?: string | null
-      second?: number | null
-      isInternal?: boolean
-    }) => {
-      if (isPublic) {
-        const password = localStorage.getItem(`share_pwd_${shareId}`) || ''
-        const res = await client.api.shares[':shareId'].files[':fileId'].comments.$post(
-          {
-            param: { shareId: shareId!, fileId: file!.id! },
-            json: {
-              message: text,
-              attachmentIds: attachmentIds,
-              replyToId: replyToId ?? undefined,
-              annotations: annotations,
-              second: second ?? undefined,
-            },
-          },
-          {
-            headers: {
-              'x-share-password': password,
-            },
-          },
-        )
-        if (!res.ok) throw new Error('Failed to create comment')
-        return await res.json()
-      } else {
-        const res = await client.api.files[':fileId'].comments.$post({
-          param: { fileId: file!.id! },
-          json: {
-            message: text,
-            attachmentIds: attachmentIds,
-            replyToId: replyToId ?? undefined,
-            annotations: annotations,
-            second: second ?? undefined,
-            isInternal: isInternal ?? false,
-          },
-        })
-        if (!res.ok) throw new Error('Failed to create comment')
-        return await res.json()
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: isPublic
-          ? ['shares', shareId, 'files', file?.id, 'comments']
-          : ['files', file?.id, 'comments'],
-      })
-    },
-  })
-
   const itemFieldValueMap = useMemo(() => {
     return (file?.fieldValues || []).reduce(
       (acc: Record<string, FieldValueInfo>, val: FieldValueInfo) => {
@@ -261,51 +188,6 @@ export function FileViewerRightSidebar({
       return 0
     })
   }, [fields])
-
-  const handleSendMessage = async (
-    text: string,
-    attachmentIds: string[],
-    annotations?: Annotation[],
-    replyToId?: string | null,
-    second?: number | null,
-    _attachedFilesMeta?: unknown,
-    isInternal?: boolean,
-  ) => {
-    if (!file?.id) return
-
-    if (isPublic) {
-      // Check if logged in
-      console.log('[handleSendMessage] checking auth status')
-      const meRes = await client.api.me.$get()
-      const { id: loggedInUserId } = await meRes.json()
-      console.log('[handleSendMessage] loggedInUserId:', loggedInUserId)
-
-      if (!loggedInUserId) {
-        const guestUserId = localStorage.getItem('guest_user_id')
-        console.log('[handleSendMessage] guestUserId from storage:', guestUserId)
-        if (!guestUserId) {
-          console.log('[handleSendMessage] no guest ID, opening popup')
-          setPendingComment({ text, attachmentIds, annotations, replyToId, second })
-          setIsGuestPopupOpen(true)
-          return
-        }
-        createComment({ text, attachmentIds, annotations, replyToId, second })
-      } else {
-        createComment({ text, attachmentIds, annotations, replyToId, second })
-      }
-    } else {
-      createComment({ text, attachmentIds, annotations, replyToId, second, isInternal })
-    }
-    setReplyingTo(null)
-  }
-
-  const handleGuestSuccess = () => {
-    if (pendingComment) {
-      createComment({ ...pendingComment })
-      setPendingComment(null)
-      setReplyingTo(null)
-    }
-  }
 
   const getUser = (id: string): MemberInfo => {
     const member = members.find((m) => m.id === id)
@@ -456,35 +338,31 @@ export function FileViewerRightSidebar({
           </ScrollArea>
           {(!readOnly || isPublic) && (
             <div className="mt-4 shrink-0">
-              <GuestIdentityPopup
-                isOpen={isGuestPopupOpen}
-                onClose={() => setIsGuestPopupOpen(false)}
-                onSuccess={handleGuestSuccess}
-                shareId={shareId || undefined}
-              >
-                <ChatInput
-                  projectId={projectId}
-                  onSendMessage={handleSendMessage}
-                  replyingTo={replyingTo}
-                  onCancelReply={() => setReplyingTo(null)}
-                  allowInternalComments={!isPublic}
-                  hideAnnotationControl={hideAnnotationControl}
-                  disableMentions={isPublic}
-                  currentTime={viewerDef?.commentsConfig?.hasTimestamp ? currentTime : undefined}
-                  formatTimestamp={viewerDef?.commentsConfig?.formatTimestamp}
-                  frameRate={
-                    viewerDef?.commentsConfig?.hasTimestamp
-                      ? file?.media?.metadata?.frameRate || 30
-                      : undefined
-                  }
-                  startTimecode={
-                    viewerDef?.commentsConfig?.hasTimestamp
-                      ? file?.media?.metadata?.startTimecode
-                      : undefined
-                  }
-                  onTyping={onTyping}
-                />
-              </GuestIdentityPopup>
+              <FileCommentInput
+                key={isPublic ? `${shareId}/${file?.id}` : undefined}
+                fileId={file?.id}
+                isPublic={isPublic}
+                shareId={shareId}
+                projectId={projectId}
+                replyingTo={replyingTo}
+                setReplyingTo={setReplyingTo}
+                allowInternalComments={!isPublic}
+                hideAnnotationControl={hideAnnotationControl}
+                disableMentions={isPublic}
+                currentTime={viewerDef?.commentsConfig?.hasTimestamp ? currentTime : undefined}
+                formatTimestamp={viewerDef?.commentsConfig?.formatTimestamp}
+                frameRate={
+                  viewerDef?.commentsConfig?.hasTimestamp
+                    ? file?.media?.metadata?.frameRate || 30
+                    : undefined
+                }
+                startTimecode={
+                  viewerDef?.commentsConfig?.hasTimestamp
+                    ? file?.media?.metadata?.startTimecode
+                    : undefined
+                }
+                onTyping={onTyping}
+              />
             </div>
           )}
         </TabsContent>
